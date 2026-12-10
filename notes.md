@@ -18,9 +18,11 @@ Status: **ported-partial** — slice 1 (the calcination process: the pyromantic
 brazier's burn, the oven's heat-gated progress, all 86 jar recipes, the two
 blocks, the five salts and their content) is implemented and verified in game,
 distillation (0.2.5, below) adds the mercury distiller, `mercury_shard`
-and all 45 jar distillation recipes on the same heat pattern, and liquefaction
+and all 45 jar distillation recipes on the same heat pattern, liquefaction
 (0.2.6, below) adds the cauldron, all 358 jar recipes, the 284 sulfurs and the
-mod's first fluid (`theurgy:sal_ammoniac`).
+mod's first fluid (`theurgy:sal_ammoniac`), and fermentation (0.2.7, below)
+adds the vat, all 286 jar recipes, the 23 niters and fermentation starters —
+with no heat at all: the vat processes only while closed.
 The gap list below is the rest of the mod.
 
 ## Class + tier and the approach
@@ -161,10 +163,10 @@ The gap list below is the rest of the mod.
 
 ## Gaps (the rest of the mod)
 
-- **The other seven processes**: fermentation (286), digestion (31),
+- **The other processes**: digestion (31),
   incubation (287), reformation (631), accumulation (4), catalysation (2) —
-  with their machines, fluids and menus. (Distillation shipped in 0.2.5 and
-  liquefaction in 0.2.6, below.)
+  with their machines, fluids and menus. (Distillation shipped in 0.2.5,
+  liquefaction in 0.2.6 and fermentation in 0.2.7, below.)
 - **The other items**: 19 niters, mercury crystal,
   purified gold, jars, divination rods (4 tiers × 4 attunements), filters,
   ceramic jars, sal ammoniac crystal. (The 284 liquefaction sulfurs and the
@@ -858,18 +860,154 @@ in this port's style, and `runtime.rs` did not move.
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-port
 
+## Fermentation (0.2.7, 2026-12-10)
+
+The fermentation vat — upstream's shape is **not** the oven's: no heat at
+all. `FermentationVatBlockEntity.tickServer` calls
+`craftingBehaviour.tickServer(!isOpen, hasInput)`: the vat processes only
+while **closed**, three input slots + one output, a 10-bucket tank of one
+fluid, 200-tick crafts. Closing is shift+empty-hand and upstream allows it
+only for a valid craftable recipe; the vat reopens itself when processing
+stops. So the brief's "cold control" is recorded as the **open control**
+(and a dry sneak-close refusal), exactly the vat's own gate — there is no
+heat surface to grep for, and none is needed.
+
+### Jar inventory (all 286, generated — nothing hand-typed)
+
+`tools/gen_recipes.py` generates the table from the jar
+(`tools/fermentation_recipes.json`, `src/fermentation.rs` between its
+markers; `--check` re-reads the jar
+`theurgy-1.21.1-neoforge-1.78.0.jar`, SHA-256 `2165c808…2bc7dd`): 286 files
+in `data/theurgy/recipe/fermentation/*.json`, every one `time: 200` with
+exactly two ingredients. Fluids: `minecraft:water` 125×72 / 250×63 /
+500×81 / 1000×63 mB, and `theurgy:sal_ammoniac` 100×7 (the starter batches).
+Outputs: 207×1 / 63×2 / 9×4 / 7×20 over 24 distinct ids (23 niters +
+`fermentation_starter`). First ingredient, 38 distinct: 8 single-sulfur
+items (dragon egg, elytra, ghast tear, heart of the sea, nether star,
+shulker shell, skeleton skull, wither skeleton skull), 23 sulfur category
+tags, and the 7 starter first-half tags (`c:crops`, `c:eggs`,
+`minecraft:flowers`/`logs`/`planks`/`saplings`, `c:seeds`). Second
+ingredient, 9 distinct tags: those seven plus `c:sugars` and
+`theurgy:fermentation_starters`. The 7 starter recipes pair a starter
+first-half tag with `c:sugars` in 100 mB of sal ammoniac for 20 starters.
+
+**Surface verdict (grepped first, at `11cd443`): present, heat not needed.**
+`surface.json` carries `Registrar::block_fluids` with `ModFluidTanks`
+(contents in the saved `fluids`), the `horizon:fluids` capability, and
+`PlayerRef::is_secondary_use_active` (the shift flag, "the same read as
+`EntityRef::is_shift_key_down`"). The sal ammoniac fluid itself was already
+declared in 0.2.6. Absent parts, recorded not faked: the vat's redstone
+auto-close/auto-output and its GeckoLib rendering/tooltips are not ported.
+
+### Code shape
+
+`src/runtime.rs` is **byte-identical** to 0.1.0 (SHA-256 `0d88a37d…`), so
+fermentation is a fourth pure module, `src/fermentation.rs`, reusing
+`runtime`'s `Ingredient`/`InTag`/`SLOT_LIMIT`: `FERMENTATION_RECIPES`
+(generated from the jar into `tools/fermentation_recipes.json`),
+`matching_recipe` (exactly two non-empty input stacks assigned to the two
+ingredients without double-dipping), `Vat` (progress/total; `tick`
+requires closed, a matching recipe, covering fluid and room for the whole
+result), `result_fits`, and `vat_bucket_move` (whole-bucket fill/drain/
+refuse for water or sal ammoniac). Glue in `src/support.rs`/`src/lib.rs`
+mirrors the cauldron with the vat's own twists: a declared block-entity
+type and `VatPart`, a 4-slot container (inputs 0–2 fill, output 3 drains),
+a 10,000 mB `block_fluids` tank, bucket clicks, the shift toggle (close
+only for a craftable recipe, reopen otherwise), auto-reopen when the
+recipe stops being craftable, the `open` block state, and `/theurgy info`
+(`Fermentation Vat at … open=…`) plus `/theurgy recipe` answering
+`… ferments with … and … in … mB of … to …`. Reply precedence is now
+calcination → distillation → liquefaction → fermentation, so phase K asks
+for an iron sulfur (a member of `theurgy:alchemical_sulfurs/metals/common`
+that no earlier process takes as an input).
+
+Content: the vat block (declared `open`, carried jar cube models/textures;
+upstream's `has_output` state folded away, as the readout shows the output
+slot), its crafting recipe and loot table in the 26.3 dialect, the 23
+niters (sharing the salt look, as the sulfurs do) and the starter (carried
+model/texture), three category sulfurs (antimony/titanium/tungsten)
+registered so the category tags hold only registered members, and `c:sugars`
+from the jar's own `data/c/tags/item/sugars.json` (NeoForge ships none, so
+the tag previously resolved empty). As upstream, the
+`mobs/precious` and `mobs/rare` `automatic_recipes` tags are `[]` in the
+jar and those recipes stay inert.
+
+Two harness defects were measured and fixed on the way (kept as
+`e2e-default-attempt*.txt`): the first K leg failed parsing the
+`/theurgy recipe` reply, which answers the first generated match for an
+iron sulfur (the crops variant — same fluid, output and time); and a
+sneak-click through `ctl interact --sneak` does not hold shift when the
+server reads it — the vat took an input instead of toggling — so
+`click_sneak` now holds `ctl key shift down` across the interact, the
+evilcraft `crouch_click` pattern.
+
+### Coverage
+
+| Family | State | Proof |
+|---|---|---|
+| sulfur-tag niter recipes (23 tags × 9 second ingredients) | tested (iron/metal-common + sugar in game; rest generator + unit) | in game phase K (parsed info: `output theurgy:alchemical_niter_metals_common x1`), unit pair-in-either-order |
+| single-sulfur item recipes (8 items) | carried, generator + table tests | `gen_recipes.py --check` (286), unit starter/pair tests |
+| starter recipes (7, sal ammoniac 100 mB → 20 starters) | unit-tested, not in game | `a_starter_batch_ferments_in_sal_ammoniac` |
+| open control | tested | in game phase K: 250 ticks open and dry, both inputs kept, progress 0/200 |
+| dry close refusal | tested | in game phase K: sneak-close on the dry vat stays open at progress 0, inputs kept |
+| water bucket fill / 250 mB drain / reopen / take | tested | in game phase K: tank 1000 → 750 mB, vat reopens itself, niter taken by empty hand |
+| vat block + crafting recipe + loot, niters + starter | tested | in game phase A/K (placed, filled, fed); crafting/loot dialect-checked (10 files) |
+| inert `automatic_recipes` tags (mobs precious/rare) | inert as upstream | jar tags are `[]` |
+
+Not ported (unchanged gaps): redstone auto-close/output, the flowing look
+of sal ammoniac (unchanged from 0.2.6), modded members of the category
+tags, the vat's GeckoLib rendering and tooltips.
+
+### Verification (0.2.7, pin `11cd443`)
+
+TDD red first: `cargo-test-red.log` — 49 passed, 5 fermentation failures
+(empty table/stub tick); glue type error kept in `cargo-test-glue1.log`.
+Green: **54 passed** (44 previous + 10 fermentation). Ladder ran in
+`build-slot.sh` leases with `BUILD_LOCAL=1` scoped to the
+unit/clippy/fmt/package steps (the remote forwarder's streamed log stopped
+mid-compile twice while its events recorded exit 0, so the scoped local
+rerun is the evidence); in-game legs via `ports/tools/launcher-game.sh
+run theurgy` (scoped launcher step, its own slot lease).
+
+| Step | Result | Evidence |
+|---|---|---|
+| `cargo test --offline` | **54 passed; 0 failed**, `TEST_EXIT:0` | `evidence/theurgy/fermentation/sdk-test-fresh.log` |
+| `cargo clippy --all-targets --offline -- -D warnings` | `CLIPPY_EXIT:0` | `…/sdk-clippy-fresh.log` |
+| `cargo fmt --check` | `FMT_EXIT:0`, `runtime.rs` sha unchanged | `…/sdk-fmt-fresh.log` |
+| generators | `gen_recipes.py --check` (86+45+358+286), `gen_tag_members.py --check`, `assemble_content.py --check` (785 files), `check_261_dialect.py` (10 files ok) | `…/*-check*.log`, `…/dialect-check-fresh.log` |
+| `cargo horizon-mod build` (twice) | byte-identical (`8b542ae3…` both, `cmp`), `BUILD1_EXIT:0`/`BUILD2_EXIT:0` | `…/sdk-package-fresh.log` |
+| `cargo horizon-mod check theurgy.hmod` | `theurgy 0.2.7 (native-mod, format native-1/11cd4438…/e59da909…, for 26.3)`, **285,667 B**, SHA-256 `8b542ae3559afa2e78c7dec959bafd94a4565b21faf5b2d086fb55f450e2f585`, `CHECK_EXIT:0` | same |
+| `cargo horizon-mod fits theurgy.hmod --build 11cd443` | `11cd443  made for`, `FITS_EXIT:0` | same |
+| `verify-sdk-package.py theurgy` | **1/1**, exit 0 | `…/verify-sdk-package-fresh.log` |
+| `tools/e2e.sh` (default) | **PASS** + `EXIT:0` — phases A–J unchanged; K: recipe reply parsed, 250 ticks open/dry at progress 0, dry sneak-close refused with inputs kept, one water bucket fills the tank to 1000 mB, sneak-close, then parsed info reads `output theurgy:alchemical_niter_metals_common x1, solvent minecraft:water x750`, vat reopened, niter taken | `…/e2e-default.log` |
+| `tools/e2e.sh` `SELFTEST=1` | **FAIL** + `EXIT:1` (`one packed ice gave … x9, expected 8`; K's niter expectation flips too) | `…/e2e-selftest.log` |
+| `python3 ports/tools/check-slice.py theurgy --strict` | exit 0 | run in session |
+| `python3 ports/tools/check-e2e-logs.py theurgy --strict` | exit 0 | run in session |
+
+Package 0.2.7: **285,667 B**, SHA-256
+`8b542ae3559afa2e78c7dec959bafd94a4565b21faf5b2d086fb55f450e2f585` (delivered
+at `ports/theurgy/theurgy.hmod`; byte-identical to the first 0.2.7 build —
+this dispatch changed only `tools/e2e.sh`, which is not packed). Mininaut
+PR #1 was reference only; no code was copied — the table, tick, tank and
+content are generated from the 1.78.0 jar in this port's style, and
+`runtime.rs` did not move.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-port
+
 ## Next slice
 
-**Fermentation** — the next family on the gap list above ("The other seven
-processes": fermentation (286)): the fermentation vat and its 286 jar
-recipes, fit as the same machines-shaped slice (one block entity, slots, a
-server tick, carried recipes) now that the fluid surface is proved — so its
-first step is the jar inventory (which fluid/heat the vat recipes name,
-citing the files) and a surface check for whatever that inventory needs,
-stopping `blocked(<symbol>)` if absent. In-game assertion: place the vat in
-its documented heat/fluid setup, insert one recipe's inputs through its
-click/container paths, tick to completion, and read the output id/count back
-with `ctl chat "/theurgy info <pos>"` asserting the parsed slot — with
-cold/dry/no-input controls staying empty at progress 0, regressions for
-calcination/distillation/liquefaction in the same run, and a `SELFTEST=1`
-leg ending `FAIL` + `EXIT:1`.
+**Digestion** — the next family on the gap list above ("The other
+processes": digestion (31)): the digestion vat and its 31 jar recipes, fit
+as the same machines-shaped slice (one block entity, slots, a server
+tick, carried recipes) now that the tank/close surface is proved — so its
+first step is the jar inventory (which fluid/heat the digestion recipes
+name, citing the files, and whether the vat needs heat, a lid state or a
+second tank upstream) and a surface check for whatever that inventory
+needs, stopping `blocked(<symbol>)` if absent. In-game assertion: place
+the digestion vat in its documented setup, insert one recipe's inputs
+through its click/container paths, tick to completion, and read the
+output id/count back with `ctl chat "/theurgy info <pos>"` asserting the
+parsed slot — with the vat's own off-state controls (open/dry/cold,
+whichever its jar behaviour names) staying empty at progress 0,
+regressions for calcination/distillation/liquefaction/fermentation in
+the same run, and a `SELFTEST=1` leg ending `FAIL` + `EXIT:1`.

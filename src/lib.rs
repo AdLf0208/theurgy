@@ -16,6 +16,7 @@
 //! live in [`runtime`], which holds no `mod_api` type and is unit-tested by `cargo test` alone.
 
 pub mod distillation;
+pub mod fermentation;
 pub mod liquefaction;
 pub mod runtime;
 pub mod support;
@@ -205,5 +206,45 @@ impl BlockEntityPart for CauldronPart {
 
     fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
         support::cauldron_tick(host, event);
+    }
+}
+
+/// The fermentation vat: its block entity (inputs 0-2, output 3, one fluid
+/// tank, an `open` lid state) and the clicks that fill, feed, close and
+/// empty it. The pure rule is [`fermentation::Vat`] over the jar's 286
+/// fermentation recipes.
+pub(crate) struct VatPart;
+
+#[mod_api::horizon_part]
+impl BlockPart for VatPart {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::vat_use_item_on(host, event)
+    }
+
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::vat_use_without_item(host, event)
+    }
+}
+
+#[mod_api::horizon_part]
+impl BlockEntityPart for VatPart {
+    fn block_entity(&self, _: LevelSide, _: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
+    }
+
+    fn block_entity_ticks(&self, _: &dyn Host, event: &mut BlockEntityTicksEvent<'_>) {
+        event.ticks = true;
+    }
+
+    fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+        support::vat_tick(host, event);
     }
 }

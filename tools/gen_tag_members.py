@@ -101,6 +101,25 @@ def _jar_liquefaction_tags():
 REQUESTED += _jar_liquefaction_tags()
 
 
+def _jar_fermentation_tags():
+    """Every tag the jar's 286 fermentation recipes name, in either of their
+    two ingredient slots: the jar's own `theurgy:alchemical_sulfurs/<family>/
+    <tier>` categories (their members are the sulfur items this port already
+    registers), `theurgy:fermentation_starters`, and the plain `c:`/`minecraft:`
+    tags (`c:sugars`, `c:eggs`, `c:crops`, ...)."""
+    tags = set()
+    with zipfile.ZipFile(JAR) as jar:
+        for name in jar.namelist():
+            if name.startswith("data/theurgy/recipe/fermentation/") and name.endswith(".json"):
+                for ingredient in json.loads(jar.read(name)).get("ingredients", []):
+                    if "tag" in ingredient:
+                        tags.add(ingredient["tag"])
+    return sorted(tags)
+
+
+REQUESTED += _jar_fermentation_tags()
+
+
 def values_of(document):
     """The ids a tag file's ``values`` list names, in order (§ tags are kept)."""
     out = []
@@ -158,6 +177,11 @@ def members(name, seen):
     elif namespace == "c":
         listed = neoforge_tag(name)
         source = "NeoForge 1.21.x generated c: tag"
+        if listed is None and name == "c:sugars":
+            # NeoForge ships no generated `c:sugars`; the mod jar ships its
+            # own `data/c/tags/item/sugars.json` (`minecraft:sugar` only).
+            listed = jar_tag(name)
+            source = "jar data/c/tags/item/sugars.json"
     else:
         listed = jar_tag(name)
         source = "jar data/theurgy/tags/item"

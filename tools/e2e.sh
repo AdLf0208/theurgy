@@ -48,11 +48,19 @@
 #     (1000 mB), and 100 heated ticks turn the apple into one
 #     `theurgy:alchemical_sulfur_apple`, draining 10 mB of solvent
 #     (`liquefaction/alchemical_sulfur_apple_from_apple.json`).
+#  K  FERMENT: the vat has no heat — it processes only closed. One iron
+#     sulfur + one sugar in an open, dry vat never progresses (the open
+#     control); a sneak-click close attempt on the dry vat stays open (the
+#     dry control); one water bucket fills the tank (1000 mB); closing the
+#     vat and waiting 200 closed ticks turns the pair into one
+#     `theurgy:alchemical_niter_metals_common`, draining 250 mB of water
+#     (`fermentation/alchemical_niter_metals_common_using_sugars.json`),
+#     and the vat reopens itself with the output to take.
 #
 # CONTROL_GAME: the same pin's unmodified game (the campaign's shared binary), for
 # the "the ids are not vanilla" leg — pass `CONTROL_GAME=` to skip it.
-# SELFTEST=1 flips E's nine to eight, H's one shard to two and J's one sulfur
-# to two (it must FAIL), proving the scenario can fail.
+# SELFTEST=1 flips E's nine to eight, H's one shard to two, J's one sulfur
+# to two and K's one niter to two (it must FAIL), proving the scenario can fail.
 set -Eeuo pipefail
 export LC_ALL=C
 [ -z "${TH_DEBUG:-}" ] || set -x
@@ -80,6 +88,10 @@ BRAZIER=theurgy:pyromantic_brazier
 DISTILLER=theurgy:distiller
 CAULDRON=theurgy:liquefaction_cauldron
 BUCKET=theurgy:sal_ammoniac_bucket
+VAT=theurgy:fermentation_vat
+SULFUR_IRON=theurgy:alchemical_sulfur_iron
+NITER_METALS=theurgy:alchemical_niter_metals_common
+WATER_BUCKET=minecraft:water_bucket
 SULFUR_APPLE=theurgy:alchemical_sulfur_apple
 SHARD=theurgy:mercury_shard
 STRATA=theurgy:alchemical_salt_strata
@@ -172,7 +184,7 @@ arena() {
 info() { # info X Y Z
     say "theurgy info $1 $2 $3"
     ctl wait 12 >/dev/null
-    INFO_LINE=$(ctl messages 12 | jq -r '.chat[]' | grep -m1 -E 'Calcination Oven at|Pyromantic Brazier at|Mercury Distiller at|Liquefaction Cauldron at' || true)
+    INFO_LINE=$(ctl messages 12 | jq -r '.chat[]' | grep -m1 -E 'Calcination Oven at|Pyromantic Brazier at|Mercury Distiller at|Liquefaction Cauldron at|Fermentation Vat at' || true)
     [ -n "$INFO_LINE" ] || fail "no /theurgy info reply for $1 $2 $3"
     eval "$(python3 "$PORT/tools/parse_info.py" <<<"$INFO_LINE")"
     [ "${ok:-0}" = 1 ] || fail "the info line did not parse: $INFO_LINE"
@@ -244,6 +256,22 @@ click() { # click X Y Z
     ctl wait 4 >/dev/null
 }
 
+# A sneak right-click (shift+empty hand upstream): the vat's close/open toggle.
+# `ctl interact --sneak` does not hold shift at the moment the server reads
+# it (measured: the vat took an input instead of toggling), so hold the key
+# the way evilcraft's crouch_click does and let it settle a frame first.
+click_sneak() { # click_sneak X Y Z
+    ctl command "execute in minecraft:the_end run tp @s $(($1 - 2)).5 101 $3.5" >/dev/null
+    ctl wait 4 >/dev/null
+    ctl look-at-block "$1" "$2" "$3" >/dev/null
+    ctl key shift down >/dev/null
+    ctl wait 4 >/dev/null
+    ctl interact "$1" "$2" "$3" >/dev/null
+    ctl wait 4 >/dev/null
+    ctl key shift up >/dev/null
+    ctl wait 4 >/dev/null
+}
+
 # The control for the SDK package: the same pin's unmodified game (CONTROL_GAME).
 # Both ids must be unknown there; if they resolve, the run proves nothing about
 # this package.
@@ -276,12 +304,17 @@ ctl give "$STRATA" 1 >/dev/null
 ctl give "$CAULDRON" 1 >/dev/null
 ctl give "$BUCKET" 1 >/dev/null
 ctl give "$SULFUR_APPLE" 1 >/dev/null
+ctl give "$VAT" 1 >/dev/null
+ctl give "$SULFUR_IRON" 1 >/dev/null
+ctl give "$NITER_METALS" 1 >/dev/null
 ctl wait 6 >/dev/null
 ctl inventory | jq -e --arg a "$OVEN" --arg b "$BRAZIER" --arg c "$STRATA" \
     --arg d "$CAULDRON" --arg e "$BUCKET" --arg f "$SULFUR_APPLE" \
+    --arg g "$VAT" --arg h "$SULFUR_IRON" --arg i "$NITER_METALS" \
     '[.hotbar[], .main[] | .item] as $ids
      | ($ids | index($a)) != null and ($ids | index($b)) != null and ($ids | index($c)) != null
-       and ($ids | index($d)) != null and ($ids | index($e)) != null and ($ids | index($f)) != null' >/dev/null \
+       and ($ids | index($d)) != null and ($ids | index($e)) != null and ($ids | index($f)) != null
+       and ($ids | index($g)) != null and ($ids | index($h)) != null and ($ids | index($i)) != null' >/dev/null \
     || fail "the theurgy ids did not register: $(ctl inventory | jq -c '[.hotbar[], .main[] | .item | select(. != null)]')"
 place_pair "$SX" 0
 info "$SX" 102 0
@@ -519,5 +552,84 @@ info "$SX" 102 10
 [ -z "${output:-}" ] || fail "the cauldron output slot still holds ${output:-}"
 echo "  the sulfur taken into the inventory, the output slot is empty"
 
-VERDICT="PASS: an unheated oven never progresses, one coal lights the brazier and the oven follows within its 20-tick heat sample, one blackstone becomes one strata salt in 100 heated ticks, an empty hand takes the output, one packed ice is nine strata salts, two plant salts make one creature salt, one stick heats for 100 ticks before both blocks go dark, one bread becomes one mercury shard in the distiller on heat (nothing cold), 25 dirt through the dirt tag becomes one mercury shard, and one apple in sal ammoniac becomes one alchemical sulfur apple in the cauldron (nothing cold or dry)"
+echo "== K: FERMENT — an open, dry vat never progresses; closed with water, one iron sulfur + one sugar is one niter =="
+say "theurgy recipe $SULFUR_IRON"
+ctl wait 12 >/dev/null
+RECIPE_LINE=$(ctl messages 12 | jq -r '.chat[]' | grep -m1 'ferments with' || true)
+[ -n "$RECIPE_LINE" ] || fail "no /theurgy recipe reply for an iron sulfur"
+case "$RECIPE_LINE" in
+    *"250 mB of minecraft:water"*"theurgy:alchemical_niter_metals_common x1"*"200 ticks"*) echo "  $RECIPE_LINE" >&2 ;;
+    *) fail "the fermentation recipe reply did not parse: $RECIPE_LINE" ;;
+esac
+place_block "$SX" 101 13 "$VAT" 100
+info "$SX" 101 13
+[ "$station" = vat ] || fail "the vat's info did not answer for the vat"
+[ "$open" = true ] || fail "the fresh vat reads open=$open"
+[ "$progress" = 0 ] && [ "$total" = 200 ] || fail "the fresh vat reads progress $progress/$total, expected 0/200"
+[ -z "${input:-}" ] && [ -z "${output:-}" ] && [ -z "${solvent:-}" ] \
+    || fail "the fresh vat has contents: input ${input:-} output ${output:-} solvent ${solvent:-}"
+hold "$SULFUR_IRON" 1
+click "$SX" 101 13
+hold minecraft:sugar 1
+click "$SX" 101 13
+ctl wait 10 >/dev/null
+info "$SX" 101 13
+[ "${input:-}" = "$SULFUR_IRON" ] && [ "$input_count" = 1 ] \
+    || fail "the vat's first input is ${input:-none} x${input_count:-0}, expected one iron sulfur"
+[ "${input2:-}" = "minecraft:sugar" ] && [ "$input2_count" = 1 ] \
+    || fail "the vat's second input is ${input2:-none} x${input2_count:-0}, expected one sugar"
+echo "  iron sulfur and sugar are in, the vat is open and dry"
+ctl wait 250 >/dev/null
+info "$SX" 101 13
+[ "${input:-}" = "$SULFUR_IRON" ] && [ "${input2:-}" = "minecraft:sugar" ] \
+    || fail "the open vat lost an input: ${input:-none} / ${input2:-none}"
+[ -z "${output:-}" ] || fail "the open vat made ${output:-}"
+[ "$progress" = 0 ] || fail "the open vat progressed to $progress (open control)"
+echo "  250 ticks open and dry: both inputs kept, no niter, progress 0 (open control)"
+empty_hand
+click_sneak "$SX" 101 13
+ctl wait 12 >/dev/null
+info "$SX" 101 13
+[ "$open" = true ] || fail "the dry vat closed (open=$open), upstream refuses a close with no valid recipe"
+[ "$progress" = 0 ] || fail "the dry vat progressed to $progress after the refused close"
+[ "${input:-}" = "$SULFUR_IRON" ] && [ "${input2:-}" = "minecraft:sugar" ] \
+    || fail "the refused dry close took an input: ${input:-none} / ${input2:-none} (a plain take, not a toggle)"
+echo "  sneak-close on the dry vat refused: still open, progress 0 (dry control)"
+hold "$WATER_BUCKET" 1
+click "$SX" 101 13
+ctl wait 12 >/dev/null
+info "$SX" 101 13
+[ "${solvent:-}" = "minecraft:water" ] && [ "$solvent_mb" = 1000 ] \
+    || fail "the water bucket click left the tank at ${solvent:-empty} x${solvent_mb:-0}, expected minecraft:water x1000"
+echo "  one water bucket through the click: tank holds 1000 mB"
+empty_hand
+click_sneak "$SX" 101 13
+ctl wait 12 >/dev/null
+info "$SX" 101 13
+[ "$open" = false ] || fail "the wet vat did not close on sneak-click (open=$open)"
+echo "  sneak-click closed the vat"
+ctl wait 260 >/dev/null
+info "$SX" 101 13
+EXPECTED_NITER=1
+if [ "$SELFTEST" = 1 ]; then
+    echo "(selftest: asserting 2 niters)"
+    EXPECTED_NITER=2
+fi
+[ "${output:-}" = "$NITER_METALS" ] && [ "$output_count" = "$EXPECTED_NITER" ] \
+    || fail "the vat's output is ${output:-none} x${output_count:-0}, expected $EXPECTED_NITER common metals niter(s)"
+[ -z "${input:-}" ] && [ -z "${input2:-}" ] \
+    || fail "the vat kept an input: ${input:-none} / ${input2:-none}"
+[ "${solvent:-}" = "minecraft:water" ] && [ "$solvent_mb" = 750 ] \
+    || fail "the tank reads ${solvent:-empty} x${solvent_mb:-0}, expected 750 mB left after the 250 mB drain"
+[ "$open" = true ] || fail "the finished vat did not reopen itself (open=$open)"
+echo "  200 closed ticks: iron sulfur + sugar became $output_count niter(s), tank at 750 mB, vat reopened"
+empty_hand
+click "$SX" 101 13
+ctl inventory | jq -e --arg id "$NITER_METALS" '[.main[], .hotbar[] | select(.item == $id) | .count] | add == 1' >/dev/null \
+    || fail "the niter did not reach the inventory: $(ctl inventory | jq -c '[.main[], .hotbar[] | select(.item != null) | "\(.item) x\(.count)"]')"
+info "$SX" 101 13
+[ -z "${output:-}" ] || fail "the vat output slot still holds ${output:-}"
+echo "  the niter taken into the inventory, the output slot is empty"
+
+VERDICT="PASS: an unheated oven never progresses, one coal lights the brazier and the oven follows within its 20-tick heat sample, one blackstone becomes one strata salt in 100 heated ticks, an empty hand takes the output, one packed ice is nine strata salts, two plant salts make one creature salt, one stick heats for 100 ticks before both blocks go dark, one bread becomes one mercury shard in the distiller on heat (nothing cold), 25 dirt through the dirt tag becomes one mercury shard, and one apple in sal ammoniac becomes one alchemical sulfur apple in the cauldron (nothing cold or dry), and one iron sulfur and one sugar in water become one common metals niter in the closed vat (nothing open or dry)"
 echo "$VERDICT"
