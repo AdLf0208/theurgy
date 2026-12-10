@@ -3,7 +3,7 @@
 # Local-only until the maintainer approves publishing (ARCHITECTURE.md §8). The Cargo
 # package name is not the mod's identity: the only identity is `id` in horizon-mod.toml.
 name = "horizon-theurgy"
-version = "0.2.5"
+version = "0.2.6"
 edition = "2024"
 # This crate is the port's Rust code, and the code is MIT — the one SPDX expression a crate
 # can carry. The assets it carries beside the code (assets/, data/) are the upstream mod's,

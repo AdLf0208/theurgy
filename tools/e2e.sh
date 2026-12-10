@@ -42,11 +42,17 @@
 #     is the bread.)
 #  I  DISTILL TAG: 25 dirt through `#minecraft:dirt` is one mercury shard
 #     (`distillation/dirt.json`: count 25).
+#  J  LIQUEFY: one apple in a cold, dry cauldron never progresses; heated but
+#     still dry it still never progresses (the no-fluid control); a bucket of
+#     sal ammoniac through the container click fills the solvent tank
+#     (1000 mB), and 100 heated ticks turn the apple into one
+#     `theurgy:alchemical_sulfur_apple`, draining 10 mB of solvent
+#     (`liquefaction/alchemical_sulfur_apple_from_apple.json`).
 #
 # CONTROL_GAME: the same pin's unmodified game (the campaign's shared binary), for
 # the "the ids are not vanilla" leg — pass `CONTROL_GAME=` to skip it.
-# SELFTEST=1 flips E's nine to eight and H's one shard to two (it must FAIL),
-# proving the scenario can fail.
+# SELFTEST=1 flips E's nine to eight, H's one shard to two and J's one sulfur
+# to two (it must FAIL), proving the scenario can fail.
 set -Eeuo pipefail
 export LC_ALL=C
 [ -z "${TH_DEBUG:-}" ] || set -x
@@ -72,6 +78,9 @@ SX=$((X0 + 2))
 OVEN=theurgy:calcination_oven
 BRAZIER=theurgy:pyromantic_brazier
 DISTILLER=theurgy:distiller
+CAULDRON=theurgy:liquefaction_cauldron
+BUCKET=theurgy:sal_ammoniac_bucket
+SULFUR_APPLE=theurgy:alchemical_sulfur_apple
 SHARD=theurgy:mercury_shard
 STRATA=theurgy:alchemical_salt_strata
 CREATURE=theurgy:alchemical_salt_creature
@@ -163,7 +172,7 @@ arena() {
 info() { # info X Y Z
     say "theurgy info $1 $2 $3"
     ctl wait 12 >/dev/null
-    INFO_LINE=$(ctl messages 12 | jq -r '.chat[]' | grep -m1 -E 'Calcination Oven at|Pyromantic Brazier at|Mercury Distiller at' || true)
+    INFO_LINE=$(ctl messages 12 | jq -r '.chat[]' | grep -m1 -E 'Calcination Oven at|Pyromantic Brazier at|Mercury Distiller at|Liquefaction Cauldron at' || true)
     [ -n "$INFO_LINE" ] || fail "no /theurgy info reply for $1 $2 $3"
     eval "$(python3 "$PORT/tools/parse_info.py" <<<"$INFO_LINE")"
     [ "${ok:-0}" = 1 ] || fail "the info line did not parse: $INFO_LINE"
@@ -207,6 +216,12 @@ place_pair() { # place_pair X Z
 place_distiller_pair() { # place_distiller_pair X Z
     place_block "$1" 101 "$2" "$BRAZIER" 100
     place_block "$1" 102 "$2" "$DISTILLER" 101
+}
+
+# A brazier at X 101 Z and its liquefaction cauldron above at X 102 Z.
+place_cauldron_pair() { # place_cauldron_pair X Z
+    place_block "$1" 101 "$2" "$BRAZIER" 100
+    place_block "$1" 102 "$2" "$CAULDRON" 101
 }
 
 # Put one fuel item into a brazier's slot through the container path — the
@@ -258,10 +273,15 @@ echo "== A: the blocks and the salts register, and an empty oven is idle =="
 ctl give "$OVEN" 1 >/dev/null
 ctl give "$BRAZIER" 1 >/dev/null
 ctl give "$STRATA" 1 >/dev/null
+ctl give "$CAULDRON" 1 >/dev/null
+ctl give "$BUCKET" 1 >/dev/null
+ctl give "$SULFUR_APPLE" 1 >/dev/null
 ctl wait 6 >/dev/null
 ctl inventory | jq -e --arg a "$OVEN" --arg b "$BRAZIER" --arg c "$STRATA" \
+    --arg d "$CAULDRON" --arg e "$BUCKET" --arg f "$SULFUR_APPLE" \
     '[.hotbar[], .main[] | .item] as $ids
-     | ($ids | index($a)) != null and ($ids | index($b)) != null and ($ids | index($c)) != null' >/dev/null \
+     | ($ids | index($a)) != null and ($ids | index($b)) != null and ($ids | index($c)) != null
+       and ($ids | index($d)) != null and ($ids | index($e)) != null and ($ids | index($f)) != null' >/dev/null \
     || fail "the theurgy ids did not register: $(ctl inventory | jq -c '[.hotbar[], .main[] | .item | select(. != null)]')"
 place_pair "$SX" 0
 info "$SX" 102 0
@@ -434,5 +454,70 @@ info "$SX" 102 -12
 [ -z "${input:-}" ] || fail "the dirt was not consumed: ${input:-} x${input_count:-0}"
 echo "  25 dirt → 1 mercury shard (the jar's count: 25 through the dirt tag)"
 
-VERDICT="PASS: an unheated oven never progresses, one coal lights the brazier and the oven follows within its 20-tick heat sample, one blackstone becomes one strata salt in 100 heated ticks, an empty hand takes the output, one packed ice is nine strata salts, two plant salts make one creature salt, one stick heats for 100 ticks before both blocks go dark, one bread becomes one mercury shard in the distiller on heat (nothing cold), and 25 dirt through the dirt tag becomes one mercury shard"
+echo "== J: LIQUEFY — cold and dry never progress, a sal ammoniac bucket fills the tank, one apple is one sulfur =="
+say "theurgy recipe minecraft:apple"
+ctl wait 12 >/dev/null
+RECIPE_LINE=$(ctl messages 12 | jq -r '.chat[]' | grep -m1 'liquefies to' || true)
+[ -n "$RECIPE_LINE" ] || fail "no /theurgy recipe reply for an apple"
+case "$RECIPE_LINE" in
+    *"theurgy:alchemical_sulfur_apple x1 for 1 of it and 10 mB of theurgy:sal_ammoniac in 100 ticks"*) echo "  $RECIPE_LINE" >&2 ;;
+    *) fail "the liquefaction recipe reply did not parse: $RECIPE_LINE" ;;
+esac
+place_cauldron_pair "$SX" 10
+info "$SX" 102 10
+[ "$station" = cauldron ] || fail "the cauldron's info did not answer for the cauldron"
+[ "$lit" = false ] || fail "the cold cauldron reads lit=$lit"
+[ "$progress" = 0 ] && [ "$total" = 100 ] || fail "the fresh cauldron reads progress $progress/$total, expected 0/100"
+[ -z "${input:-}" ] && [ -z "${output:-}" ] && [ -z "${solvent:-}" ] \
+    || fail "the fresh cauldron has contents: input ${input:-} output ${output:-} solvent ${solvent:-}"
+hold minecraft:apple 1
+click "$SX" 102 10
+ctl wait 150 >/dev/null
+info "$SX" 102 10
+[ "${input:-}" = "minecraft:apple" ] && [ "$input_count" = 1 ] \
+    || fail "the cold, dry cauldron lost its input: ${input:-none} x${input_count:-0}"
+[ -z "${output:-}" ] || fail "the cold, dry cauldron made ${output:-}"
+[ "$progress" = 0 ] || fail "the cold, dry cauldron progressed to $progress"
+echo "  150 ticks cold and dry: input $input x$input_count, no sulfur, progress 0"
+fuel "$SX" 101 10 minecraft:coal
+ctl wait 40 >/dev/null
+info "$SX" 102 10
+[ "$lit" = true ] || fail "the cauldron did not take the heat from the lit brazier"
+ctl wait 150 >/dev/null
+info "$SX" 102 10
+[ "${input:-}" = "minecraft:apple" ] && [ "$input_count" = 1 ] \
+    || fail "the hot, dry cauldron lost its input: ${input:-none} x${input_count:-0}"
+[ -z "${output:-}" ] || fail "the hot, dry cauldron made ${output:-} without solvent"
+[ -z "${solvent:-}" ] || fail "the dry cauldron holds solvent ${solvent} x${solvent_mb:-0}"
+[ "$progress" = 0 ] || fail "the hot, dry cauldron progressed to $progress (no-fluid control)"
+echo "  150 ticks hot but dry: input kept, no sulfur, solvent empty, progress 0 (no-fluid control)"
+hold "$BUCKET" 1
+click "$SX" 102 10
+ctl wait 12 >/dev/null
+info "$SX" 102 10
+[ "${solvent:-}" = "theurgy:sal_ammoniac" ] && [ "$solvent_mb" = 1000 ] \
+    || fail "the bucket click left the tank at ${solvent:-empty} x${solvent_mb:-0}, expected theurgy:sal_ammoniac x1000"
+echo "  one sal ammoniac bucket through the container click: tank holds 1000 mB"
+ctl wait 150 >/dev/null
+info "$SX" 102 10
+EXPECTED_SULFUR=1
+if [ "$SELFTEST" = 1 ]; then
+    echo "(selftest: asserting 2 sulfurs)"
+    EXPECTED_SULFUR=2
+fi
+[ "${output:-}" = "$SULFUR_APPLE" ] && [ "$output_count" = "$EXPECTED_SULFUR" ] \
+    || fail "the cauldron's output is ${output:-none} x${output_count:-0}, expected $EXPECTED_SULFUR alchemical sulfur apple(s)"
+[ -z "${input:-}" ] || fail "the apple was not consumed: input ${input:-} x${input_count:-0}"
+[ "${solvent:-}" = "theurgy:sal_ammoniac" ] && [ "$solvent_mb" = 990 ] \
+    || fail "the solvent reads ${solvent:-empty} x${solvent_mb:-0}, expected 990 mB left after the 10 mB drain"
+echo "  1 apple + 10 mB sal ammoniac became $output_count alchemical sulfur apple(s), tank at 990 mB"
+empty_hand
+click "$SX" 102 10
+ctl inventory | jq -e --arg id "$SULFUR_APPLE" '[.main[], .hotbar[] | select(.item == $id) | .count] | add == 1' >/dev/null \
+    || fail "the sulfur apple did not reach the inventory: $(ctl inventory | jq -c '[.main[], .hotbar[] | select(.item != null) | "\(.item) x\(.count)"]')"
+info "$SX" 102 10
+[ -z "${output:-}" ] || fail "the cauldron output slot still holds ${output:-}"
+echo "  the sulfur taken into the inventory, the output slot is empty"
+
+VERDICT="PASS: an unheated oven never progresses, one coal lights the brazier and the oven follows within its 20-tick heat sample, one blackstone becomes one strata salt in 100 heated ticks, an empty hand takes the output, one packed ice is nine strata salts, two plant salts make one creature salt, one stick heats for 100 ticks before both blocks go dark, one bread becomes one mercury shard in the distiller on heat (nothing cold), 25 dirt through the dirt tag becomes one mercury shard, and one apple in sal ammoniac becomes one alchemical sulfur apple in the cauldron (nothing cold or dry)"
 echo "$VERDICT"

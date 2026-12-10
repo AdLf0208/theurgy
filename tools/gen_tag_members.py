@@ -84,6 +84,23 @@ REQUESTED = [
 ]
 
 
+def _jar_liquefaction_tags():
+    """Every tag the jar's 358 liquefaction recipes name (265 distinct, most
+    of them modded `c:` tags that resolve empty in vanilla — recorded, as
+    distillation's tier tags are)."""
+    tags = set()
+    with zipfile.ZipFile(JAR) as jar:
+        for name in jar.namelist():
+            if name.startswith("data/theurgy/recipe/liquefaction/") and name.endswith(".json"):
+                ingredient = json.loads(jar.read(name)).get("ingredient", {})
+                if "tag" in ingredient:
+                    tags.add(ingredient["tag"])
+    return sorted(tags)
+
+
+REQUESTED += _jar_liquefaction_tags()
+
+
 def values_of(document):
     """The ids a tag file's ``values`` list names, in order (§ tags are kept)."""
     out = []

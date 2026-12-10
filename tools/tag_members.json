@@ -9,6 +9,34 @@
   ],
   "source": "NeoForge 1.21.x generated c: tag"
  },
+ "c:cobblestones/deepslate": {
+  "known": true,
+  "members": [
+   "minecraft:cobbled_deepslate"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:cobblestones/infested": {
+  "known": true,
+  "members": [
+   "minecraft:infested_cobblestone"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:cobblestones/mossy": {
+  "known": true,
+  "members": [
+   "minecraft:mossy_cobblestone"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:cobblestones/normal": {
+  "known": true,
+  "members": [
+   "minecraft:cobblestone"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
  "c:concretes": {
   "known": true,
   "members": [
@@ -47,6 +75,450 @@
   ],
   "source": "NeoForge 1.21.x generated c: tag"
  },
+ "c:crops/almond": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/apricot": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/artichoke": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/asparagus": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/avocado": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/banana": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/barley": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/basil": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/bellpepper": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/blackbean": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/blackberry": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/blueberry": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/broccoli": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/cabbage": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/cantaloupe": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/cashew": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/cauliflower": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/celery": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/cherry": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/chile_pepper": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/coconut": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/coffee_beans": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/corn": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/cranberry": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/cucumber": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/currant": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/date": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/dragonfruit": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/eggplant": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/elderberry": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/fig": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/flax": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/garlic": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/ginger": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/grape": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/grapefruit": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/greenbean": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/greenonion": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/honeydew": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/hops": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/juniper": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/kale": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/kiwi": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/kumquat": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/leek": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/lemon": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/lettuce": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/lime": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/mandarin": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/mango": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/mustard": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/nectarine": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/nutmeg": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/oat": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/olive": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/onion": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/orange": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/peach": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/peanut": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/pear": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/pecan": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/pepper": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/persimmon": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/pineapple": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/plum": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/radish": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/raspberry": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/rhubarb": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/rice": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/rutabaga": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/saguaro": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/soybean": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/spinach": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/squash": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/strawberry": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/sweetpotato": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/tea_leaves": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/tomatillo": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/tomato": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/turmeric": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/turnip": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/vanilla": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/yam": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:crops/zucchini": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:dusts/bauxite": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:dusts/glowstone": {
+  "known": true,
+  "members": [
+   "minecraft:glowstone_dust"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:dusts/monazite": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:dusts/redstone": {
+  "known": true,
+  "members": [
+   "minecraft:redstone"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
  "c:dyes": {
   "known": true,
   "members": [
@@ -69,6 +541,13 @@
   ],
   "source": "NeoForge 1.21.x generated c: tag"
  },
+ "c:end_stones": {
+  "known": true,
+  "members": [
+   "minecraft:end_stone"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
  "c:gems": {
   "known": true,
   "members": [
@@ -79,6 +558,118 @@
    "minecraft:prismarine_crystals",
    "minecraft:quartz"
   ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:gems/amethyst": {
+  "known": true,
+  "members": [
+   "minecraft:amethyst_shard"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:gems/apatite": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:gems/certus_quartz": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:gems/chimerite": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:gems/cinnabar": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:gems/dark": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:gems/diamond": {
+  "known": true,
+  "members": [
+   "minecraft:diamond"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:gems/emerald": {
+  "known": true,
+  "members": [
+   "minecraft:emerald"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:gems/fluix": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:gems/fluorite": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:gems/lapis": {
+  "known": true,
+  "members": [
+   "minecraft:lapis_lazuli"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:gems/lignite_coal": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:gems/niter": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:gems/peridot": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:gems/prismarine": {
+  "known": true,
+  "members": [
+   "minecraft:prismarine_crystals"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:gems/quartz": {
+  "known": true,
+  "members": [
+   "minecraft:quartz"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:gems/ruby": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:gems/sal_ammoniac": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:gems/sapphire": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:gems/sulfur": {
+  "known": false,
+  "members": [],
   "source": "NeoForge 1.21.x generated c: tag"
  },
  "c:glass_blocks": {
@@ -122,6 +713,26 @@
   ],
   "source": "NeoForge 1.21.x generated c: tag"
  },
+ "c:ingots/allthemodium": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ingots/aluminum": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ingots/azure_silver": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ingots/calorite": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
  "c:ingots/copper": {
   "known": true,
   "members": [
@@ -129,11 +740,370 @@
   ],
   "source": "NeoForge 1.21.x generated c: tag"
  },
+ "c:ingots/crimson_iron": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ingots/demonite": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ingots/desh": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ingots/gold": {
+  "known": true,
+  "members": [
+   "minecraft:gold_ingot"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ingots/iesnium": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ingots/iridium": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
  "c:ingots/iron": {
   "known": true,
   "members": [
    "minecraft:iron_ingot"
   ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ingots/lead": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ingots/netherite": {
+  "known": true,
+  "members": [
+   "minecraft:netherite_ingot"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ingots/nickel": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ingots/osmium": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ingots/ostrum": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ingots/platinum": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ingots/silver": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ingots/tin": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ingots/unobtainium": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ingots/uraninite": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ingots/uranium": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ingots/vibranium": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ingots/zinc": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/archwood": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/ashen": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/aurum": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/azalea": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/bluebright": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/canopy_tree": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/cinnamon": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/comet": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/crystallized": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/darkwood": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/dead": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/dreamwood": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/dusk": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/echo": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/fig": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/fir": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/frostbright": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/glacian": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/glimmering_dreamwood": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/glimmering_livingwood": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/golden_oak": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/grongle": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/hellbark": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/illwood": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/jacaranda": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/livingwood": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/lunar": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/magic": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/mahogany": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/maple": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/menril": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/minewood": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/netherwood": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/otherworld": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/palm": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/redwood": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/rowan": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/rubberwood": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/skyroot": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/smogstem": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/sortingwood": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/starlit": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/timewood": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/transwood": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/trumpet": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/twilight_oak": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/umbran": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/undead": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/walnut": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/wigglewood": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/willow": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:logs/wolfberry": {
+  "known": false,
+  "members": [],
   "source": "NeoForge 1.21.x generated c: tag"
  },
  "c:netherracks": {
@@ -168,6 +1138,252 @@
   ],
   "source": "NeoForge 1.21.x generated c: tag"
  },
+ "c:ores/allthemodium": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/aluminum": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/apatite": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/azure_silver": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/bauxite": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/calorite": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/certus_quartz": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/cinnabar": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/copper": {
+  "known": true,
+  "members": [
+   "minecraft:copper_ore",
+   "minecraft:deepslate_copper_ore"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/crimson_iron": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/dark_gem": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/desh": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/diamond": {
+  "known": true,
+  "members": [
+   "minecraft:deepslate_diamond_ore",
+   "minecraft:diamond_ore"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/emerald": {
+  "known": true,
+  "members": [
+   "minecraft:deepslate_emerald_ore",
+   "minecraft:emerald_ore"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/fluorite": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/gold": {
+  "known": true,
+  "members": [
+   "minecraft:deepslate_gold_ore",
+   "minecraft:gold_ore",
+   "minecraft:nether_gold_ore"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/iesnium": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/iridium": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/iron": {
+  "known": true,
+  "members": [
+   "minecraft:deepslate_iron_ore",
+   "minecraft:iron_ore"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/lapis": {
+  "known": true,
+  "members": [
+   "minecraft:deepslate_lapis_ore",
+   "minecraft:lapis_ore"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/lead": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/monazite": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/netherite_scrap": {
+  "known": true,
+  "members": [
+   "minecraft:ancient_debris"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/nickel": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/niter": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/osmium": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/ostrum": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/peridot": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/platinum": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/quartz": {
+  "known": true,
+  "members": [
+   "minecraft:nether_quartz_ore"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/redstone": {
+  "known": true,
+  "members": [
+   "minecraft:deepslate_redstone_ore",
+   "minecraft:redstone_ore"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/ruby": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/sal_ammoniac": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/sapphire": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/silver": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/sulfur": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/tin": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/unobtainium": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/uraninite_dense": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/uraninite_poor": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/uraninite_regular": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/uranium": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/vibranium": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores/zinc": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
  "c:raw_materials": {
   "known": true,
   "members": [
@@ -177,11 +1393,156 @@
   ],
   "source": "NeoForge 1.21.x generated c: tag"
  },
+ "c:raw_materials/allthemodium": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:raw_materials/aluminum": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:raw_materials/azure_silver": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:raw_materials/calorite": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:raw_materials/cinnabar": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:raw_materials/copper": {
+  "known": true,
+  "members": [
+   "minecraft:raw_copper"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:raw_materials/crimson_iron": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:raw_materials/demonite": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:raw_materials/desh": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:raw_materials/gold": {
+  "known": true,
+  "members": [
+   "minecraft:raw_gold"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:raw_materials/iesnium": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:raw_materials/iridium": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:raw_materials/iron": {
+  "known": true,
+  "members": [
+   "minecraft:raw_iron"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:raw_materials/lead": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:raw_materials/nickel": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:raw_materials/osmium": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:raw_materials/ostrum": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:raw_materials/platinum": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:raw_materials/silver": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:raw_materials/tin": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:raw_materials/unobtainium": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:raw_materials/uraninite": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:raw_materials/uranium": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:raw_materials/vibranium": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:raw_materials/zinc": {
+  "known": false,
+  "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
  "c:sands": {
   "known": true,
   "members": [
    "minecraft:red_sand",
    "minecraft:sand"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:sands/colorless": {
+  "known": true,
+  "members": [
+   "minecraft:sand"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:sands/red": {
+  "known": true,
+  "members": [
+   "minecraft:red_sand"
   ],
   "source": "NeoForge 1.21.x generated c: tag"
  },
@@ -350,6 +1711,16 @@
   ],
   "source": "26.3 vanilla tag"
  },
+ "minecraft:oak_logs": {
+  "known": true,
+  "members": [
+   "minecraft:oak_log",
+   "minecraft:oak_wood",
+   "minecraft:stripped_oak_log",
+   "minecraft:stripped_oak_wood"
+  ],
+  "source": "26.3 vanilla tag"
+ },
  "minecraft:planks": {
   "known": true,
   "members": [
@@ -403,6 +1774,29 @@
    "minecraft:cracked_stone_bricks",
    "minecraft:mossy_stone_bricks",
    "minecraft:stone_bricks"
+  ],
+  "source": "26.3 vanilla tag"
+ },
+ "minecraft:terracotta": {
+  "known": true,
+  "members": [
+   "minecraft:black_terracotta",
+   "minecraft:blue_terracotta",
+   "minecraft:brown_terracotta",
+   "minecraft:cyan_terracotta",
+   "minecraft:gray_terracotta",
+   "minecraft:green_terracotta",
+   "minecraft:light_blue_terracotta",
+   "minecraft:light_gray_terracotta",
+   "minecraft:lime_terracotta",
+   "minecraft:magenta_terracotta",
+   "minecraft:orange_terracotta",
+   "minecraft:pink_terracotta",
+   "minecraft:purple_terracotta",
+   "minecraft:red_terracotta",
+   "minecraft:terracotta",
+   "minecraft:white_terracotta",
+   "minecraft:yellow_terracotta"
   ],
   "source": "26.3 vanilla tag"
  },

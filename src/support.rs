@@ -13,25 +13,29 @@ use std::sync::atomic::{AtomicI64, Ordering};
 
 use mod_api::{
     BlockClick, BlockEntityRef, BlockEntityTickEvent, Command, CommandArgument,
-    CommandArgumentValue, CommandSource, Compound, Flow, Host, HostTransaction, Identifier,
-    InteractionResult, ItemKey, ItemPlace, ItemResource, ItemStack, LevelRef, ModBlockEntityView,
-    ModContainer, Registrar, RunModCommandEvent, ServerHost, Tag, Text, UseItemOnEvent,
-    UseWithoutItemEvent,
+    CommandArgumentValue, CommandSource, Compound, Direction, FLUIDS, Flow, FluidIdentity,
+    FluidResource, FluidStack, Host, HostTransaction, Identifier, InteractionResult, ItemKey,
+    ItemPlace, ItemResource, ItemStack, LevelRef, ModBlockEntityView, ModContainer, ModFluidTanks,
+    Registrar, RunModCommandEvent, ServerHost, Tag, Text, UseItemOnEvent, UseWithoutItemEvent,
+    WorldFluid, fluid_util,
 };
 
 use crate::distillation::{self, Distiller};
+use crate::liquefaction::{self, BucketMove, Cauldron, CauldronStep};
 use crate::runtime::{
     self, Brazier, Ingredient, LEVEL_ADMINS, Oven, Step, heat_sample_due, may_inspect,
 };
 
-/// The three blocks (upstream `BlockRegistry`).
+/// The four blocks (upstream `BlockRegistry`).
 pub const OVEN: &str = "theurgy:calcination_oven";
 pub const BRAZIER: &str = "theurgy:pyromantic_brazier";
 pub const DISTILLER: &str = "theurgy:distiller";
+pub const CAULDRON: &str = "theurgy:liquefaction_cauldron";
 /// The block entity types, one per block (upstream's `BlockEntityRegistry`).
 pub const OVEN_TYPE: &str = "calcination_oven";
 pub const BRAZIER_TYPE: &str = "pyromantic_brazier";
 pub const DISTILLER_TYPE: &str = "distiller";
+pub const CAULDRON_TYPE: &str = "liquefaction_cauldron";
 /// `TwoSlotItemHandlerBehaviour`: input 0, output 1.
 const INPUT: usize = 0;
 const OUTPUT: usize = 1;
@@ -63,9 +67,15 @@ static LAST_INSERT_TICK: AtomicI64 = AtomicI64::new(i64::MIN);
 /// The same Part answers both what the game asks the *block* (the click) and what it asks the
 /// *block entity type* (each server tick), so one type does the whole block.
 pub fn declare(r: &mut dyn Registrar) {
+    // The mod's first fluid (0.2.6): sal ammoniac is a world fluid upstream —
+    // a liquid block, a filled bucket (`theurgy:sal_ammoniac_bucket`), flowing
+    // states — so it is declared as one, with the engine's water values; the
+    // bucket is the player's container path into the cauldron's solvent tank.
+    let _ = r.declare_world_fluid("sal_ammoniac", WorldFluid::default());
     let oven = r.block_key(OVEN);
     let brazier = r.block_key(BRAZIER);
     let distiller = r.block_key(DISTILLER);
+    let cauldron = r.block_key(CAULDRON);
     let oven_type = r
         .block_entity_type(OVEN_TYPE)
         .blocks(&["calcination_oven"])
@@ -78,6 +88,10 @@ pub fn declare(r: &mut dyn Registrar) {
         .block_entity_type(DISTILLER_TYPE)
         .blocks(&["distiller"])
         .build();
+    let cauldron_type = r
+        .block_entity_type(CAULDRON_TYPE)
+        .blocks(&["liquefaction_cauldron"])
+        .build();
     // A block-entity Part is also the block's Part (the same type answers both),
     // so it is attached once, to the type; attaching it with `block_part` too
     // is refused as "attached twice" at this pin.
@@ -88,11 +102,31 @@ pub fn declare(r: &mut dyn Registrar) {
         .expect("the brazier's Part attaches to the type this mod just declared");
     r.block_entity_part(&distiller_type, crate::DistillerPart)
         .expect("the distiller's Part attaches to the type this mod just declared");
+    r.block_entity_part(&cauldron_type, crate::CauldronPart)
+        .expect("the cauldron's Part attaches to the type this mod just declared");
     r.block_container(&oven, oven_container());
     r.block_container(&brazier, brazier_container());
     // The distiller's combined wrapper is the oven's shape: fill the input,
     // drain the input or the output.
     r.block_container(&distiller, oven_container());
+    // The cauldron's item wrapper is the same combined shape (upstream's
+    // `CombinedInvWrapper(input, outputTakeOnly)`), plus its solvent tank.
+    r.block_container(&cauldron, oven_container());
+    r.block_fluids(&cauldron, cauldron_fluids());
+}
+
+/// The cauldron's solvent tank: upstream's `SolventTank(BUCKET_VOLUME * 2)`,
+/// reachable to fill and drain from every face (a bucket click or a pipe).
+fn cauldron_fluids() -> ModFluidTanks {
+    let mut tanks = ModFluidTanks::default();
+    tanks.tanks = vec![
+        i32::try_from(liquefaction::SOLVENT_TANK_CAPACITY_MB)
+            .expect("the solvent capacity fits an i32"),
+    ];
+    tanks.faces = std::array::from_fn(|_| vec![0]);
+    tanks.inputs = vec![0];
+    tanks.outputs = vec![0];
+    tanks
 }
 
 /// The oven is upstream's `CombinedInvWrapper(inputInventory, outputInventoryExtractOnly)`:
@@ -304,6 +338,105 @@ pub fn distiller_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEven
     write_int(&mut event.entity.nbt, KEY_TOTAL, i32::from(distiller.total));
 }
 
+/// `LiquefactionCauldronBlockEntity.tickServer`: the distiller's shape plus
+/// the solvent tank — sample the heat below every 20 ticks, advance only
+/// while the tank covers the recipe's solvent, and drain it on the craft.
+pub fn cauldron_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+    let Some(level) = level_in_place(host) else {
+        return;
+    };
+    let pos = event.pos;
+    if event.entity.items.len() < SLOTS {
+        event.entity.items.resize(SLOTS, None);
+    }
+    let now = level.game_time(&*host).unwrap_or(0).max(0).unsigned_abs();
+    if heat_sample_due(now) {
+        let heated = heat_below(&*host, level, pos);
+        write_int(&mut event.entity.nbt, KEY_HEAT, i32::from(heated));
+        set_lit(host, level, pos, heated);
+    }
+    let heated = read_int(&event.entity.nbt, KEY_HEAT) != 0;
+    let mut cauldron = Cauldron {
+        progress: read_int(&event.entity.nbt, KEY_PROGRESS).clamp(0, i32::from(u16::MAX)) as u16,
+        total: read_int(&event.entity.nbt, KEY_TOTAL).clamp(0, i32::from(u16::MAX)) as u16,
+    };
+    if cauldron.total == 0 {
+        cauldron = Cauldron::new();
+    }
+    let input_id = event.entity.items[INPUT]
+        .as_ref()
+        .map(|stack| stack.item().id(&*host));
+    let stored = read_str(&event.entity.nbt, KEY_INPUT_ITEM);
+    let current = input_id.as_deref().unwrap_or("");
+    if stored != current {
+        write_str(&mut event.entity.nbt, KEY_INPUT_ITEM, current);
+        match input_id.as_deref() {
+            Some(item) => {
+                let host_ref: &dyn Host = &*host;
+                cauldron.input_changed(item, &|item: &str, tag: &str| {
+                    in_item_tag(host_ref, item, tag)
+                });
+            }
+            None => cauldron.progress = 0,
+        }
+    }
+    let input_count = event.entity.items[INPUT]
+        .as_ref()
+        .map_or(0, ItemStack::count);
+    let output_id = event.entity.items[OUTPUT]
+        .as_ref()
+        .map(|stack| stack.item().id(&*host));
+    let output_count = event.entity.items[OUTPUT]
+        .as_ref()
+        .map_or(0, ItemStack::count);
+    let solvent = read_solvent(&event.entity.nbt);
+    let step = {
+        let host_ref: &dyn Host = &*host;
+        let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
+        cauldron.tick(
+            heated,
+            input_id.as_deref().map(|id| (id, input_count)),
+            solvent.as_ref().map(|(fluid, mb)| (fluid.as_str(), *mb)),
+            output_id.as_deref().map(|id| (id, output_count)),
+            &in_tag,
+        )
+    };
+    if let CauldronStep::Craft(recipe) = step {
+        let left = input_count.saturating_sub(1);
+        if left == 0 {
+            event.entity.items[INPUT] = None;
+        } else if let Some(stack) = event.entity.items[INPUT].as_mut() {
+            let _ = stack.set_count(left);
+        }
+        match event.entity.items[OUTPUT].as_mut() {
+            Some(stack) => {
+                let total = stack.count().saturating_add(recipe.output_count);
+                let _ = stack.set_count(total);
+            }
+            None => {
+                event.entity.items[OUTPUT] = item_key(&*host, recipe.output)
+                    .and_then(|key| ItemStack::new(key, recipe.output_count));
+            }
+        }
+        // `LiquefactionCraftingBehaviour.craft`: drain the solvent after the
+        // item is consumed.
+        let drained = solvent.as_ref().and_then(|(fluid, mb)| {
+            let left = mb.saturating_sub(recipe.solvent_mb);
+            (left > 0).then(|| (fluid.clone(), left))
+        });
+        match drained.as_ref() {
+            Some((fluid, mb)) => write_solvent(&mut event.entity.nbt, Some((fluid, *mb))),
+            None => write_solvent(&mut event.entity.nbt, None),
+        }
+    }
+    write_int(
+        &mut event.entity.nbt,
+        KEY_PROGRESS,
+        i32::from(cauldron.progress),
+    );
+    write_int(&mut event.entity.nbt, KEY_TOTAL, i32::from(cauldron.total));
+}
+
 /// `PyromanticBrazierBlockEntity.tickServer`: burn down, then load the next fuel item, and
 /// publish `lit`.
 pub fn brazier_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
@@ -433,6 +566,128 @@ pub fn distiller_use_without_item(
     event: &mut UseWithoutItemEvent<'_>,
 ) -> Option<InteractionResult> {
     take_from(host, event.click, DISTILLER, &OVEN_TAKE)
+}
+
+/// The filled sal ammoniac bucket items stack name (`theurgy:sal_ammoniac_bucket`).
+const SAL_BUCKET: &str = "theurgy:sal_ammoniac_bucket";
+/// The empty bucket a sal ammoniac bucket swaps to, and back.
+const EMPTY_BUCKET: &str = "minecraft:bucket";
+
+/// `LiquefactionCauldronBlock.useItemOn` with an item: a bucket is the solvent
+/// path (upstream right-clicks a solvent bucket into the tank, and an empty
+/// bucket draws one back out), any other fluid container goes through the
+/// engine's `FluidUtil` interaction, and anything else goes into the input
+/// slot. The generated bucket carries no item fluid handler at this pin
+/// (measured in game in 0.2.6: `interact_with_fluid_handler` moved nothing),
+/// so the bucket swap drives the tank's capability directly, in one
+/// transaction with the hand exchange (`createFilledResult` semantics).
+pub fn cauldron_use_item_on(
+    host: &mut dyn ServerHost,
+    event: &mut UseItemOnEvent<'_>,
+) -> Option<InteractionResult> {
+    let level = host.level(event.click.dimension.key().id())?;
+    let pos = event.click.pos;
+    let entity = host.block_entity(level, pos)?;
+    if !is_kind(&*host, entity, CAULDRON) {
+        return None;
+    }
+    if let Some(done) = cauldron_bucket_click(host, event, level, pos) {
+        if done {
+            remember_insert(host, level);
+        }
+        return Some(InteractionResult::Success);
+    }
+    if let Some(player) = host.player(event.click.player) {
+        let side = Direction::ALL
+            .into_iter()
+            .find(|direction| direction.normal() == event.click.hit.face);
+        if fluid_util::interact_with_fluid_handler(host, player, event.click.hand, level, pos, side)
+        {
+            remember_insert(host, level);
+            return Some(InteractionResult::Success);
+        }
+    }
+    insert_into_input(host, event, CAULDRON)
+}
+
+/// A bucket click on the cauldron: `Some(moved)` when the held stack is a
+/// bucket (the click is the tank's either way, so nothing pours beside the
+/// cauldron), `None` for any other held item. The fluid move and the hand
+/// swap are one transaction: a refused swap rolls the fluid back.
+fn cauldron_bucket_click(
+    host: &mut dyn ServerHost,
+    event: &mut UseItemOnEvent<'_>,
+    level: LevelRef,
+    pos: [i32; 3],
+) -> Option<bool> {
+    let stack = event.click.stack?;
+    let held = stack.item().id(&*host);
+    let sal_bucket = held == SAL_BUCKET;
+    let empty_bucket = held == EMPTY_BUCKET;
+    if !sal_bucket && !empty_bucket {
+        return None;
+    }
+    let side = Direction::ALL
+        .into_iter()
+        .find(|direction| direction.normal() == event.click.hit.face);
+    let tanks = level.capability(host, &FLUIDS, pos, side)?;
+    let amount = tanks.amount(host, 0);
+    let tank = if amount == 0 {
+        None
+    } else {
+        let resource = tanks.resource(host, 0)?;
+        let fluid = match resource.fluid() {
+            FluidIdentity::Resolved(key) => key.id(&*host),
+            FluidIdentity::Unresolved(fluid) => fluid.id(&*host),
+            _ => return Some(false),
+        };
+        Some((fluid, amount))
+    };
+    let mov = liquefaction::bucket_move(
+        sal_bucket,
+        empty_bucket,
+        tank.as_ref().map(|(fluid, mb)| (fluid.as_str(), *mb)),
+    );
+    let BucketMove::Refused = mov else {
+        let hand = ItemPlace::PlayerHand {
+            player: event.click.player,
+            hand: event.click.hand,
+        };
+        let swapped = host.transaction(|host, tx| {
+            let key = host.fluid_key(liquefaction::SAL_AMMONIAC).ok_or(())?;
+            let resource = FluidResource::of(&FluidStack::new(key, 1));
+            let to = match mov {
+                BucketMove::Fill => EMPTY_BUCKET,
+                BucketMove::Drain => SAL_BUCKET,
+                BucketMove::Refused => return Err(()),
+            };
+            let moved = match mov {
+                BucketMove::Fill => tanks.insert(host, tx, 0, &resource, liquefaction::BUCKET_MB),
+                BucketMove::Drain => tanks.extract(host, tx, 0, &resource, liquefaction::BUCKET_MB),
+                BucketMove::Refused => 0,
+            };
+            if moved < liquefaction::BUCKET_MB {
+                return Err(());
+            }
+            let to_key = item_key(host, to).ok_or(())?;
+            let to_stack = ItemStack::new(to_key, 1).ok_or(())?;
+            if hand.exchange(host, tx, &ItemResource::of(&to_stack), 1) < 1 {
+                return Err(());
+            }
+            Ok::<(), ()>(())
+        });
+        return Some(swapped.is_ok());
+    };
+    Some(false)
+}
+
+/// The cauldron on an empty hand: the output first, then the input, as the
+/// oven's two-slot behaviour does.
+pub fn cauldron_use_without_item(
+    host: &mut dyn ServerHost,
+    event: &mut UseWithoutItemEvent<'_>,
+) -> Option<InteractionResult> {
+    take_from(host, event.click, CAULDRON, &OVEN_TAKE)
 }
 
 /// `PyromanticBrazierBlock.useItemOn`: an empty hand, or a click on a slot that holds a
@@ -570,6 +825,11 @@ pub fn run_command(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>
                 let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
                 distillation::recipe_for_distillation(&item, &in_tag)
             };
+            let liquefaction = {
+                let host_ref: &dyn Host = &*host;
+                let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
+                liquefaction::recipe_for_liquefaction(&item, &in_tag)
+            };
             feedback(
                 host,
                 match recipe {
@@ -582,7 +842,19 @@ pub fn run_command(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>
                             "{item} distills to {} x{} for {} of it in {} ticks.",
                             recipe.output, recipe.output_count, recipe.count, recipe.time
                         ),
-                        None => format!("{item} has no calcination or distillation recipe."),
+                        None => match liquefaction {
+                            Some(recipe) => format!(
+                                "{item} liquefies to {} x{} for 1 of it and {} mB of {} in {} ticks.",
+                                recipe.output,
+                                recipe.output_count,
+                                recipe.solvent_mb,
+                                liquefaction::SAL_AMMONIAC,
+                                recipe.time
+                            ),
+                            None => format!(
+                                "{item} has no calcination, distillation or liquefaction recipe."
+                            ),
+                        },
                     },
                 },
             );
@@ -599,10 +871,15 @@ pub fn run_command(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>
                 .iter()
                 .filter(|recipe| matches!(recipe.input, Ingredient::Tag(_)))
                 .count();
+            let liq_total = liquefaction::LIQUEFACTION_RECIPES.len();
+            let liq_tags = liquefaction::LIQUEFACTION_RECIPES
+                .iter()
+                .filter(|recipe| matches!(recipe.input, Ingredient::Tag(_)))
+                .count();
             feedback(
                 host,
                 format!(
-                    "{total} calcination recipes loaded, {tags} of them by tag; {dist_total} distillation recipes loaded, {dist_tags} of them by tag."
+                    "{total} calcination recipes loaded, {tags} of them by tag; {dist_total} distillation recipes loaded, {dist_tags} of them by tag; {liq_total} liquefaction recipes loaded, {liq_tags} of them by tag."
                 ),
             );
             Flow::Cancel
@@ -673,6 +950,24 @@ fn readout(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> String 
                 "Mercury Distiller at {pos:?}: lit={lit}, input {}, output {}, progress {}/{}, heatCache {}, t={}",
                 slot_text(&*host, input.as_ref()),
                 slot_text(&*host, output.as_ref()),
+                read_int(&data, KEY_PROGRESS),
+                read_int(&data, KEY_TOTAL),
+                read_int(&data, KEY_HEAT),
+                level.game_time(&*host).unwrap_or(0)
+            )
+        }
+        Some(CAULDRON) => {
+            let input = entity.item_slot(&*host, INPUT as u32).ok().flatten();
+            let output = entity.item_slot(&*host, OUTPUT as u32).ok().flatten();
+            let solvent = match read_solvent(&data) {
+                Some((fluid, mb)) => format!("{fluid} x{mb}"),
+                None => "empty".to_owned(),
+            };
+            format!(
+                "Liquefaction Cauldron at {pos:?}: lit={lit}, input {}, output {}, solvent {}, progress {}/{}, heatCache {}, t={}",
+                slot_text(&*host, input.as_ref()),
+                slot_text(&*host, output.as_ref()),
+                solvent,
                 read_int(&data, KEY_PROGRESS),
                 read_int(&data, KEY_TOTAL),
                 read_int(&data, KEY_HEAT),
@@ -906,6 +1201,43 @@ fn write_str(nbt: &mut Compound, key: &str, value: &str) {
     nbt.insert(key.into(), Tag::String(value.into()));
 }
 
+/// The solvent tank's contents (`fluid id, millibuckets`), as the fluid
+/// declaration keeps them in the entity's saved `fluids` list — the shape the
+/// engine's `horizon:fluids` handler reads and writes, so a bucket click and
+/// this tick share one tank. `None` when the tank is empty or absent.
+fn read_solvent(nbt: &Compound) -> Option<(String, u32)> {
+    let Some(Tag::List(list)) = nbt.get(&"fluids".into()) else {
+        return None;
+    };
+    let Some(Tag::Compound(entry)) = list.first() else {
+        return None;
+    };
+    let fluid = match entry.get(&"Fluid".into()) {
+        Some(Tag::String(fluid)) if fluid.to_string_lossy() != "minecraft:empty" => {
+            fluid.to_string_lossy()
+        }
+        _ => return None,
+    };
+    let mb = match entry.get(&"Amount".into()) {
+        Some(Tag::Int(amount)) if *amount > 0 => u32::try_from(*amount).ok()?,
+        _ => return None,
+    };
+    Some((fluid, mb))
+}
+
+/// Write the solvent tank back in the declaration's `fluids` shape; `None`
+/// empties it (the engine's own empty entry).
+fn write_solvent(nbt: &mut Compound, solvent: Option<(&str, u32)>) {
+    let (fluid, mb) = solvent.unwrap_or(("minecraft:empty", 0));
+    let mut entry = Compound::new();
+    entry.insert("Fluid".into(), Tag::String(fluid.into()));
+    entry.insert(
+        "Amount".into(),
+        Tag::Int(i32::try_from(mb).unwrap_or(i32::MAX)),
+    );
+    nbt.insert("fluids".into(), Tag::List(vec![Tag::Compound(entry)]));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -964,6 +1296,19 @@ mod tests {
             None,
             "a wrongly typed argument is no position"
         );
+    }
+
+    #[test]
+    fn the_solvent_tank_round_trips_through_the_saved_fluids() {
+        let mut nbt = Compound::new();
+        assert_eq!(read_solvent(&nbt), None, "no fluids key is an empty tank");
+        write_solvent(&mut nbt, Some(("theurgy:sal_ammoniac", 990)));
+        assert_eq!(
+            read_solvent(&nbt),
+            Some(("theurgy:sal_ammoniac".to_owned(), 990))
+        );
+        write_solvent(&mut nbt, None);
+        assert_eq!(read_solvent(&nbt), None, "the empty entry reads empty");
     }
 
     #[test]

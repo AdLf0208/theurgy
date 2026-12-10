@@ -34,15 +34,20 @@ CONTENT = ROOT
 
 SALTS = ["alchemical_salt", "alchemical_salt_creature", "alchemical_salt_mineral",
          "alchemical_salt_plant", "alchemical_salt_strata"]
-BLOCKS = ["calcination_oven", "pyromantic_brazier", "distiller"]
+BLOCKS = ["calcination_oven", "pyromantic_brazier", "distiller", "liquefaction_cauldron"]
 MERCURY = ["mercury_shard"]
-ITEMS = SALTS + BLOCKS + MERCURY
+# The 284 distinct sulfurs liquefaction produces (from the generated table,
+# `tools/liquefaction_recipes.json`), in id order.
+SULFURS = sorted({entry["output"].removeprefix("theurgy:")
+                  for entry in json.loads((ROOT / "tools/liquefaction_recipes.json").read_text())})
+ITEMS = SALTS + BLOCKS + MERCURY + SULFURS
 
 BLOCK_STATES = {
     # `lit` follows the heat (upstream's `HeatConsumerBehaviour` writes it).
     "calcination_oven": {"lit": {"type": "boolean"}},
     "pyromantic_brazier": {"lit": {"type": "boolean"}},
     "distiller": {"lit": {"type": "boolean"}},
+    "liquefaction_cauldron": {"lit": {"type": "boolean"}},
 }
 # Upstream: `Properties.of().mapColor(MapColor.METAL).noOcclusion()
 # .sound(SoundType.COPPER).strength(1.0f)`, and 14 light when the brazier is lit
@@ -57,6 +62,9 @@ BLOCK_PROPERTIES = {
     "distiller": {"hardness": 1.0, "explosion_resistance": 1.0, "light": 0,
                   "requires_tool": False, "sounds": "minecraft:copper_block",
                   "occludes": False, "map_color": 6},
+    "liquefaction_cauldron": {"hardness": 1.0, "explosion_resistance": 1.0, "light": 0,
+                              "requires_tool": False, "sounds": "minecraft:copper_block",
+                              "occludes": False, "map_color": 6},
 }
 ITEM_TEMPLATE = "minecraft:gunpowder"
 
@@ -130,7 +138,7 @@ def content_files():
         # 26.3 item definitions. The oven and distiller bodies are GeckoLib
         # renderers upstream (their jar block models hold only a particle
         # texture), so they take the vanilla furnace placeholder like the oven.
-        model = ("minecraft:block/furnace" if block in ("calcination_oven", "distiller")
+        model = ("minecraft:block/furnace" if block in ("calcination_oven", "distiller", "liquefaction_cauldron")
                  else f"theurgy:block/{block}")
         files[f"assets/theurgy/items/{block}.json"] = written_json(
             {"model": {"type": "minecraft:model", "model": model}})
@@ -172,6 +180,14 @@ def content_files():
             "lit=true": {"model": "minecraft:block/furnace_on"},
         }
     })
+    # The cauldron likewise: a single block here (deviation as the oven's),
+    # its jar `half=lower|upper` variants folded to the `lit` pair.
+    files["assets/theurgy/blockstates/liquefaction_cauldron.json"] = written_json({
+        "variants": {
+            "lit=false": {"model": "minecraft:block/furnace"},
+            "lit=true": {"model": "minecraft:block/furnace_on"},
+        }
+    })
 
     for salt in SALTS:
         files[f"data/theurgy/horizon/item/{salt}.json"] = written_json({
@@ -187,6 +203,16 @@ def content_files():
         files[f"assets/theurgy/items/{mercury}.json"] = written_json(
             {"model": {"type": "minecraft:model", "model": f"theurgy:item/{mercury}"}})
 
+    # The sulfurs: upstream renders each from a `builtin/entity` model (no jar
+    # texture or flat model ships), so like the salts they share the one
+    # carried salt look here; the per-sulfur renderer is a recorded gap.
+    for sulfur in SULFURS:
+        files[f"data/theurgy/horizon/item/{sulfur}.json"] = written_json({
+            "template": ITEM_TEMPLATE,
+        })
+        files[f"assets/theurgy/items/{sulfur}.json"] = written_json(
+            {"model": {"type": "minecraft:model", "model": "theurgy:item/alchemical_salt"}})
+
     names = {f"block.theurgy.{block}": lang[f"block.theurgy.{block}"] for block in BLOCKS}
     for salt in SALTS:
         # Upstream's item name is the `%s` template `item.theurgy.<salt>` with
@@ -200,6 +226,17 @@ def content_files():
             names[key] = "Alchemical Salt"
     for mercury in MERCURY:
         names[f"item.theurgy.{mercury}"] = lang[f"item.theurgy.{mercury}"]
+    for sulfur in SULFURS:
+        # `item.theurgy.<sulfur>` is `Alchemical Sulfur %s` with a `.source`
+        # suffix — expanded like the salts. Twenty sulfurs ship a null
+        # `.source` in the jar; those take the title-cased id stem
+        # (`alchemical_sulfur_dragon_egg` → "Dragon Egg"), recorded in notes.
+        key = f"item.theurgy.{sulfur}"
+        source = lang.get(f"{key}.source")
+        if not isinstance(source, str):
+            stem = sulfur.removeprefix("alchemical_sulfur_")
+            source = " ".join(word.capitalize() for word in stem.split("_"))
+        names[key] = lang[key].replace("%s", source)
     files["assets/theurgy/lang/en_us.json"] = written_json(names)
 
     files["data/theurgy/horizon/creative_tab/theurgy.json"] = written_json({

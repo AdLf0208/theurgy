@@ -21,6 +21,7 @@ PATTERNS = {
     "lit": r"lit=(\w+)",
     "input": r"input ([a-z0-9_:]+) x(\d+)",
     "output": r"output ([a-z0-9_:]+) x(\d+)",
+    "solvent": r"solvent ([a-z0-9_:]+) x(\d+)",
     "progress": r"progress (\d+)/(\d+)",
     "heat": r"heatCache (\d+)",
     "fuel": r"fuel ([a-z0-9_:]+) x(\d+)",
@@ -28,6 +29,7 @@ PATTERNS = {
     "t": r" t=(\d+)",
 }
 FIELDS = ["ok", "station", "lit", "input", "input_count", "output", "output_count",
+          "solvent", "solvent_mb",
           "progress", "total", "heat", "fuel", "fuel_count", "remaining", "t"]
 
 
@@ -39,6 +41,8 @@ def main():
         out["station"] = "oven"
     elif line.startswith("Mercury Distiller at "):
         out["station"] = "distiller"
+    elif line.startswith("Liquefaction Cauldron at "):
+        out["station"] = "cauldron"
     elif line.startswith("Pyromantic Brazier at "):
         out["station"] = "brazier"
     else:
@@ -50,7 +54,10 @@ def main():
         if not match:
             continue
         groups = match.groups()
-        if name in ("input", "output", "fuel"):
+        if name == "solvent":
+            out["solvent"] = groups[0]
+            out["solvent_mb"] = groups[1]
+        elif name in ("input", "output", "fuel"):
             out[name] = groups[0]
             out[f"{name}_count"] = groups[1]
         elif name == "progress":

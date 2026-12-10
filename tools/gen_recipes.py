@@ -27,6 +27,10 @@ DISTILLATION_OUT = ROOT / "tools/distillation_recipes.json"
 DISTILLATION_RS = ROOT / "src/distillation.rs"
 DISTILLATION_BEGIN = "// BEGIN GENERATED DISTILLATION RECIPES (tools/gen_recipes.py)"
 DISTILLATION_END = "// END GENERATED DISTILLATION RECIPES"
+LIQUEFACTION_OUT = ROOT / "tools/liquefaction_recipes.json"
+LIQUEFACTION_RS = ROOT / "src/liquefaction.rs"
+LIQUEFACTION_BEGIN = "// BEGIN GENERATED LIQUEFACTION RECIPES (tools/gen_recipes.py)"
+LIQUEFACTION_END = "// END GENERATED LIQUEFACTION RECIPES"
 
 
 def recipes():
@@ -119,6 +123,65 @@ def distillation_recipes():
     return out
 
 
+def liquefaction_recipes():
+    """The jar's 358 `theurgy:liquefaction` recipes: a plain (unsized) item or
+    tag ingredient — one item per craft (`LiquefactionCraftingBehaviour
+    .getIngredientCount` is 1) — a sulfur result, and a sized sal-ammoniac
+    solvent."""
+    members = json.loads(TAGS.read_text())
+    out = []
+    with zipfile.ZipFile(JAR) as jar:
+        names = sorted(n for n in jar.namelist()
+                       if n.startswith("data/theurgy/recipe/liquefaction/") and n.endswith(".json"))
+        for name in names:
+            document = json.loads(jar.read(name))
+            if document.get("type") != "theurgy:liquefaction":
+                raise SystemExit(f"{name} is not a theurgy:liquefaction recipe")
+            ingredient = document["ingredient"]
+            if "item" in ingredient:
+                source = {"kind": "item", "items": [ingredient["item"]]}
+            elif "tag" in ingredient:
+                tag = ingredient["tag"]
+                if tag not in members:
+                    raise SystemExit(f"{name} names tag {tag}, not in tools/tag_members.json")
+                source = {"kind": "tag", "tag": tag, "items": members[tag]["members"]}
+            else:
+                raise SystemExit(f"{name} has an ingredient this script does not read: {ingredient}")
+            solvent = document["solvent"]
+            if solvent.get("ingredient", {}).get("fluid") != "theurgy:sal_ammoniac":
+                raise SystemExit(f"{name} names a solvent this script does not read: {solvent}")
+            out.append({
+                "file": name.rsplit("/", 1)[-1],
+                "input": source,
+                "output": document["result"]["id"],
+                "output_count": document["result"]["count"],
+                "time": document.get("time", 100),
+                "solvent_mb": solvent["amount"],
+            })
+    return out
+
+
+def liquefaction_rust(table):
+    lines = [LIQUEFACTION_BEGIN, "", "/// Every `theurgy:liquefaction` recipe the jar ships, from",
+             "/// `data/theurgy/recipe/liquefaction/*.json` (358 files, all `time: 100`, all",
+             "/// solvent `theurgy:sal_ammoniac`).",
+             "#[rustfmt::skip]",
+             "pub static LIQUEFACTION_RECIPES: &[LiquefactionRecipe] = &["]
+    for entry in table:
+        source = entry["input"]
+        if source["kind"] == "item":
+            ingredient = f'Ingredient::Item("{source["items"][0]}")'
+        else:
+            ingredient = f'Ingredient::Tag("{source["tag"]}")'
+        lines.append(
+            f'    LiquefactionRecipe {{ input: {ingredient}, '
+            f'output: "{entry["output"]}", output_count: {entry["output_count"]}, '
+            f'time: {entry["time"]}, solvent_mb: {entry["solvent_mb"]} }}, // {entry["file"]}')
+    lines.append("];")
+    lines.append(LIQUEFACTION_END)
+    return "\n".join(lines) + "\n"
+
+
 def distillation_rust(table):
     lines = [DISTILLATION_BEGIN, "", "/// Every `theurgy:distillation` recipe the jar ships, from",
              "/// `data/theurgy/recipe/distillation/*.json` (45 files, all `time: 100`, all",
@@ -160,6 +223,12 @@ def main():
     dist_spliced = (splice(distillation_rs, distillation_rust(dist_table),
                            DISTILLATION_BEGIN, DISTILLATION_END)
                     if DISTILLATION_BEGIN in distillation_rs else None)
+    liq_table = liquefaction_recipes()
+    liq_document = json.dumps(liq_table, indent=1) + "\n"
+    liquefaction_rs = LIQUEFACTION_RS.read_text() if LIQUEFACTION_RS.is_file() else ""
+    liq_spliced = (splice(liquefaction_rs, liquefaction_rust(liq_table),
+                          LIQUEFACTION_BEGIN, LIQUEFACTION_END)
+                   if LIQUEFACTION_BEGIN in liquefaction_rs else None)
     if args.check:
         stale = []
         if not OUT.is_file() or OUT.read_text() != document:
@@ -170,14 +239,19 @@ def main():
             stale.append(str(DISTILLATION_OUT))
         if dist_spliced is None or dist_spliced != distillation_rs:
             stale.append(str(DISTILLATION_RS))
+        if not LIQUEFACTION_OUT.is_file() or LIQUEFACTION_OUT.read_text() != liq_document:
+            stale.append(str(LIQUEFACTION_OUT))
+        if liq_spliced is None or liq_spliced != liquefaction_rs:
+            stale.append(str(LIQUEFACTION_RS))
         if stale:
             print("stale: " + ", ".join(stale) + " (re-run without --check)", file=sys.stderr)
             return 1
-        print(f"{len(table)} calcination + {len(dist_table)} distillation recipes match the jar",
+        print(f"{len(table)} calcination + {len(dist_table)} distillation + {len(liq_table)} liquefaction recipes match the jar",
               file=sys.stderr)
         return 0
     OUT.write_text(document)
     DISTILLATION_OUT.write_text(dist_document)
+    LIQUEFACTION_OUT.write_text(liq_document)
     if spliced is None:
         print(f"{RUNTIME} has no generated-recipe markers yet", file=sys.stderr)
         return 1
@@ -186,7 +260,8 @@ def main():
         return 1
     RUNTIME.write_text(spliced)
     DISTILLATION_RS.write_text(dist_spliced)
-    print(f"{len(table)} calcination + {len(dist_table)} distillation recipes written",
+    LIQUEFACTION_RS.write_text(liq_spliced)
+    print(f"{len(table)} calcination + {len(dist_table)} distillation + {len(liq_table)} liquefaction recipes written",
           file=sys.stderr)
     return 0
 
