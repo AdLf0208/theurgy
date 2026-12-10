@@ -19,16 +19,19 @@ use mod_api::{
     UseWithoutItemEvent,
 };
 
+use crate::distillation::{self, Distiller};
 use crate::runtime::{
     self, Brazier, Ingredient, LEVEL_ADMINS, Oven, Step, heat_sample_due, may_inspect,
 };
 
-/// The two blocks (upstream `BlockRegistry`).
+/// The three blocks (upstream `BlockRegistry`).
 pub const OVEN: &str = "theurgy:calcination_oven";
 pub const BRAZIER: &str = "theurgy:pyromantic_brazier";
+pub const DISTILLER: &str = "theurgy:distiller";
 /// The block entity types, one per block (upstream's `BlockEntityRegistry`).
 pub const OVEN_TYPE: &str = "calcination_oven";
 pub const BRAZIER_TYPE: &str = "pyromantic_brazier";
+pub const DISTILLER_TYPE: &str = "distiller";
 /// `TwoSlotItemHandlerBehaviour`: input 0, output 1.
 const INPUT: usize = 0;
 const OUTPUT: usize = 1;
@@ -62,6 +65,7 @@ static LAST_INSERT_TICK: AtomicI64 = AtomicI64::new(i64::MIN);
 pub fn declare(r: &mut dyn Registrar) {
     let oven = r.block_key(OVEN);
     let brazier = r.block_key(BRAZIER);
+    let distiller = r.block_key(DISTILLER);
     let oven_type = r
         .block_entity_type(OVEN_TYPE)
         .blocks(&["calcination_oven"])
@@ -69,6 +73,10 @@ pub fn declare(r: &mut dyn Registrar) {
     let brazier_type = r
         .block_entity_type(BRAZIER_TYPE)
         .blocks(&["pyromantic_brazier"])
+        .build();
+    let distiller_type = r
+        .block_entity_type(DISTILLER_TYPE)
+        .blocks(&["distiller"])
         .build();
     // A block-entity Part is also the block's Part (the same type answers both),
     // so it is attached once, to the type; attaching it with `block_part` too
@@ -78,8 +86,13 @@ pub fn declare(r: &mut dyn Registrar) {
         .expect("the oven's Part attaches to the type this mod just declared");
     r.block_entity_part(&brazier_type, crate::Brazier)
         .expect("the brazier's Part attaches to the type this mod just declared");
+    r.block_entity_part(&distiller_type, crate::DistillerPart)
+        .expect("the distiller's Part attaches to the type this mod just declared");
     r.block_container(&oven, oven_container());
     r.block_container(&brazier, brazier_container());
+    // The distiller's combined wrapper is the oven's shape: fill the input,
+    // drain the input or the output.
+    r.block_container(&distiller, oven_container());
 }
 
 /// The oven is upstream's `CombinedInvWrapper(inputInventory, outputInventoryExtractOnly)`:
@@ -204,6 +217,93 @@ pub fn oven_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>
     write_int(&mut event.entity.nbt, KEY_TOTAL, i32::from(oven.total));
 }
 
+/// `DistillerBlockEntity.tickServer`: the oven's shape with the distillation
+/// table — sample the heat below every 20 ticks, then advance the recipe by
+/// one sized ingredient toward one mercury shard.
+pub fn distiller_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+    let Some(level) = level_in_place(host) else {
+        return;
+    };
+    let pos = event.pos;
+    if event.entity.items.len() < SLOTS {
+        event.entity.items.resize(SLOTS, None);
+    }
+    let now = level.game_time(&*host).unwrap_or(0).max(0).unsigned_abs();
+    if heat_sample_due(now) {
+        let heated = heat_below(&*host, level, pos);
+        write_int(&mut event.entity.nbt, KEY_HEAT, i32::from(heated));
+        set_lit(host, level, pos, heated);
+    }
+    let heated = read_int(&event.entity.nbt, KEY_HEAT) != 0;
+    let mut distiller = Distiller {
+        progress: read_int(&event.entity.nbt, KEY_PROGRESS).clamp(0, i32::from(u16::MAX)) as u16,
+        total: read_int(&event.entity.nbt, KEY_TOTAL).clamp(0, i32::from(u16::MAX)) as u16,
+    };
+    if distiller.total == 0 {
+        distiller = Distiller::new();
+    }
+    let input_id = event.entity.items[INPUT]
+        .as_ref()
+        .map(|stack| stack.item().id(&*host));
+    let stored = read_str(&event.entity.nbt, KEY_INPUT_ITEM);
+    let current = input_id.as_deref().unwrap_or("");
+    if stored != current {
+        write_str(&mut event.entity.nbt, KEY_INPUT_ITEM, current);
+        match input_id.as_deref() {
+            Some(item) => {
+                let host_ref: &dyn Host = &*host;
+                distiller.input_changed(item, &|item: &str, tag: &str| {
+                    in_item_tag(host_ref, item, tag)
+                });
+            }
+            None => distiller.progress = 0,
+        }
+    }
+    let input_count = event.entity.items[INPUT]
+        .as_ref()
+        .map_or(0, ItemStack::count);
+    let output_id = event.entity.items[OUTPUT]
+        .as_ref()
+        .map(|stack| stack.item().id(&*host));
+    let output_count = event.entity.items[OUTPUT]
+        .as_ref()
+        .map_or(0, ItemStack::count);
+    let step = {
+        let host_ref: &dyn Host = &*host;
+        let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
+        distiller.tick(
+            heated,
+            input_id.as_deref().map(|id| (id, input_count)),
+            output_id.as_deref().map(|id| (id, output_count)),
+            &in_tag,
+        )
+    };
+    if let Step::Craft(recipe) = step {
+        let left = input_count.saturating_sub(recipe.count);
+        if left == 0 {
+            event.entity.items[INPUT] = None;
+        } else if let Some(stack) = event.entity.items[INPUT].as_mut() {
+            let _ = stack.set_count(left);
+        }
+        match event.entity.items[OUTPUT].as_mut() {
+            Some(stack) => {
+                let total = stack.count().saturating_add(recipe.output_count);
+                let _ = stack.set_count(total);
+            }
+            None => {
+                event.entity.items[OUTPUT] = item_key(&*host, recipe.output)
+                    .and_then(|key| ItemStack::new(key, recipe.output_count));
+            }
+        }
+    }
+    write_int(
+        &mut event.entity.nbt,
+        KEY_PROGRESS,
+        i32::from(distiller.progress),
+    );
+    write_int(&mut event.entity.nbt, KEY_TOTAL, i32::from(distiller.total));
+}
+
 /// `PyromanticBrazierBlockEntity.tickServer`: burn down, then load the next fuel item, and
 /// publish `lit`.
 pub fn brazier_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
@@ -248,6 +348,22 @@ pub fn oven_use_item_on(
     host: &mut dyn ServerHost,
     event: &mut UseItemOnEvent<'_>,
 ) -> Option<InteractionResult> {
+    insert_into_input(host, event, OVEN)
+}
+
+/// The distiller's click with an item: the same two-slot insert as the oven's.
+pub fn distiller_use_item_on(
+    host: &mut dyn ServerHost,
+    event: &mut UseItemOnEvent<'_>,
+) -> Option<InteractionResult> {
+    insert_into_input(host, event, DISTILLER)
+}
+
+fn insert_into_input(
+    host: &mut dyn ServerHost,
+    event: &mut UseItemOnEvent<'_>,
+    id: &str,
+) -> Option<InteractionResult> {
     let level = host.level(event.click.dimension.key().id())?;
     let pos = event.click.pos;
     let stack = event.click.stack?;
@@ -255,7 +371,7 @@ pub fn oven_use_item_on(
         return None;
     }
     let entity = host.block_entity(level, pos)?;
-    if !is_kind(&*host, entity, OVEN) {
+    if !is_kind(&*host, entity, id) {
         return None;
     }
     let held = stack.item().id(&*host);
@@ -308,6 +424,15 @@ pub fn oven_use_without_item(
     event: &mut UseWithoutItemEvent<'_>,
 ) -> Option<InteractionResult> {
     take_from(host, event.click, OVEN, &OVEN_TAKE)
+}
+
+/// The distiller on an empty hand: the output first, then the input, as the
+/// oven's two-slot behaviour does.
+pub fn distiller_use_without_item(
+    host: &mut dyn ServerHost,
+    event: &mut UseWithoutItemEvent<'_>,
+) -> Option<InteractionResult> {
+    take_from(host, event.click, DISTILLER, &OVEN_TAKE)
 }
 
 /// `PyromanticBrazierBlock.useItemOn`: an empty hand, or a click on a slot that holds a
@@ -440,6 +565,11 @@ pub fn run_command(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>
                 let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
                 runtime::recipe_for(&item, &in_tag)
             };
+            let distillation = {
+                let host_ref: &dyn Host = &*host;
+                let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
+                distillation::recipe_for_distillation(&item, &in_tag)
+            };
             feedback(
                 host,
                 match recipe {
@@ -447,7 +577,13 @@ pub fn run_command(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>
                         "{item} calcines to {} x{} for {} of it in {} ticks.",
                         recipe.output, recipe.output_count, recipe.count, recipe.time
                     ),
-                    None => format!("{item} has no calcination recipe."),
+                    None => match distillation {
+                        Some(recipe) => format!(
+                            "{item} distills to {} x{} for {} of it in {} ticks.",
+                            recipe.output, recipe.output_count, recipe.count, recipe.time
+                        ),
+                        None => format!("{item} has no calcination or distillation recipe."),
+                    },
                 },
             );
             Flow::Cancel
@@ -458,9 +594,16 @@ pub fn run_command(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>
                 .iter()
                 .filter(|recipe| matches!(recipe.input, Ingredient::Tag(_)))
                 .count();
+            let dist_total = distillation::DISTILLATION_RECIPES.len();
+            let dist_tags = distillation::DISTILLATION_RECIPES
+                .iter()
+                .filter(|recipe| matches!(recipe.input, Ingredient::Tag(_)))
+                .count();
             feedback(
                 host,
-                format!("{total} calcination recipes loaded, {tags} of them by tag."),
+                format!(
+                    "{total} calcination recipes loaded, {tags} of them by tag; {dist_total} distillation recipes loaded, {dist_tags} of them by tag."
+                ),
             );
             Flow::Cancel
         }
@@ -515,6 +658,19 @@ fn readout(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> String 
             let output = entity.item_slot(&*host, OUTPUT as u32).ok().flatten();
             format!(
                 "Calcination Oven at {pos:?}: lit={lit}, input {}, output {}, progress {}/{}, heatCache {}, t={}",
+                slot_text(&*host, input.as_ref()),
+                slot_text(&*host, output.as_ref()),
+                read_int(&data, KEY_PROGRESS),
+                read_int(&data, KEY_TOTAL),
+                read_int(&data, KEY_HEAT),
+                level.game_time(&*host).unwrap_or(0)
+            )
+        }
+        Some(DISTILLER) => {
+            let input = entity.item_slot(&*host, INPUT as u32).ok().flatten();
+            let output = entity.item_slot(&*host, OUTPUT as u32).ok().flatten();
+            format!(
+                "Mercury Distiller at {pos:?}: lit={lit}, input {}, output {}, progress {}/{}, heatCache {}, t={}",
                 slot_text(&*host, input.as_ref()),
                 slot_text(&*host, output.as_ref()),
                 read_int(&data, KEY_PROGRESS),

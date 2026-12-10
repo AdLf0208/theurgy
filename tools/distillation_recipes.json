@@ -1,0 +1,831 @@
+[
+ {
+  "file": "beef.json",
+  "input": {
+   "kind": "item",
+   "items": [
+    "minecraft:beef"
+   ]
+  },
+  "count": 2,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "bread.json",
+  "input": {
+   "kind": "item",
+   "items": [
+    "minecraft:bread"
+   ]
+  },
+  "count": 1,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "chicken.json",
+  "input": {
+   "kind": "item",
+   "items": [
+    "minecraft:chicken"
+   ]
+  },
+  "count": 2,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "cobblestones.json",
+  "input": {
+   "kind": "tag",
+   "tag": "c:cobblestones",
+   "items": [
+    "minecraft:cobbled_deepslate",
+    "minecraft:cobblestone",
+    "minecraft:infested_cobblestone",
+    "minecraft:mossy_cobblestone"
+   ]
+  },
+  "count": 10,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "cod.json",
+  "input": {
+   "kind": "item",
+   "items": [
+    "minecraft:cod"
+   ]
+  },
+  "count": 2,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "cooked_beef.json",
+  "input": {
+   "kind": "item",
+   "items": [
+    "minecraft:cooked_beef"
+   ]
+  },
+  "count": 1,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "cooked_chicken.json",
+  "input": {
+   "kind": "item",
+   "items": [
+    "minecraft:cooked_chicken"
+   ]
+  },
+  "count": 1,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "cooked_cod.json",
+  "input": {
+   "kind": "item",
+   "items": [
+    "minecraft:cooked_cod"
+   ]
+  },
+  "count": 1,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "cooked_porkchop.json",
+  "input": {
+   "kind": "item",
+   "items": [
+    "minecraft:cooked_porkchop"
+   ]
+  },
+  "count": 1,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "cooked_rabbit.json",
+  "input": {
+   "kind": "item",
+   "items": [
+    "minecraft:cooked_rabbit"
+   ]
+  },
+  "count": 1,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "cooked_salmon.json",
+  "input": {
+   "kind": "item",
+   "items": [
+    "minecraft:cooked_salmon"
+   ]
+  },
+  "count": 1,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops.json",
+  "input": {
+   "kind": "tag",
+   "tag": "c:crops",
+   "items": [
+    "minecraft:beetroot",
+    "minecraft:cactus",
+    "minecraft:carrot",
+    "minecraft:cocoa_beans",
+    "minecraft:melon",
+    "minecraft:nether_wart",
+    "minecraft:potato",
+    "minecraft:pumpkin",
+    "minecraft:sugar_cane",
+    "minecraft:wheat"
+   ]
+  },
+  "count": 3,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "dirt.json",
+  "input": {
+   "kind": "tag",
+   "tag": "minecraft:dirt",
+   "items": [
+    "minecraft:coarse_dirt",
+    "minecraft:dirt",
+    "minecraft:rooted_dirt"
+   ]
+  },
+  "count": 25,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "dyes.json",
+  "input": {
+   "kind": "tag",
+   "tag": "c:dyes",
+   "items": [
+    "minecraft:black_dye",
+    "minecraft:blue_dye",
+    "minecraft:brown_dye",
+    "minecraft:cyan_dye",
+    "minecraft:gray_dye",
+    "minecraft:green_dye",
+    "minecraft:light_blue_dye",
+    "minecraft:light_gray_dye",
+    "minecraft:lime_dye",
+    "minecraft:magenta_dye",
+    "minecraft:orange_dye",
+    "minecraft:pink_dye",
+    "minecraft:purple_dye",
+    "minecraft:red_dye",
+    "minecraft:white_dye",
+    "minecraft:yellow_dye"
+   ]
+  },
+  "count": 3,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "flowers.json",
+  "input": {
+   "kind": "tag",
+   "tag": "minecraft:flowers",
+   "items": [
+    "minecraft:allium",
+    "minecraft:azure_bluet",
+    "minecraft:blue_orchid",
+    "minecraft:cactus_flower",
+    "minecraft:cherry_leaves",
+    "minecraft:chorus_flower",
+    "minecraft:closed_eyeblossom",
+    "minecraft:cornflower",
+    "minecraft:dandelion",
+    "minecraft:flowering_azalea",
+    "minecraft:flowering_azalea_leaves",
+    "minecraft:golden_dandelion",
+    "minecraft:lilac",
+    "minecraft:lily_of_the_valley",
+    "minecraft:mangrove_propagule",
+    "minecraft:open_eyeblossom",
+    "minecraft:orange_tulip",
+    "minecraft:oxeye_daisy",
+    "minecraft:peony",
+    "minecraft:pink_petals",
+    "minecraft:pink_tulip",
+    "minecraft:pitcher_plant",
+    "minecraft:poppy",
+    "minecraft:red_tulip",
+    "minecraft:rose_bush",
+    "minecraft:spore_blossom",
+    "minecraft:sunflower",
+    "minecraft:torchflower",
+    "minecraft:white_tulip",
+    "minecraft:wildflowers",
+    "minecraft:wither_rose"
+   ]
+  },
+  "count": 3,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "gems.mercury.high.json",
+  "input": {
+   "kind": "tag",
+   "tag": "theurgy:gems/mercury/high",
+   "items": [
+    "minecraft:diamond",
+    "minecraft:emerald"
+   ]
+  },
+  "count": 1,
+  "output": "theurgy:mercury_shard",
+  "output_count": 10,
+  "time": 100
+ },
+ {
+  "file": "gems.mercury.low.json",
+  "input": {
+   "kind": "tag",
+   "tag": "theurgy:gems/mercury/low",
+   "items": [
+    "minecraft:lapis_lazuli",
+    "minecraft:quartz"
+   ]
+  },
+  "count": 1,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "gems.mercury.medium.json",
+  "input": {
+   "kind": "tag",
+   "tag": "theurgy:gems/mercury/medium",
+   "items": [
+    "minecraft:amethyst_shard",
+    "minecraft:prismarine_crystals"
+   ]
+  },
+  "count": 1,
+  "output": "theurgy:mercury_shard",
+  "output_count": 5,
+  "time": 100
+ },
+ {
+  "file": "glass_blocks.json",
+  "input": {
+   "kind": "tag",
+   "tag": "c:glass_blocks",
+   "items": [
+    "minecraft:black_stained_glass",
+    "minecraft:blue_stained_glass",
+    "minecraft:brown_stained_glass",
+    "minecraft:cyan_stained_glass",
+    "minecraft:glass",
+    "minecraft:gray_stained_glass",
+    "minecraft:green_stained_glass",
+    "minecraft:light_blue_stained_glass",
+    "minecraft:light_gray_stained_glass",
+    "minecraft:lime_stained_glass",
+    "minecraft:magenta_stained_glass",
+    "minecraft:orange_stained_glass",
+    "minecraft:pink_stained_glass",
+    "minecraft:purple_stained_glass",
+    "minecraft:red_stained_glass",
+    "minecraft:tinted_glass",
+    "minecraft:white_stained_glass",
+    "minecraft:yellow_stained_glass"
+   ]
+  },
+  "count": 10,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "gravels.json",
+  "input": {
+   "kind": "tag",
+   "tag": "c:gravels",
+   "items": [
+    "minecraft:gravel"
+   ]
+  },
+  "count": 15,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "leaves.json",
+  "input": {
+   "kind": "tag",
+   "tag": "minecraft:leaves",
+   "items": [
+    "minecraft:acacia_leaves",
+    "minecraft:azalea_leaves",
+    "minecraft:birch_leaves",
+    "minecraft:cherry_leaves",
+    "minecraft:dark_oak_leaves",
+    "minecraft:flowering_azalea_leaves",
+    "minecraft:jungle_leaves",
+    "minecraft:mangrove_leaves",
+    "minecraft:oak_leaves",
+    "minecraft:orange_poplar_leaves",
+    "minecraft:pale_oak_leaves",
+    "minecraft:red_poplar_leaves",
+    "minecraft:spruce_leaves",
+    "minecraft:yellow_poplar_leaves"
+   ]
+  },
+  "count": 5,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs.json",
+  "input": {
+   "kind": "tag",
+   "tag": "minecraft:logs",
+   "items": [
+    "minecraft:acacia_log",
+    "minecraft:acacia_wood",
+    "minecraft:birch_log",
+    "minecraft:birch_wood",
+    "minecraft:cherry_log",
+    "minecraft:cherry_wood",
+    "minecraft:crimson_hyphae",
+    "minecraft:crimson_stem",
+    "minecraft:dark_oak_log",
+    "minecraft:dark_oak_wood",
+    "minecraft:jungle_log",
+    "minecraft:jungle_wood",
+    "minecraft:mangrove_log",
+    "minecraft:mangrove_wood",
+    "minecraft:oak_log",
+    "minecraft:oak_wood",
+    "minecraft:pale_oak_log",
+    "minecraft:pale_oak_wood",
+    "minecraft:poplar_log",
+    "minecraft:poplar_wood",
+    "minecraft:spruce_log",
+    "minecraft:spruce_wood",
+    "minecraft:stripped_acacia_log",
+    "minecraft:stripped_acacia_wood",
+    "minecraft:stripped_birch_log",
+    "minecraft:stripped_birch_wood",
+    "minecraft:stripped_cherry_log",
+    "minecraft:stripped_cherry_wood",
+    "minecraft:stripped_crimson_hyphae",
+    "minecraft:stripped_crimson_stem",
+    "minecraft:stripped_dark_oak_log",
+    "minecraft:stripped_dark_oak_wood",
+    "minecraft:stripped_jungle_log",
+    "minecraft:stripped_jungle_wood",
+    "minecraft:stripped_mangrove_log",
+    "minecraft:stripped_mangrove_wood",
+    "minecraft:stripped_oak_log",
+    "minecraft:stripped_oak_wood",
+    "minecraft:stripped_pale_oak_log",
+    "minecraft:stripped_pale_oak_wood",
+    "minecraft:stripped_poplar_log",
+    "minecraft:stripped_poplar_wood",
+    "minecraft:stripped_spruce_log",
+    "minecraft:stripped_spruce_wood",
+    "minecraft:stripped_warped_hyphae",
+    "minecraft:stripped_warped_stem",
+    "minecraft:warped_hyphae",
+    "minecraft:warped_stem"
+   ]
+  },
+  "count": 2,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "metals.mercury.high.json",
+  "input": {
+   "kind": "tag",
+   "tag": "theurgy:metals/mercury/high",
+   "items": [
+    "minecraft:netherite_ingot"
+   ]
+  },
+  "count": 1,
+  "output": "theurgy:mercury_shard",
+  "output_count": 10,
+  "time": 100
+ },
+ {
+  "file": "metals.mercury.low.json",
+  "input": {
+   "kind": "tag",
+   "tag": "theurgy:metals/mercury/low",
+   "items": [
+    "minecraft:copper_ingot",
+    "minecraft:iron_ingot"
+   ]
+  },
+  "count": 1,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "metals.mercury.medium.json",
+  "input": {
+   "kind": "tag",
+   "tag": "theurgy:metals/mercury/medium",
+   "items": [
+    "minecraft:gold_ingot"
+   ]
+  },
+  "count": 1,
+  "output": "theurgy:mercury_shard",
+  "output_count": 5,
+  "time": 100
+ },
+ {
+  "file": "ores.mercury.high.json",
+  "input": {
+   "kind": "tag",
+   "tag": "theurgy:ores/mercury/high",
+   "items": [
+    "minecraft:ancient_debris",
+    "minecraft:deepslate_diamond_ore",
+    "minecraft:deepslate_emerald_ore",
+    "minecraft:diamond_ore",
+    "minecraft:emerald_ore"
+   ]
+  },
+  "count": 1,
+  "output": "theurgy:mercury_shard",
+  "output_count": 50,
+  "time": 100
+ },
+ {
+  "file": "ores.mercury.low.json",
+  "input": {
+   "kind": "tag",
+   "tag": "theurgy:ores/mercury/low",
+   "items": [
+    "minecraft:coal_ore",
+    "minecraft:copper_ore",
+    "minecraft:deepslate_coal_ore",
+    "minecraft:deepslate_copper_ore",
+    "minecraft:deepslate_iron_ore",
+    "minecraft:deepslate_lapis_ore",
+    "minecraft:deepslate_redstone_ore",
+    "minecraft:iron_ore",
+    "minecraft:lapis_ore",
+    "minecraft:nether_quartz_ore",
+    "minecraft:redstone_ore"
+   ]
+  },
+  "count": 1,
+  "output": "theurgy:mercury_shard",
+  "output_count": 5,
+  "time": 100
+ },
+ {
+  "file": "ores.mercury.medium.json",
+  "input": {
+   "kind": "tag",
+   "tag": "theurgy:ores/mercury/medium",
+   "items": [
+    "minecraft:deepslate_gold_ore",
+    "minecraft:gold_ore",
+    "minecraft:nether_gold_ore"
+   ]
+  },
+  "count": 1,
+  "output": "theurgy:mercury_shard",
+  "output_count": 25,
+  "time": 100
+ },
+ {
+  "file": "other_minerals.mercury.high.json",
+  "input": {
+   "kind": "tag",
+   "tag": "theurgy:other_minerals/mercury/high",
+   "items": []
+  },
+  "count": 1,
+  "output": "theurgy:mercury_shard",
+  "output_count": 10,
+  "time": 100
+ },
+ {
+  "file": "other_minerals.mercury.low.json",
+  "input": {
+   "kind": "tag",
+   "tag": "theurgy:other_minerals/mercury/low",
+   "items": [
+    "minecraft:charcoal",
+    "minecraft:coal",
+    "minecraft:redstone"
+   ]
+  },
+  "count": 1,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "other_minerals.mercury.medium.json",
+  "input": {
+   "kind": "tag",
+   "tag": "theurgy:other_minerals/mercury/medium",
+   "items": []
+  },
+  "count": 1,
+  "output": "theurgy:mercury_shard",
+  "output_count": 5,
+  "time": 100
+ },
+ {
+  "file": "planks.json",
+  "input": {
+   "kind": "tag",
+   "tag": "minecraft:planks",
+   "items": [
+    "minecraft:acacia_planks",
+    "minecraft:bamboo_planks",
+    "minecraft:birch_planks",
+    "minecraft:cherry_planks",
+    "minecraft:crimson_planks",
+    "minecraft:dark_oak_planks",
+    "minecraft:jungle_planks",
+    "minecraft:mangrove_planks",
+    "minecraft:oak_planks",
+    "minecraft:pale_oak_planks",
+    "minecraft:poplar_planks",
+    "minecraft:spruce_planks",
+    "minecraft:warped_planks"
+   ]
+  },
+  "count": 8,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "porkchop.json",
+  "input": {
+   "kind": "item",
+   "items": [
+    "minecraft:porkchop"
+   ]
+  },
+  "count": 2,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "rabbit.json",
+  "input": {
+   "kind": "item",
+   "items": [
+    "minecraft:rabbit"
+   ]
+  },
+  "count": 2,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "raw_materials.mercury.high.json",
+  "input": {
+   "kind": "tag",
+   "tag": "theurgy:raw_materials/mercury/high",
+   "items": []
+  },
+  "count": 1,
+  "output": "theurgy:mercury_shard",
+  "output_count": 10,
+  "time": 100
+ },
+ {
+  "file": "raw_materials.mercury.low.json",
+  "input": {
+   "kind": "tag",
+   "tag": "theurgy:raw_materials/mercury/low",
+   "items": [
+    "minecraft:raw_copper",
+    "minecraft:raw_iron"
+   ]
+  },
+  "count": 1,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "raw_materials.mercury.medium.json",
+  "input": {
+   "kind": "tag",
+   "tag": "theurgy:raw_materials/mercury/medium",
+   "items": [
+    "minecraft:raw_gold"
+   ]
+  },
+  "count": 1,
+  "output": "theurgy:mercury_shard",
+  "output_count": 5,
+  "time": 100
+ },
+ {
+  "file": "salmon.json",
+  "input": {
+   "kind": "item",
+   "items": [
+    "minecraft:salmon"
+   ]
+  },
+  "count": 2,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "sands.json",
+  "input": {
+   "kind": "tag",
+   "tag": "c:sands",
+   "items": [
+    "minecraft:red_sand",
+    "minecraft:sand"
+   ]
+  },
+  "count": 15,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "sandstone.blocks.json",
+  "input": {
+   "kind": "tag",
+   "tag": "c:sandstone/blocks",
+   "items": [
+    "minecraft:chiseled_red_sandstone",
+    "minecraft:chiseled_sandstone",
+    "minecraft:cut_red_sandstone",
+    "minecraft:cut_sandstone",
+    "minecraft:red_sandstone",
+    "minecraft:sandstone",
+    "minecraft:smooth_red_sandstone",
+    "minecraft:smooth_sandstone"
+   ]
+  },
+  "count": 10,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "saplings.json",
+  "input": {
+   "kind": "tag",
+   "tag": "minecraft:saplings",
+   "items": [
+    "minecraft:acacia_sapling",
+    "minecraft:azalea",
+    "minecraft:birch_sapling",
+    "minecraft:cherry_sapling",
+    "minecraft:dark_oak_sapling",
+    "minecraft:flowering_azalea",
+    "minecraft:jungle_sapling",
+    "minecraft:mangrove_propagule",
+    "minecraft:oak_sapling",
+    "minecraft:pale_oak_sapling",
+    "minecraft:poplar_sapling",
+    "minecraft:spruce_sapling"
+   ]
+  },
+  "count": 3,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "seeds.json",
+  "input": {
+   "kind": "tag",
+   "tag": "c:seeds",
+   "items": [
+    "minecraft:beetroot_seeds",
+    "minecraft:melon_seeds",
+    "minecraft:pitcher_pod",
+    "minecraft:pumpkin_seeds",
+    "minecraft:torchflower_seeds",
+    "minecraft:wheat_seeds"
+   ]
+  },
+  "count": 3,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "stone_bricks.json",
+  "input": {
+   "kind": "tag",
+   "tag": "minecraft:stone_bricks",
+   "items": [
+    "minecraft:chiseled_stone_bricks",
+    "minecraft:cracked_stone_bricks",
+    "minecraft:mossy_stone_bricks",
+    "minecraft:stone_bricks"
+   ]
+  },
+  "count": 10,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "stones.json",
+  "input": {
+   "kind": "tag",
+   "tag": "c:stones",
+   "items": [
+    "minecraft:andesite",
+    "minecraft:deepslate",
+    "minecraft:diorite",
+    "minecraft:granite",
+    "minecraft:stone",
+    "minecraft:tuff"
+   ]
+  },
+  "count": 10,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "wool.json",
+  "input": {
+   "kind": "tag",
+   "tag": "minecraft:wool",
+   "items": [
+    "minecraft:black_wool",
+    "minecraft:blue_wool",
+    "minecraft:brown_wool",
+    "minecraft:cyan_wool",
+    "minecraft:gray_wool",
+    "minecraft:green_wool",
+    "minecraft:light_blue_wool",
+    "minecraft:light_gray_wool",
+    "minecraft:lime_wool",
+    "minecraft:magenta_wool",
+    "minecraft:orange_wool",
+    "minecraft:pink_wool",
+    "minecraft:purple_wool",
+    "minecraft:red_wool",
+    "minecraft:white_wool",
+    "minecraft:yellow_wool"
+   ]
+  },
+  "count": 1,
+  "output": "theurgy:mercury_shard",
+  "output_count": 1,
+  "time": 100
+ }
+]

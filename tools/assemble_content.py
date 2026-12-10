@@ -34,13 +34,15 @@ CONTENT = ROOT
 
 SALTS = ["alchemical_salt", "alchemical_salt_creature", "alchemical_salt_mineral",
          "alchemical_salt_plant", "alchemical_salt_strata"]
-BLOCKS = ["calcination_oven", "pyromantic_brazier"]
-ITEMS = SALTS + BLOCKS
+BLOCKS = ["calcination_oven", "pyromantic_brazier", "distiller"]
+MERCURY = ["mercury_shard"]
+ITEMS = SALTS + BLOCKS + MERCURY
 
 BLOCK_STATES = {
     # `lit` follows the heat (upstream's `HeatConsumerBehaviour` writes it).
     "calcination_oven": {"lit": {"type": "boolean"}},
     "pyromantic_brazier": {"lit": {"type": "boolean"}},
+    "distiller": {"lit": {"type": "boolean"}},
 }
 # Upstream: `Properties.of().mapColor(MapColor.METAL).noOcclusion()
 # .sound(SoundType.COPPER).strength(1.0f)`, and 14 light when the brazier is lit
@@ -52,6 +54,9 @@ BLOCK_PROPERTIES = {
     "pyromantic_brazier": {"hardness": 1.0, "explosion_resistance": 1.0, "light": 0,
                            "requires_tool": False, "sounds": "minecraft:copper_block",
                            "occludes": False, "map_color": 6},
+    "distiller": {"hardness": 1.0, "explosion_resistance": 1.0, "light": 0,
+                  "requires_tool": False, "sounds": "minecraft:copper_block",
+                  "occludes": False, "map_color": 6},
 }
 ITEM_TEMPLATE = "minecraft:gunpowder"
 
@@ -68,12 +73,33 @@ def carried_files():
         "assets/theurgy/textures/block/pyromantic_brazier.png",
         "assets/theurgy/textures/block/pyromantic_brazier_lit.png",
         "assets/theurgy/textures/item/alchemical_salt.png",
+        # The distiller's jar block model holds only a particle texture and its
+        # body is a GeckoLib renderer, like the oven's; the shard's generated
+        # item model and texture carry byte for byte.
+        "assets/theurgy/models/item/mercury_shard.json",
+        "assets/theurgy/textures/item/mercury_shard.png",
     ]
     return files
 
 
 def written_json(document):
     return (json.dumps(document, indent=2, sort_keys=True) + "\n").encode()
+
+
+def dialect_recipe(document):
+    """A jar crafting recipe in 26.3's plain-string ingredient form."""
+    out = dict(document)
+    key = out.get("key") or {}
+    converted = {}
+    for symbol, ingredient in key.items():
+        if isinstance(ingredient, dict) and set(ingredient) == {"tag"}:
+            converted[symbol] = "#" + ingredient["tag"]
+        elif isinstance(ingredient, dict) and set(ingredient) == {"item"}:
+            converted[symbol] = ingredient["item"]
+        else:
+            converted[symbol] = ingredient
+    out["key"] = converted
+    return out
 
 
 def content_files():
@@ -89,32 +115,41 @@ def content_files():
                 for name in BLOCKS}
 
     for block in BLOCKS:
-        files[f"data/theurgy/horizon/block/{block}.json"] = written_json({
+        block_doc = {
             "template": "minecraft:copper_block",
             "state_properties": BLOCK_STATES[block],
             "default_state": {"lit": "false"},
-            "properties": BLOCK_PROPERTIES[block],
-        })
-        # 26.3 item definitions.
-        model = ("minecraft:block/furnace" if block == "calcination_oven"
+            "properties": dict(BLOCK_PROPERTIES[block]),
+        }
+        if block == "pyromantic_brazier":
+            # Per-state light at this pin: lit emits 14 (0.2.4), not a constant.
+            block_doc["properties"].pop("light")
+            block_doc["state_light"] = {"properties": ["lit"],
+                                        "values": {"true": 14}, "default": 0}
+        files[f"data/theurgy/horizon/block/{block}.json"] = written_json(block_doc)
+        # 26.3 item definitions. The oven and distiller bodies are GeckoLib
+        # renderers upstream (their jar block models hold only a particle
+        # texture), so they take the vanilla furnace placeholder like the oven.
+        model = ("minecraft:block/furnace" if block in ("calcination_oven", "distiller")
                  else f"theurgy:block/{block}")
         files[f"assets/theurgy/items/{block}.json"] = written_json(
             {"model": {"type": "minecraft:model", "model": model}})
-        # Loot: upstream's table with the two-block `half` condition folded away
-        # and 26.3's singular typed condition.
+        # Loot in the 26.3 form: upstream's table with the two-block `half`
+        # condition folded away, the singular typed condition, no
+        # `bonus_rolls`, integer `rolls` (the 0.2.3 dialect sweep).
         files[f"data/theurgy/loot_table/blocks/{block}.json"] = written_json({
             "type": "minecraft:block",
             "pools": [{
-                "bonus_rolls": 0.0,
                 "entries": [{"type": "minecraft:item", "name": f"theurgy:{block}"}],
-                "rolls": 1.0,
+                "rolls": 1,
                 "condition": {"type": "minecraft:survives_explosion"},
             }],
             "random_sequence": f"theurgy:blocks/{block}",
         })
-        # The crafting recipes as the jar writes them; their `c:` tags are
-        # declared below, since 26.3 ships no convention tags.
-        files[f"data/theurgy/recipe/{block}.json"] = written_json(recipes[block])
+        # The crafting recipes in the 26.3 dialect: a jar `{"tag": "c:..."}` or
+        # `{"item": "..."}` ingredient becomes the plain string form. Their
+        # `c:` tags are declared below, since 26.3 ships no convention tags.
+        files[f"data/theurgy/recipe/{block}.json"] = written_json(dialect_recipe(recipes[block]))
 
     files["assets/theurgy/blockstates/calcination_oven.json"] = written_json({
         "variants": {
@@ -128,6 +163,15 @@ def content_files():
             "lit=true": {"model": "theurgy:block/pyromantic_brazier_lit"},
         }
     })
+    # The distiller is a single block here (deviation as the oven's), so the
+    # jar's `half=lower|upper` variants fold to the `lit` pair on the same
+    # vanilla placeholder the oven uses.
+    files["assets/theurgy/blockstates/distiller.json"] = written_json({
+        "variants": {
+            "lit=false": {"model": "minecraft:block/furnace"},
+            "lit=true": {"model": "minecraft:block/furnace_on"},
+        }
+    })
 
     for salt in SALTS:
         files[f"data/theurgy/horizon/item/{salt}.json"] = written_json({
@@ -135,6 +179,13 @@ def content_files():
         })
         files[f"assets/theurgy/items/{salt}.json"] = written_json(
             {"model": {"type": "minecraft:model", "model": "theurgy:item/alchemical_salt"}})
+
+    for mercury in MERCURY:
+        files[f"data/theurgy/horizon/item/{mercury}.json"] = written_json({
+            "template": ITEM_TEMPLATE,
+        })
+        files[f"assets/theurgy/items/{mercury}.json"] = written_json(
+            {"model": {"type": "minecraft:model", "model": f"theurgy:item/{mercury}"}})
 
     names = {f"block.theurgy.{block}": lang[f"block.theurgy.{block}"] for block in BLOCKS}
     for salt in SALTS:
@@ -147,6 +198,8 @@ def content_files():
             names[key] = lang[key].replace("%s", lang[f"{key}.source"])
         else:
             names[key] = "Alchemical Salt"
+    for mercury in MERCURY:
+        names[f"item.theurgy.{mercury}"] = lang[f"item.theurgy.{mercury}"]
     files["assets/theurgy/lang/en_us.json"] = written_json(names)
 
     files["data/theurgy/horizon/creative_tab/theurgy.json"] = written_json({

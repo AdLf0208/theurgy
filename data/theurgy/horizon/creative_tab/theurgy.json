@@ -7,7 +7,9 @@
     "theurgy:alchemical_salt_plant",
     "theurgy:alchemical_salt_strata",
     "theurgy:calcination_oven",
-    "theurgy:pyromantic_brazier"
+    "theurgy:pyromantic_brazier",
+    "theurgy:distiller",
+    "theurgy:mercury_shard"
   ],
   "title": "Theurgy"
 }

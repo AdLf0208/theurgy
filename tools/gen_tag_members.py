@@ -52,6 +52,35 @@ REQUESTED = [
     "c:ingots/copper",
     "c:ingots/iron",
     "c:storage_blocks/copper",
+    # Distillation (jar `data/theurgy/recipe/distillation/*.json`, 45 recipes):
+    # the plain vanilla and `c:` tags they name, plus the jar's own
+    # `<family>/mercury/<tier>` tags, whose nested `#c:` members resolve to the
+    # vanilla members that exist in 26.3 (modded members stay absent, recorded
+    # in notes.md; three jar tags are empty even upstream and resolve empty).
+    "minecraft:planks",
+    "minecraft:flowers",
+    "minecraft:wool",
+    "minecraft:stone_bricks",
+    "c:dyes",
+    "c:glass_blocks",
+    "c:gravels",
+    "c:sands",
+    "c:seeds",
+    "theurgy:gems/mercury/high",
+    "theurgy:gems/mercury/low",
+    "theurgy:gems/mercury/medium",
+    "theurgy:metals/mercury/high",
+    "theurgy:metals/mercury/low",
+    "theurgy:metals/mercury/medium",
+    "theurgy:ores/mercury/high",
+    "theurgy:ores/mercury/low",
+    "theurgy:ores/mercury/medium",
+    "theurgy:other_minerals/mercury/high",
+    "theurgy:other_minerals/mercury/low",
+    "theurgy:other_minerals/mercury/medium",
+    "theurgy:raw_materials/mercury/high",
+    "theurgy:raw_materials/mercury/low",
+    "theurgy:raw_materials/mercury/medium",
 ]
 
 

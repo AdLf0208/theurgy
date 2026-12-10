@@ -23,6 +23,10 @@ OUT = ROOT / "tools/recipes.json"
 RUNTIME = ROOT / "src/runtime.rs"
 BEGIN = "// BEGIN GENERATED CALCINATION RECIPES (tools/gen_recipes.py)"
 END = "// END GENERATED CALCINATION RECIPES"
+DISTILLATION_OUT = ROOT / "tools/distillation_recipes.json"
+DISTILLATION_RS = ROOT / "src/distillation.rs"
+DISTILLATION_BEGIN = "// BEGIN GENERATED DISTILLATION RECIPES (tools/gen_recipes.py)"
+DISTILLATION_END = "// END GENERATED DISTILLATION RECIPES"
 
 
 def recipes():
@@ -80,9 +84,65 @@ def rust(table):
     return "\n".join(lines) + "\n"
 
 
-def splice(text, block):
-    begin = text.index(BEGIN)
-    end = text.index(END) + len(END) + 1
+def distillation_recipes():
+    """The jar's 45 `theurgy:distillation` recipes, same shape as calcination."""
+    members = json.loads(TAGS.read_text())
+    out = []
+    with zipfile.ZipFile(JAR) as jar:
+        names = sorted(n for n in jar.namelist()
+                       if n.startswith("data/theurgy/recipe/distillation/") and n.endswith(".json"))
+        for name in names:
+            document = json.loads(jar.read(name))
+            if document.get("type") != "theurgy:distillation":
+                raise SystemExit(f"{name} is not a theurgy:distillation recipe")
+            if document["result"]["id"] != "theurgy:mercury_shard":
+                raise SystemExit(f"{name} does not produce a mercury shard")
+            ingredient = document["ingredient"]
+            inner = ingredient["ingredient"]
+            if "item" in inner:
+                source = {"kind": "item", "items": [inner["item"]]}
+            elif "tag" in inner:
+                tag = inner["tag"]
+                if tag not in members:
+                    raise SystemExit(f"{name} names tag {tag}, not in tools/tag_members.json")
+                source = {"kind": "tag", "tag": tag, "items": members[tag]["members"]}
+            else:
+                raise SystemExit(f"{name} has an ingredient this script does not read: {inner}")
+            out.append({
+                "file": name.rsplit("/", 1)[-1],
+                "input": source,
+                "count": ingredient["count"],
+                "output": document["result"]["id"],
+                "output_count": document["result"]["count"],
+                "time": document.get("time", 100),
+            })
+    return out
+
+
+def distillation_rust(table):
+    lines = [DISTILLATION_BEGIN, "", "/// Every `theurgy:distillation` recipe the jar ships, from",
+             "/// `data/theurgy/recipe/distillation/*.json` (45 files, all `time: 100`, all",
+             "/// producing `theurgy:mercury_shard`).",
+             "#[rustfmt::skip]",
+             "pub static DISTILLATION_RECIPES: &[Recipe] = &["]
+    for entry in table:
+        source = entry["input"]
+        if source["kind"] == "item":
+            ingredient = f'Ingredient::Item("{source["items"][0]}")'
+        else:
+            ingredient = f'Ingredient::Tag("{source["tag"]}")'
+        lines.append(
+            f'    Recipe {{ input: {ingredient}, count: {entry["count"]}, '
+            f'output: "{entry["output"]}", output_count: {entry["output_count"]}, '
+            f'time: {entry["time"]} }}, // {entry["file"]}')
+    lines.append("];")
+    lines.append(DISTILLATION_END)
+    return "\n".join(lines) + "\n"
+
+
+def splice(text, block, begin_mark=BEGIN, end_mark=END):
+    begin = text.index(begin_mark)
+    end = text.index(end_mark) + len(end_mark) + 1
     return text[:begin] + block + text[end:]
 
 
@@ -94,23 +154,40 @@ def main():
     document = json.dumps(table, indent=1) + "\n"
     runtime = RUNTIME.read_text() if RUNTIME.is_file() else ""
     spliced = splice(runtime, rust(table)) if BEGIN in runtime else None
+    dist_table = distillation_recipes()
+    dist_document = json.dumps(dist_table, indent=1) + "\n"
+    distillation_rs = DISTILLATION_RS.read_text() if DISTILLATION_RS.is_file() else ""
+    dist_spliced = (splice(distillation_rs, distillation_rust(dist_table),
+                           DISTILLATION_BEGIN, DISTILLATION_END)
+                    if DISTILLATION_BEGIN in distillation_rs else None)
     if args.check:
         stale = []
         if not OUT.is_file() or OUT.read_text() != document:
             stale.append(str(OUT))
         if spliced is None or spliced != runtime:
             stale.append(str(RUNTIME))
+        if not DISTILLATION_OUT.is_file() or DISTILLATION_OUT.read_text() != dist_document:
+            stale.append(str(DISTILLATION_OUT))
+        if dist_spliced is None or dist_spliced != distillation_rs:
+            stale.append(str(DISTILLATION_RS))
         if stale:
             print("stale: " + ", ".join(stale) + " (re-run without --check)", file=sys.stderr)
             return 1
-        print(f"{len(table)} recipes match the jar", file=sys.stderr)
+        print(f"{len(table)} calcination + {len(dist_table)} distillation recipes match the jar",
+              file=sys.stderr)
         return 0
     OUT.write_text(document)
+    DISTILLATION_OUT.write_text(dist_document)
     if spliced is None:
         print(f"{RUNTIME} has no generated-recipe markers yet", file=sys.stderr)
         return 1
+    if dist_spliced is None:
+        print(f"{DISTILLATION_RS} has no generated-recipe markers yet", file=sys.stderr)
+        return 1
     RUNTIME.write_text(spliced)
-    print(f"{len(table)} recipes written", file=sys.stderr)
+    DISTILLATION_RS.write_text(dist_spliced)
+    print(f"{len(table)} calcination + {len(dist_table)} distillation recipes written",
+          file=sys.stderr)
     return 0
 
 

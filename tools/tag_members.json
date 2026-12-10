@@ -47,6 +47,28 @@
   ],
   "source": "NeoForge 1.21.x generated c: tag"
  },
+ "c:dyes": {
+  "known": true,
+  "members": [
+   "minecraft:black_dye",
+   "minecraft:blue_dye",
+   "minecraft:brown_dye",
+   "minecraft:cyan_dye",
+   "minecraft:gray_dye",
+   "minecraft:green_dye",
+   "minecraft:light_blue_dye",
+   "minecraft:light_gray_dye",
+   "minecraft:lime_dye",
+   "minecraft:magenta_dye",
+   "minecraft:orange_dye",
+   "minecraft:pink_dye",
+   "minecraft:purple_dye",
+   "minecraft:red_dye",
+   "minecraft:white_dye",
+   "minecraft:yellow_dye"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
  "c:gems": {
   "known": true,
   "members": [
@@ -56,6 +78,37 @@
    "minecraft:lapis_lazuli",
    "minecraft:prismarine_crystals",
    "minecraft:quartz"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:glass_blocks": {
+  "known": true,
+  "members": [
+   "minecraft:black_stained_glass",
+   "minecraft:blue_stained_glass",
+   "minecraft:brown_stained_glass",
+   "minecraft:cyan_stained_glass",
+   "minecraft:glass",
+   "minecraft:gray_stained_glass",
+   "minecraft:green_stained_glass",
+   "minecraft:light_blue_stained_glass",
+   "minecraft:light_gray_stained_glass",
+   "minecraft:lime_stained_glass",
+   "minecraft:magenta_stained_glass",
+   "minecraft:orange_stained_glass",
+   "minecraft:pink_stained_glass",
+   "minecraft:purple_stained_glass",
+   "minecraft:red_stained_glass",
+   "minecraft:tinted_glass",
+   "minecraft:white_stained_glass",
+   "minecraft:yellow_stained_glass"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:gravels": {
+  "known": true,
+  "members": [
+   "minecraft:gravel"
   ],
   "source": "NeoForge 1.21.x generated c: tag"
  },
@@ -124,6 +177,14 @@
   ],
   "source": "NeoForge 1.21.x generated c: tag"
  },
+ "c:sands": {
+  "known": true,
+  "members": [
+   "minecraft:red_sand",
+   "minecraft:sand"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
  "c:sandstone/blocks": {
   "known": true,
   "members": [
@@ -135,6 +196,18 @@
    "minecraft:sandstone",
    "minecraft:smooth_red_sandstone",
    "minecraft:smooth_sandstone"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:seeds": {
+  "known": true,
+  "members": [
+   "minecraft:beetroot_seeds",
+   "minecraft:melon_seeds",
+   "minecraft:pitcher_pod",
+   "minecraft:pumpkin_seeds",
+   "minecraft:torchflower_seeds",
+   "minecraft:wheat_seeds"
   ],
   "source": "NeoForge 1.21.x generated c: tag"
  },
@@ -163,6 +236,43 @@
    "minecraft:coarse_dirt",
    "minecraft:dirt",
    "minecraft:rooted_dirt"
+  ],
+  "source": "26.3 vanilla tag"
+ },
+ "minecraft:flowers": {
+  "known": true,
+  "members": [
+   "minecraft:allium",
+   "minecraft:azure_bluet",
+   "minecraft:blue_orchid",
+   "minecraft:cactus_flower",
+   "minecraft:cherry_leaves",
+   "minecraft:chorus_flower",
+   "minecraft:closed_eyeblossom",
+   "minecraft:cornflower",
+   "minecraft:dandelion",
+   "minecraft:flowering_azalea",
+   "minecraft:flowering_azalea_leaves",
+   "minecraft:golden_dandelion",
+   "minecraft:lilac",
+   "minecraft:lily_of_the_valley",
+   "minecraft:mangrove_propagule",
+   "minecraft:open_eyeblossom",
+   "minecraft:orange_tulip",
+   "minecraft:oxeye_daisy",
+   "minecraft:peony",
+   "minecraft:pink_petals",
+   "minecraft:pink_tulip",
+   "minecraft:pitcher_plant",
+   "minecraft:poppy",
+   "minecraft:red_tulip",
+   "minecraft:rose_bush",
+   "minecraft:spore_blossom",
+   "minecraft:sunflower",
+   "minecraft:torchflower",
+   "minecraft:white_tulip",
+   "minecraft:wildflowers",
+   "minecraft:wither_rose"
   ],
   "source": "26.3 vanilla tag"
  },
@@ -240,6 +350,25 @@
   ],
   "source": "26.3 vanilla tag"
  },
+ "minecraft:planks": {
+  "known": true,
+  "members": [
+   "minecraft:acacia_planks",
+   "minecraft:bamboo_planks",
+   "minecraft:birch_planks",
+   "minecraft:cherry_planks",
+   "minecraft:crimson_planks",
+   "minecraft:dark_oak_planks",
+   "minecraft:jungle_planks",
+   "minecraft:mangrove_planks",
+   "minecraft:oak_planks",
+   "minecraft:pale_oak_planks",
+   "minecraft:poplar_planks",
+   "minecraft:spruce_planks",
+   "minecraft:warped_planks"
+  ],
+  "source": "26.3 vanilla tag"
+ },
  "minecraft:sand": {
   "known": true,
   "members": [
@@ -267,12 +396,166 @@
   ],
   "source": "26.3 vanilla tag"
  },
+ "minecraft:stone_bricks": {
+  "known": true,
+  "members": [
+   "minecraft:chiseled_stone_bricks",
+   "minecraft:cracked_stone_bricks",
+   "minecraft:mossy_stone_bricks",
+   "minecraft:stone_bricks"
+  ],
+  "source": "26.3 vanilla tag"
+ },
+ "minecraft:wool": {
+  "known": true,
+  "members": [
+   "minecraft:black_wool",
+   "minecraft:blue_wool",
+   "minecraft:brown_wool",
+   "minecraft:cyan_wool",
+   "minecraft:gray_wool",
+   "minecraft:green_wool",
+   "minecraft:light_blue_wool",
+   "minecraft:light_gray_wool",
+   "minecraft:lime_wool",
+   "minecraft:magenta_wool",
+   "minecraft:orange_wool",
+   "minecraft:pink_wool",
+   "minecraft:purple_wool",
+   "minecraft:red_wool",
+   "minecraft:white_wool",
+   "minecraft:yellow_wool"
+  ],
+  "source": "26.3 vanilla tag"
+ },
+ "theurgy:gems/mercury/high": {
+  "known": true,
+  "members": [
+   "minecraft:diamond",
+   "minecraft:emerald"
+  ],
+  "source": "jar data/theurgy/tags/item"
+ },
+ "theurgy:gems/mercury/low": {
+  "known": true,
+  "members": [
+   "minecraft:lapis_lazuli",
+   "minecraft:quartz"
+  ],
+  "source": "jar data/theurgy/tags/item"
+ },
+ "theurgy:gems/mercury/medium": {
+  "known": true,
+  "members": [
+   "minecraft:amethyst_shard",
+   "minecraft:prismarine_crystals"
+  ],
+  "source": "jar data/theurgy/tags/item"
+ },
+ "theurgy:metals/mercury/high": {
+  "known": true,
+  "members": [
+   "minecraft:netherite_ingot"
+  ],
+  "source": "jar data/theurgy/tags/item"
+ },
+ "theurgy:metals/mercury/low": {
+  "known": true,
+  "members": [
+   "minecraft:copper_ingot",
+   "minecraft:iron_ingot"
+  ],
+  "source": "jar data/theurgy/tags/item"
+ },
+ "theurgy:metals/mercury/medium": {
+  "known": true,
+  "members": [
+   "minecraft:gold_ingot"
+  ],
+  "source": "jar data/theurgy/tags/item"
+ },
+ "theurgy:ores/mercury/high": {
+  "known": true,
+  "members": [
+   "minecraft:ancient_debris",
+   "minecraft:deepslate_diamond_ore",
+   "minecraft:deepslate_emerald_ore",
+   "minecraft:diamond_ore",
+   "minecraft:emerald_ore"
+  ],
+  "source": "jar data/theurgy/tags/item"
+ },
+ "theurgy:ores/mercury/low": {
+  "known": true,
+  "members": [
+   "minecraft:coal_ore",
+   "minecraft:copper_ore",
+   "minecraft:deepslate_coal_ore",
+   "minecraft:deepslate_copper_ore",
+   "minecraft:deepslate_iron_ore",
+   "minecraft:deepslate_lapis_ore",
+   "minecraft:deepslate_redstone_ore",
+   "minecraft:iron_ore",
+   "minecraft:lapis_ore",
+   "minecraft:nether_quartz_ore",
+   "minecraft:redstone_ore"
+  ],
+  "source": "jar data/theurgy/tags/item"
+ },
+ "theurgy:ores/mercury/medium": {
+  "known": true,
+  "members": [
+   "minecraft:deepslate_gold_ore",
+   "minecraft:gold_ore",
+   "minecraft:nether_gold_ore"
+  ],
+  "source": "jar data/theurgy/tags/item"
+ },
  "theurgy:other_minerals": {
   "known": true,
   "members": [
    "minecraft:charcoal",
    "minecraft:coal",
    "minecraft:redstone"
+  ],
+  "source": "jar data/theurgy/tags/item"
+ },
+ "theurgy:other_minerals/mercury/high": {
+  "known": true,
+  "members": [],
+  "source": "jar data/theurgy/tags/item"
+ },
+ "theurgy:other_minerals/mercury/low": {
+  "known": true,
+  "members": [
+   "minecraft:charcoal",
+   "minecraft:coal",
+   "minecraft:redstone"
+  ],
+  "source": "jar data/theurgy/tags/item"
+ },
+ "theurgy:other_minerals/mercury/medium": {
+  "known": true,
+  "members": [],
+  "source": "jar data/theurgy/tags/item"
+ },
+ "theurgy:raw_materials/mercury/high": {
+  "known": true,
+  "members": [],
+  "source": "jar data/theurgy/tags/item"
+ },
+ "theurgy:raw_materials/mercury/low": {
+  "known": true,
+  "members": [
+   "minecraft:raw_copper",
+   "minecraft:raw_iron"
+  ],
+  "source": "jar data/theurgy/tags/item"
+ },
+ "theurgy:raw_materials/mercury/medium": {
+  "known": true,
+  "members": [
+   "minecraft:raw_gold"
   ],
   "source": "jar data/theurgy/tags/item"
  }

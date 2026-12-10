@@ -15,6 +15,7 @@
 //! The numbers — the jar's 86 recipes, the oven's progress rule and the brazier's burn rule —
 //! live in [`runtime`], which holds no `mod_api` type and is unit-tested by `cargo test` alone.
 
+pub mod distillation;
 pub mod runtime;
 pub mod support;
 
@@ -124,5 +125,44 @@ impl BlockEntityPart for Brazier {
 
     fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
         support::brazier_tick(host, event);
+    }
+}
+
+/// The mercury distiller: its block entity (input 0, output 1) and the click
+/// that feeds it and takes its shards. The pure rule is
+/// [`distillation::Distiller`] over the jar's 45 distillation recipes.
+pub(crate) struct DistillerPart;
+
+#[mod_api::horizon_part]
+impl BlockPart for DistillerPart {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::distiller_use_item_on(host, event)
+    }
+
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::distiller_use_without_item(host, event)
+    }
+}
+
+#[mod_api::horizon_part]
+impl BlockEntityPart for DistillerPart {
+    fn block_entity(&self, _: LevelSide, _: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
+    }
+
+    fn block_entity_ticks(&self, _: &dyn Host, event: &mut BlockEntityTicksEvent<'_>) {
+        event.ticks = true;
+    }
+
+    fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+        support::distiller_tick(host, event);
     }
 }

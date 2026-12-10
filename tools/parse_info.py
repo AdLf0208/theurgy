@@ -37,6 +37,8 @@ def main():
     out["ok"] = "0"
     if line.startswith("Calcination Oven at "):
         out["station"] = "oven"
+    elif line.startswith("Mercury Distiller at "):
+        out["station"] = "distiller"
     elif line.startswith("Pyromantic Brazier at "):
         out["station"] = "brazier"
     else:

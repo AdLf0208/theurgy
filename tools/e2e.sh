@@ -35,11 +35,18 @@
 #     three (the recipe's `count: 2`);
 #  G  FUEL: one stick heats for 100 ticks and then the brazier and the oven go
 #     dark again.
+#  H  DISTILL: one bread in a cold distiller never progresses; on heat from a
+#     coal-lit brazier below it becomes one `theurgy:mercury_shard` in 100
+#     heated ticks (the jar's `distillation/bread.json`), and an empty hand
+#     takes the shard. (The shard is distillation's *output*; the jar's input
+#     is the bread.)
+#  I  DISTILL TAG: 25 dirt through `#minecraft:dirt` is one mercury shard
+#     (`distillation/dirt.json`: count 25).
 #
 # CONTROL_GAME: the same pin's unmodified game (the campaign's shared binary), for
 # the "the ids are not vanilla" leg — pass `CONTROL_GAME=` to skip it.
-# SELFTEST=1 flips E's nine to eight (it must FAIL), proving the scenario can
-# fail.
+# SELFTEST=1 flips E's nine to eight and H's one shard to two (it must FAIL),
+# proving the scenario can fail.
 set -Eeuo pipefail
 export LC_ALL=C
 [ -z "${TH_DEBUG:-}" ] || set -x
@@ -64,6 +71,8 @@ X0=200
 SX=$((X0 + 2))
 OVEN=theurgy:calcination_oven
 BRAZIER=theurgy:pyromantic_brazier
+DISTILLER=theurgy:distiller
+SHARD=theurgy:mercury_shard
 STRATA=theurgy:alchemical_salt_strata
 CREATURE=theurgy:alchemical_salt_creature
 PLANT=theurgy:alchemical_salt_plant
@@ -154,7 +163,7 @@ arena() {
 info() { # info X Y Z
     say "theurgy info $1 $2 $3"
     ctl wait 12 >/dev/null
-    INFO_LINE=$(ctl messages 12 | jq -r '.chat[]' | grep -m1 -E 'Calcination Oven at|Pyromantic Brazier at' || true)
+    INFO_LINE=$(ctl messages 12 | jq -r '.chat[]' | grep -m1 -E 'Calcination Oven at|Pyromantic Brazier at|Mercury Distiller at' || true)
     [ -n "$INFO_LINE" ] || fail "no /theurgy info reply for $1 $2 $3"
     eval "$(python3 "$PORT/tools/parse_info.py" <<<"$INFO_LINE")"
     [ "${ok:-0}" = 1 ] || fail "the info line did not parse: $INFO_LINE"
@@ -192,6 +201,12 @@ place_block() { # place_block X Y Z BLOCK SUPPORT_Y
 place_pair() { # place_pair X Z
     place_block "$1" 101 "$2" "$BRAZIER" 100
     place_block "$1" 102 "$2" "$OVEN" 101
+}
+
+# A brazier at X 101 Z and its distiller above at X 102 Z, the same shape.
+place_distiller_pair() { # place_distiller_pair X Z
+    place_block "$1" 101 "$2" "$BRAZIER" 100
+    place_block "$1" 102 "$2" "$DISTILLER" 101
 }
 
 # Put one fuel item into a brazier's slot through the container path — the
@@ -360,5 +375,64 @@ info "$SX" 102 8
 [ "$lit" = false ] || fail "the oven is still lit after the fuel ran out"
 echo "  stick: lit at first, dark again after 140 ticks (brazier and oven)"
 
-VERDICT="PASS: an unheated oven never progresses, one coal lights the brazier and the oven follows within its 20-tick heat sample, one blackstone becomes one strata salt in 100 heated ticks, an empty hand takes the output, one packed ice is nine strata salts, two plant salts make one creature salt, and one stick heats for 100 ticks before both blocks go dark"
+echo "== H: DISTILL — one bread is one mercury shard on heat, and nothing cold =="
+say "theurgy recipe minecraft:bread"
+ctl wait 12 >/dev/null
+RECIPE_LINE=$(ctl messages 12 | jq -r '.chat[]' | grep -m1 'distills to' || true)
+[ -n "$RECIPE_LINE" ] || fail "no /theurgy recipe reply for bread"
+case "$RECIPE_LINE" in
+    *"theurgy:mercury_shard x1 for 1 of it in 100 ticks"*) echo "  $RECIPE_LINE" >&2 ;;
+    *) fail "the distillation recipe reply did not parse: $RECIPE_LINE" ;;
+esac
+place_distiller_pair "$SX" -8
+info "$SX" 102 -8
+[ "$station" = distiller ] || fail "the distiller's info did not answer for the distiller"
+[ "$lit" = false ] || fail "the cold distiller reads lit=$lit"
+[ "$progress" = 0 ] && [ "$total" = 100 ] || fail "the fresh distiller reads progress $progress/$total, expected 0/100"
+[ -z "${input:-}" ] && [ -z "${output:-}" ] || fail "the fresh distiller has items: input ${input:-} output ${output:-}"
+hold minecraft:bread 1
+click "$SX" 102 -8
+ctl wait 150 >/dev/null
+info "$SX" 102 -8
+[ "${input:-}" = "minecraft:bread" ] && [ "$input_count" = 1 ] \
+    || fail "the cold distiller lost its input: ${input:-none} x${input_count:-0}"
+[ -z "${output:-}" ] || fail "the cold distiller made ${output:-}"
+[ "$progress" = 0 ] || fail "the cold distiller progressed to $progress"
+echo "  150 ticks cold: input $input x$input_count, no shard, progress 0"
+fuel "$SX" 101 -8 minecraft:coal
+ctl wait 40 >/dev/null
+info "$SX" 102 -8
+[ "$lit" = true ] || fail "the distiller did not take the heat from the lit brazier"
+ctl wait 140 >/dev/null
+info "$SX" 102 -8
+EXPECTED_SHARD=1
+if [ "$SELFTEST" = 1 ]; then
+    echo "(selftest: asserting 2 shards)"
+    EXPECTED_SHARD=2
+fi
+[ "${output:-}" = "$SHARD" ] && [ "$output_count" = "$EXPECTED_SHARD" ] \
+    || fail "the distiller's output is ${output:-none} x${output_count:-0}, expected $EXPECTED_SHARD mercury shard(s)"
+[ -z "${input:-}" ] || fail "the bread was not consumed: input ${input:-} x${input_count:-0}"
+echo "  coal lit the brazier, the distiller followed, 1 bread became $output_count mercury shard(s)"
+empty_hand
+click "$SX" 102 -8
+ctl inventory | jq -e --arg id "$SHARD" '[.main[], .hotbar[] | select(.item == $id) | .count] | add == 1' >/dev/null \
+    || fail "the mercury shard did not reach the inventory: $(ctl inventory | jq -c '[.main[], .hotbar[] | select(.item != null) | "\(.item) x\(.count)"]')"
+info "$SX" 102 -8
+[ -z "${output:-}" ] || fail "the distiller output slot still holds ${output:-}"
+echo "  one mercury shard taken into the inventory, the output slot is empty"
+
+echo "== I: DISTILL TAG — 25 dirt through #minecraft:dirt is one mercury shard =="
+place_distiller_pair "$SX" -12
+fuel "$SX" 101 -12 minecraft:coal
+hold minecraft:dirt 25
+click "$SX" 102 -12
+ctl wait 170 >/dev/null
+info "$SX" 102 -12
+[ "${output:-}" = "$SHARD" ] && [ "$output_count" = 1 ] \
+    || fail "25 dirt gave ${output:-none} x${output_count:-0}, expected 1 mercury shard through #minecraft:dirt"
+[ -z "${input:-}" ] || fail "the dirt was not consumed: ${input:-} x${input_count:-0}"
+echo "  25 dirt → 1 mercury shard (the jar's count: 25 through the dirt tag)"
+
+VERDICT="PASS: an unheated oven never progresses, one coal lights the brazier and the oven follows within its 20-tick heat sample, one blackstone becomes one strata salt in 100 heated ticks, an empty hand takes the output, one packed ice is nine strata salts, two plant salts make one creature salt, one stick heats for 100 ticks before both blocks go dark, one bread becomes one mercury shard in the distiller on heat (nothing cold), and 25 dirt through the dirt tag becomes one mercury shard"
 echo "$VERDICT"

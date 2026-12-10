@@ -16,7 +16,9 @@ assets; both publishable. Local-only until the maintainer approves publishing
 
 Status: **ported-partial** — slice 1 (the calcination process: the pyromantic
 brazier's burn, the oven's heat-gated progress, all 86 jar recipes, the two
-blocks, the five salts and their content) is implemented and verified in game.
+blocks, the five salts and their content) is implemented and verified in game,
+and distillation (0.2.5, below) adds the mercury distiller, `mercury_shard`
+and all 45 jar distillation recipes on the same heat pattern.
 The gap list below is the rest of the mod.
 
 ## Class + tier and the approach
@@ -157,14 +159,14 @@ The gap list below is the rest of the mod.
 
 ## Gaps (the rest of the mod)
 
-- **The other nine processes**: distillation (mercury shards, 45 recipes),
-  liquefaction (sulfurs, 358, needs the sal ammoniac fluid), fermentation (286),
-  digestion (31), incubation (287), reformation (631), accumulation (4),
-  catalysation (2) — with their machines, fluids and menus.
-- **The other items**: 287 alchemical sulfurs, 19 niters, mercury shard/crystal,
+- **The other eight processes**: liquefaction (sulfurs, 358, needs the sal
+  ammoniac fluid), fermentation (286), digestion (31), incubation (287),
+  reformation (631), accumulation (4), catalysation (2) — with their machines,
+  fluids and menus. (Distillation shipped in 0.2.5, below.)
+- **The other items**: 287 alchemical sulfurs, 19 niters, mercury crystal,
   purified gold, jars, divination rods (4 tiers × 4 attunements), filters,
   ceramic jars, sal ammoniac crystal/bucket.
-- **The apparatus not carried**: distiller, liquefaction cauldron, fermentation
+- **The apparatus not carried**: liquefaction cauldron, fermentation
   and digestion vats, incubator (+3 vessels), the three reformation pedestals,
   sal ammoniac accumulator/tank, mercury catalyst, caloric and sulfuric flux
   emitters, the six logistics nodes, copper wire, sal ammoniac ores, crystallized
@@ -646,16 +648,125 @@ Package 0.2.4: **63,680 B**, SHA-256 `78689a8154d4aeba1c23f89b578ad4568200be1d1d
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port
 
+## Distillation (0.2.5, 2026-12-10)
+
+The mercury distiller: the oven's sibling shape (one input slot, one output
+slot, heat sampled from the lit brazier below every 20 ticks, 100-tick craft,
+output-then-input on an empty hand) with the jar's **45 distillation recipes**
+(`data/theurgy/recipe/distillation/*.json` in
+`theurgy-1.21.1-neoforge-1.78.0.jar`, SHA-256 `2165c808…2bc7dd`), all
+producing `theurgy:mercury_shard`, all `time: 100`. Shipped as one block
+`theurgy:distiller` (the slice-1 single-block deviation, furnace placeholder
+models because upstream's body is a GeckoLib renderer and its jar block model
+holds only a particle texture), a crafting recipe carried in the 26.3 dialect,
+a loot table, and `theurgy:mercury_shard` (carried item model/texture, jar
+lang name).
+
+**Brief correction, recorded:** the dispatch brief said "insert a shard";
+the jar says the shard is the *output*. Inputs are ordinary items (bread,
+beef, dirt, ores…); in-game phases H/I insert bread/dirt and read the shard
+out through `/theurgy info`.
+
+### Jar inventory (all 45, generated — nothing hand-typed)
+
+`tools/gen_recipes.py` now generates both tables from the jar
+(`tools/distillation_recipes.json`, `src/distillation.rs` between its
+markers; `--check` re-reads the jar). 13 recipes name an item, 32 name a tag:
+
+| Family (jar files) | Input → `mercury_shard` |
+|---|---|
+| items: `bread` (1→1), `beef`/`chicken`/`cod`/`porkchop`/`rabbit`/`salmon` (2→1), `cooked_beef`/`cooked_chicken`/`cooked_cod`/`cooked_porkchop`/`cooked_rabbit`/`cooked_salmon` (1→1) | 13 files |
+| bulk tags: `c:crops` 3, `minecraft:flowers` 3, `minecraft:saplings` 3, `c:seeds` 3, `c:dyes` 3, `minecraft:logs` 2, `minecraft:leaves` 5, `minecraft:planks` 8, `minecraft:dirt` 25, `c:stones` 10, `c:cobblestones` 10, `c:glass_blocks` 10, `c:gravels` 15, `c:sands` 15, `c:sandstone/blocks` 10, `minecraft:stone_bricks` 10, `minecraft:wool` 1 (all →1) | 17 files |
+| tier tags `theurgy:{gems,metals,raw_materials}/mercury/{low,medium,high}` (1 → 1/5/10) | 9 files |
+| tier tags `theurgy:ores/mercury/{low,medium,high}` (1 → 5/25/50) | 3 files |
+| tier tags `theurgy:other_minerals/mercury/{low,medium,high}` (1 → 1/5/10) | 3 files |
+
+Tag members resolve through `tools/gen_tag_members.py` (extended): vanilla
+`minecraft:` tags from the prepared 26.3 resources, `c:` tags from NeoForge's
+generated 1.21.x tags, `theurgy:` tier tags from the jar's own tag files with
+nested `#c:` members followed. Three tier tags resolve **empty** and their
+recipes are inert, exactly as upstream leaves them (the jar's
+`other_minerals/mercury/high.json` is `[]`; `other_minerals/mercury/medium`
+names only the modded `#c:gems/sulfur`; `raw_materials/mercury/high` names
+only modded raw materials — none exist in 26.3 vanilla, the same recorded
+gap as calcination's modded tag members).
+
+### Code shape
+
+`src/runtime.rs` is **byte-identical** to 0.1.0 (SHA-256 `0d88a37d…`, this
+port's `AGENTS.md` freeze), so distillation is a second pure module,
+`src/distillation.rs`, reusing `runtime`'s `Recipe`/`Step`/`output_fits`:
+`DISTILLATION_RECIPES`, `recipe_for_distillation`, and `Distiller`
+(progress/total, `input_changed`, `tick` mirror the oven's rule). Glue in
+`src/support.rs`/`src/lib.rs` mirrors the oven: a declared block-entity type
+and Part, the same two-slot container, heat from the lit brazier below,
+insert/take clicks, and `/theurgy info` (`Mercury Distiller at …`) plus
+`/theurgy recipe` answering `… distills to theurgy:mercury_shard xN …`.
+`tools/assemble_content.py` now also emits the 26.3-dialect crafting recipes
+and loot tables it previously left stale (its `--check` was red on the
+pre-0.2.3 forms; the regenerated calcination files are semantically
+identical, verified against the 0.2.4 package).
+
+### Coverage
+
+| Family | State | Proof |
+|---|---|---|
+| item recipes (13) | tested | unit: `bread.json` 1→1, `beef.json` count 2; in game phase H (bread→shard, take) |
+| bulk tags (17) | tested (dirt in game; rest generator + table tests) | unit: `dirt.json` 25 through the tag; in game phase I (25 dirt → shard) |
+| tier tags gems/metals/ores/raw_materials/other_minerals (15) | carried, vanilla members only | unit: `ores.mercury.high` 1→50 fits a slot; generator `--check` against the jar |
+| empty tier tags (3 recipes) | inert as upstream | members resolve empty; recorded above |
+| cold/no-input control | tested | in game phase H first half (150 cold ticks: input kept, no shard, progress 0); unit `cold_never_progresses` |
+| distiller block + crafting recipe + loot | tested | in game: placed from inventory, crafted shape is the carried 26.3 recipe (`check_261_dialect` ok); loot table dialect-checked |
+
+Not ported (unchanged gaps): `mercury_crystal` and its two shapeless
+compression recipes, the distiller's GeckoLib animation/rendering and
+tooltips, modded members of every tier tag.
+
+### Verification (0.2.5, pin `11cd443`)
+
+TDD red first: `cargo-test-red.log` — 27 passed, 6 distillation failures
+(empty table/tick stub). Green after the generator and tick:
+**33 passed** (25 calcination/support + 8 distillation).
+
+| Step | Result | Evidence |
+|---|---|---|
+| `cargo test --offline` | **33 passed; 0 failed**, `TEST_EXIT:0` | `evidence/theurgy/distillation/sdk-test.log` |
+| `cargo clippy --all-targets --offline -- -D warnings` | `CLIPPY_EXIT:0` | `…/sdk-clippy.log` |
+| `cargo fmt --check` | `FMT_EXIT:0` | `…/sdk-fmt.log` |
+| generators | `gen_recipes.py --check` (86+45), `gen_tag_members.py`, `assemble_content.py --check` (83 files), `check_261_dialect.py` (6 files ok) | run in session |
+| `cargo horizon-mod build` (twice) | byte-identical (`cmp`), `BUILD1_EXIT:0`/`BUILD2_EXIT:0` | `…/sdk-package.log` |
+| `cargo horizon-mod check theurgy.hmod` | `theurgy 0.2.5 (native-mod, format native-1/11cd4438…/e59da909…, for 26.3)`, **76,221 B**, SHA-256 `6fdf922b094aea5fc2d1b02030c4037ec256d10b52da3ea33736f33c7667bee9`, `CHECK_EXIT:0` | same |
+| `cargo horizon-mod fits theurgy.hmod --build 11cd443` | `11cd443  made for`, `FITS_EXIT:0` | same |
+| `tools/e2e.sh` (default) | **PASS** + `EXIT:0` — phases A–G calcination unchanged, H distiller cold→heat→shard→take via parsed `/theurgy info` (`output theurgy:mercury_shard x1`), I 25 dirt → shard | `…/e2e-default.log` |
+| `tools/e2e.sh` `SELFTEST=1` | **FAIL** + `EXIT:1` (`one packed ice gave … x9, expected 8`; H's shard expectation flips too) | `…/e2e-selftest.log` |
+| `python3 ports/tools/check-slice.py theurgy --strict` | exit 0 | run in session |
+| `python3 ports/tools/check-e2e-logs.py theurgy --strict` | `logs=9 ok=9`, exit 0 | run in session |
+
+Package 0.2.5: **76,221 B**, SHA-256
+`6fdf922b094aea5fc2d1b02030c4037ec256d10b52da3ea33736f33c7667bee9`, 95 entries
+(delivered at `ports/theurgy/theurgy.hmod`). Mininaut PR #1 was read for
+behaviour reference only (two-slot heat-consumer shape); no code was copied —
+the table, tick and content are generated from the 1.78.0 jar in this port's
+style, and `runtime.rs` did not move.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-port
+
 ## Next slice
 
-**Distillation** — the next family on the gap list above (`notes.md` "The other nine processes"):
-the distiller apparatus, mercury shards (45 jar recipes), one fluid-adjacent machine with no
-second block entity. It fits the tier as the same machines-shaped slice calcination set the
-pattern for (one block entity, slots, a server tick, carried recipes), before any fluid process.
-In-game assertion: place the distiller, insert a mercury shard through its container/click path,
-tick to completion, and read back the output id/count with `ctl chat "/theurgy info <pos>"`
-asserting the parsed output slot — with a cold/no-shard control that stays empty, and a
-`SELFTEST=1` leg that inverts the expected count and ends `FAIL` + `EXIT:1`. If the author of
-PR #1 first lands the fixes in `var/migration/theurgy-contribution-review.md`, re-evaluate
-adopting their distillation/liquefaction machines wholesale instead of porting slice by slice;
-until then this port stays the proven baseline.
+**Liquefaction** — the next family on the gap list above ("The other eight
+processes": liquefaction (sulfurs, 358, needs the sal ammoniac fluid)): the
+liquefaction cauldron on a lit brazier, turning a sized item plus 10 mB of
+sal ammoniac fluid into one alchemical sulfur. It fits the tier as the same
+machines-shaped slice (one block entity, slots, a server tick, carried
+recipes) plus the mod's first fluid — so its first step is a surface check:
+grep `surface.json` at `11cd443` for the fluid tank/insert-extract handles
+and stop `blocked(<symbol>)` if sal ammoniac cannot be held. In-game
+assertion: place the cauldron on a fuelled brazier, insert the fluid through
+its container path and one item through its click path, tick to completion,
+and read back the sulfur id/count with `ctl chat "/theurgy info <pos>"`
+asserting the parsed output slot — with a no-fluid control that stays empty
+(and a cold control), and a `SELFTEST=1` leg that inverts the expected count
+and ends `FAIL` + `EXIT:1`. If the author of PR #1 first lands the fixes in
+`var/migration/theurgy-contribution-review.md`, re-evaluate adopting their
+liquefaction machine wholesale instead of porting slice by slice; until then
+this port stays the proven baseline.
