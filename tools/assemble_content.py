@@ -35,7 +35,7 @@ CONTENT = ROOT
 SALTS = ["alchemical_salt", "alchemical_salt_creature", "alchemical_salt_mineral",
          "alchemical_salt_plant", "alchemical_salt_strata"]
 BLOCKS = ["calcination_oven", "pyromantic_brazier", "distiller", "liquefaction_cauldron",
-          "fermentation_vat"]
+          "fermentation_vat", "digestion_vat"]
 MERCURY = ["mercury_shard"]
 # The 284 distinct sulfurs liquefaction produces (from the generated table,
 # `tools/liquefaction_recipes.json`), in id order.
@@ -57,7 +57,10 @@ _FERM_OUTPUTS = {entry["output"].removeprefix("theurgy:")
                  for entry in json.loads((ROOT / "tools/fermentation_recipes.json").read_text())}
 NITERS = sorted(_FERM_OUTPUTS - {"fermentation_starter"})
 STARTER = ["fermentation_starter"]
-ITEMS = SALTS + BLOCKS + MERCURY + SULFURS + NITERS + STARTER
+# Digestion's own product (its other 21 outputs are niters above):
+# `purified_gold`, a plain item upstream with a carried flat model/texture.
+PURIFIED = ["purified_gold"]
+ITEMS = SALTS + BLOCKS + MERCURY + SULFURS + NITERS + STARTER + PURIFIED
 
 BLOCK_STATES = {
     # `lit` follows the heat (upstream's `HeatConsumerBehaviour` writes it).
@@ -67,6 +70,7 @@ BLOCK_STATES = {
     "liquefaction_cauldron": {"lit": {"type": "boolean"}},
     # The vat has no heat: its lid `open` state (upstream defaults it open).
     "fermentation_vat": {"open": {"type": "boolean"}},
+    "digestion_vat": {"open": {"type": "boolean"}},
 }
 # Upstream: `Properties.of().mapColor(MapColor.METAL).noOcclusion()
 # .sound(SoundType.COPPER).strength(1.0f)`, and 14 light when the brazier is lit
@@ -87,6 +91,9 @@ BLOCK_PROPERTIES = {
     "fermentation_vat": {"hardness": 1.0, "explosion_resistance": 1.0, "light": 0,
                          "requires_tool": False, "sounds": "minecraft:copper_block",
                          "occludes": False, "map_color": 6},
+    "digestion_vat": {"hardness": 1.0, "explosion_resistance": 1.0, "light": 0,
+                      "requires_tool": False, "sounds": "minecraft:copper_block",
+                      "occludes": False, "map_color": 6},
 }
 ITEM_TEMPLATE = "minecraft:gunpowder"
 
@@ -125,6 +132,12 @@ def carried_files():
         "assets/theurgy/textures/block/fermentation_vat_top.png",
         "assets/theurgy/textures/block/fermentation_vat_top_open.png",
         "assets/theurgy/textures/item/fermentation_starter.png",
+        # The digestion vat's jar block model holds only a particle texture
+        # and its body is a GeckoLib renderer (like the oven's), so it takes
+        # the vanilla furnace placeholder below; purified gold's flat
+        # generated item model and texture carry byte for byte.
+        "assets/theurgy/models/item/purified_gold.json",
+        "assets/theurgy/textures/item/purified_gold.png",
     ]
     return files
 
@@ -165,8 +178,8 @@ def content_files():
         block_doc = {
             "template": "minecraft:copper_block",
             "state_properties": BLOCK_STATES[block],
-            # The vat defaults open (upstream's `OPEN` default); the rest lit=false.
-            "default_state": {"open": "true"} if block == "fermentation_vat" else {"lit": "false"},
+            # The vats default open (upstream's `OPEN` default); the rest lit=false.
+            "default_state": {"open": "true"} if "open" in BLOCK_STATES[block] else {"lit": "false"},
             "properties": dict(BLOCK_PROPERTIES[block]),
         }
         if block == "pyromantic_brazier":
@@ -178,7 +191,7 @@ def content_files():
         # 26.3 item definitions. The oven and distiller bodies are GeckoLib
         # renderers upstream (their jar block models hold only a particle
         # texture), so they take the vanilla furnace placeholder like the oven.
-        model = ("minecraft:block/furnace" if block in ("calcination_oven", "distiller", "liquefaction_cauldron")
+        model = ("minecraft:block/furnace" if block in ("calcination_oven", "distiller", "liquefaction_cauldron", "digestion_vat")
                  else f"theurgy:block/{block}")
         # The vat's item model is upstream's own block model (its jar
         # `models/item/fermentation_vat.json` parent), carried above.
@@ -239,6 +252,15 @@ def content_files():
             "open=false": {"model": "theurgy:block/fermentation_vat"},
         }
     })
+    # The digestion vat likewise takes the vanilla placeholder (its jar
+    # block model is particle-only, the body a GeckoLib renderer), folded
+    # to the open/closed pair.
+    files["assets/theurgy/blockstates/digestion_vat.json"] = written_json({
+        "variants": {
+            "open=true": {"model": "minecraft:block/furnace"},
+            "open=false": {"model": "minecraft:block/furnace_on"},
+        }
+    })
 
     for salt in SALTS:
         files[f"data/theurgy/horizon/item/{salt}.json"] = written_json({
@@ -269,6 +291,13 @@ def content_files():
         })
         files[f"assets/theurgy/items/{starter}.json"] = written_json(
             {"model": {"type": "minecraft:model", "model": f"theurgy:item/{starter}"}})
+
+    for purified in PURIFIED:
+        files[f"data/theurgy/horizon/item/{purified}.json"] = written_json({
+            "template": ITEM_TEMPLATE,
+        })
+        files[f"assets/theurgy/items/{purified}.json"] = written_json(
+            {"model": {"type": "minecraft:model", "model": f"theurgy:item/{purified}"}})
 
     # The sulfurs: upstream renders each from a `builtin/entity` model (no jar
     # texture or flat model ships), so like the salts they share the one
@@ -315,6 +344,8 @@ def content_files():
         names[key] = lang[key].replace("%s", source)
     for starter in STARTER:
         names[f"item.theurgy.{starter}"] = lang[f"item.theurgy.{starter}"]
+    for purified in PURIFIED:
+        names[f"item.theurgy.{purified}"] = lang[f"item.theurgy.{purified}"]
     files["assets/theurgy/lang/en_us.json"] = written_json(names)
 
     files["data/theurgy/horizon/creative_tab/theurgy.json"] = written_json({

@@ -50,6 +50,8 @@ def main():
         out["station"] = "cauldron"
     elif line.startswith("Fermentation Vat at "):
         out["station"] = "vat"
+    elif line.startswith("Digestion Vat at "):
+        out["station"] = "digestion_vat"
     elif line.startswith("Pyromantic Brazier at "):
         out["station"] = "brazier"
     else:

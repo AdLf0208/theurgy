@@ -35,6 +35,10 @@ FERMENTATION_OUT = ROOT / "tools/fermentation_recipes.json"
 FERMENTATION_RS = ROOT / "src/fermentation.rs"
 FERMENTATION_BEGIN = "// BEGIN GENERATED FERMENTATION RECIPES (tools/gen_recipes.py)"
 FERMENTATION_END = "// END GENERATED FERMENTATION RECIPES"
+DIGESTION_OUT = ROOT / "tools/digestion_recipes.json"
+DIGESTION_RS = ROOT / "src/digestion.rs"
+DIGESTION_BEGIN = "// BEGIN GENERATED DIGESTION RECIPES (tools/gen_recipes.py)"
+DIGESTION_END = "// END GENERATED DIGESTION RECIPES"
 
 
 def recipes():
@@ -253,6 +257,76 @@ def fermentation_rust(table):
     return "\n".join(lines) + "\n"
 
 
+def digestion_recipes():
+    """The jar's 31 `theurgy:digestion` recipes: one or two sized
+    ingredients (niter items by id, or the two tags of the purified-gold
+    recipe), a sized fluid (sal ammoniac for the niter conversions, water
+    for purified gold), a result, 200 or 400 ticks."""
+    members = json.loads(TAGS.read_text())
+    out = []
+    with zipfile.ZipFile(JAR) as jar:
+        names = sorted(n for n in jar.namelist()
+                       if n.startswith("data/theurgy/recipe/digestion/") and n.endswith(".json"))
+        for name in names:
+            document = json.loads(jar.read(name))
+            if document.get("type") != "theurgy:digestion":
+                raise SystemExit(f"{name} is not a theurgy:digestion recipe")
+            ingredients = []
+            for entry in document["ingredients"]:
+                inner = entry["ingredient"]
+                if "item" in inner:
+                    source = {"kind": "item", "items": [inner["item"]]}
+                elif "tag" in inner:
+                    tag = inner["tag"]
+                    if tag not in members:
+                        raise SystemExit(f"{name} names tag {tag}, not in tools/tag_members.json")
+                    source = {"kind": "tag", "tag": tag, "items": members[tag]["members"]}
+                else:
+                    raise SystemExit(f"{name} has an ingredient this script does not read: {inner}")
+                source["count"] = entry["count"]
+                ingredients.append(source)
+            if not 1 <= len(ingredients) <= 2:
+                raise SystemExit(f"{name} has {len(ingredients)} ingredients, not one or two")
+            fluid = document["fluid"]
+            fluid_id = fluid.get("ingredient", {}).get("fluid")
+            if fluid_id not in ("minecraft:water", "theurgy:sal_ammoniac"):
+                raise SystemExit(f"{name} names a fluid this script does not read: {fluid}")
+            out.append({
+                "file": name.rsplit("/", 1)[-1],
+                "ingredients": ingredients,
+                "fluid": fluid_id,
+                "fluid_mb": fluid["amount"],
+                "output": document["result"]["id"],
+                "output_count": document["result"]["count"],
+                "time": document.get("time", 200),
+            })
+    return out
+
+
+def digestion_rust(table):
+    def sized(source):
+        if source["kind"] == "item":
+            ingredient = f'Ingredient::Item("{source["items"][0]}")'
+        else:
+            ingredient = f'Ingredient::Tag("{source["tag"]}")'
+        return f'SizedDigestionIngredient {{ ingredient: {ingredient}, count: {source["count"]} }}'
+
+    lines = [DIGESTION_BEGIN, "", "/// Every `theurgy:digestion` recipe the jar ships, from",
+             "/// `data/theurgy/recipe/digestion/*.json` (31 files; sal ammoniac 10-50 mB",
+             "/// for the niter conversions, water 1000 mB for purified gold).",
+             "#[rustfmt::skip]",
+             "pub static DIGESTION_RECIPES: &[DigestionRecipe] = &["]
+    for entry in table:
+        joined = ", ".join(sized(source) for source in entry["ingredients"])
+        lines.append(
+            f'    DigestionRecipe {{ ingredients: &[{joined}], fluid: "{entry["fluid"]}", '
+            f'fluid_mb: {entry["fluid_mb"]}, output: "{entry["output"]}", '
+            f'output_count: {entry["output_count"]}, time: {entry["time"]} }}, // {entry["file"]}')
+    lines.append("];")
+    lines.append(DIGESTION_END)
+    return "\n".join(lines) + "\n"
+
+
 def distillation_rust(table):
     lines = [DISTILLATION_BEGIN, "", "/// Every `theurgy:distillation` recipe the jar ships, from",
              "/// `data/theurgy/recipe/distillation/*.json` (45 files, all `time: 100`, all",
@@ -306,6 +380,12 @@ def main():
     ferm_spliced = (splice(fermentation_rs, fermentation_rust(ferm_table),
                            FERMENTATION_BEGIN, FERMENTATION_END)
                     if FERMENTATION_BEGIN in fermentation_rs else None)
+    dig_table = digestion_recipes()
+    dig_document = json.dumps(dig_table, indent=1) + "\n"
+    digestion_rs = DIGESTION_RS.read_text() if DIGESTION_RS.is_file() else ""
+    dig_spliced = (splice(digestion_rs, digestion_rust(dig_table),
+                          DIGESTION_BEGIN, DIGESTION_END)
+                   if DIGESTION_BEGIN in digestion_rs else None)
     if args.check:
         stale = []
         if not OUT.is_file() or OUT.read_text() != document:
@@ -324,16 +404,21 @@ def main():
             stale.append(str(FERMENTATION_OUT))
         if ferm_spliced is None or ferm_spliced != fermentation_rs:
             stale.append(str(FERMENTATION_RS))
+        if not DIGESTION_OUT.is_file() or DIGESTION_OUT.read_text() != dig_document:
+            stale.append(str(DIGESTION_OUT))
+        if dig_spliced is None or dig_spliced != digestion_rs:
+            stale.append(str(DIGESTION_RS))
         if stale:
             print("stale: " + ", ".join(stale) + " (re-run without --check)", file=sys.stderr)
             return 1
-        print(f"{len(table)} calcination + {len(dist_table)} distillation + {len(liq_table)} liquefaction + {len(ferm_table)} fermentation recipes match the jar",
+        print(f"{len(table)} calcination + {len(dist_table)} distillation + {len(liq_table)} liquefaction + {len(ferm_table)} fermentation + {len(dig_table)} digestion recipes match the jar",
               file=sys.stderr)
         return 0
     OUT.write_text(document)
     DISTILLATION_OUT.write_text(dist_document)
     LIQUEFACTION_OUT.write_text(liq_document)
     FERMENTATION_OUT.write_text(ferm_document)
+    DIGESTION_OUT.write_text(dig_document)
     if spliced is None:
         print(f"{RUNTIME} has no generated-recipe markers yet", file=sys.stderr)
         return 1
@@ -346,11 +431,15 @@ def main():
     if ferm_spliced is None:
         print(f"{FERMENTATION_RS} has no generated-recipe markers yet", file=sys.stderr)
         return 1
+    if dig_spliced is None:
+        print(f"{DIGESTION_RS} has no generated-recipe markers yet", file=sys.stderr)
+        return 1
     RUNTIME.write_text(spliced)
     DISTILLATION_RS.write_text(dist_spliced)
     LIQUEFACTION_RS.write_text(liq_spliced)
     FERMENTATION_RS.write_text(ferm_spliced)
-    print(f"{len(table)} calcination + {len(dist_table)} distillation + {len(liq_table)} liquefaction + {len(ferm_table)} fermentation recipes written",
+    DIGESTION_RS.write_text(dig_spliced)
+    print(f"{len(table)} calcination + {len(dist_table)} distillation + {len(liq_table)} liquefaction + {len(ferm_table)} fermentation + {len(dig_table)} digestion recipes written",
           file=sys.stderr)
     return 0
 

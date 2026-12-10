@@ -20,6 +20,7 @@ use mod_api::{
     WorldFluid, fluid_util,
 };
 
+use crate::digestion::{self, DigestionBucketMove, DigestionStep, DigestionVat};
 use crate::distillation::{self, Distiller};
 use crate::fermentation::{self, Vat, VatBucketMove, VatStep};
 use crate::liquefaction::{self, BucketMove, Cauldron, CauldronStep};
@@ -33,12 +34,14 @@ pub const BRAZIER: &str = "theurgy:pyromantic_brazier";
 pub const DISTILLER: &str = "theurgy:distiller";
 pub const CAULDRON: &str = "theurgy:liquefaction_cauldron";
 pub const VAT: &str = "theurgy:fermentation_vat";
+pub const DIGESTION_VAT: &str = "theurgy:digestion_vat";
 /// The block entity types, one per block (upstream's `BlockEntityRegistry`).
 pub const OVEN_TYPE: &str = "calcination_oven";
 pub const BRAZIER_TYPE: &str = "pyromantic_brazier";
 pub const DISTILLER_TYPE: &str = "distiller";
 pub const CAULDRON_TYPE: &str = "liquefaction_cauldron";
 pub const VAT_TYPE: &str = "fermentation_vat";
+pub const DIGESTION_VAT_TYPE: &str = "digestion_vat";
 /// `TwoSlotItemHandlerBehaviour`: input 0, output 1.
 const INPUT: usize = 0;
 const OUTPUT: usize = 1;
@@ -85,6 +88,7 @@ pub fn declare(r: &mut dyn Registrar) {
     let distiller = r.block_key(DISTILLER);
     let cauldron = r.block_key(CAULDRON);
     let vat = r.block_key(VAT);
+    let digestion_vat = r.block_key(DIGESTION_VAT);
     let oven_type = r
         .block_entity_type(OVEN_TYPE)
         .blocks(&["calcination_oven"])
@@ -105,6 +109,10 @@ pub fn declare(r: &mut dyn Registrar) {
         .block_entity_type(VAT_TYPE)
         .blocks(&["fermentation_vat"])
         .build();
+    let digestion_vat_type = r
+        .block_entity_type(DIGESTION_VAT_TYPE)
+        .blocks(&["digestion_vat"])
+        .build();
     // A block-entity Part is also the block's Part (the same type answers both),
     // so it is attached once, to the type; attaching it with `block_part` too
     // is refused as "attached twice" at this pin.
@@ -119,6 +127,8 @@ pub fn declare(r: &mut dyn Registrar) {
         .expect("the cauldron's Part attaches to the type this mod just declared");
     r.block_entity_part(&vat_type, crate::VatPart)
         .expect("the vat's Part attaches to the type this mod just declared");
+    r.block_entity_part(&digestion_vat_type, crate::DigestionVatPart)
+        .expect("the digestion vat's Part attaches to the type this mod just declared");
     r.block_container(&oven, oven_container());
     r.block_container(&brazier, brazier_container());
     // The distiller's combined wrapper is the oven's shape: fill the input,
@@ -134,6 +144,25 @@ pub fn declare(r: &mut dyn Registrar) {
     // open/closed select wrapper; the click paths below enforce it.
     r.block_container(&vat, vat_container());
     r.block_fluids(&vat, vat_fluids());
+    // The digestion vat's combined wrapper and tank are the fermentation
+    // vat's shape (3 inputs + 1 output, `BUCKET_VOLUME * 10`), with the
+    // same open/closed click enforcement below.
+    r.block_container(&digestion_vat, vat_container());
+    r.block_fluids(&digestion_vat, digestion_fluids());
+}
+
+/// The digestion vat's tank: upstream's `WaterTank(BUCKET_VOLUME * 10)`,
+/// one fluid (sal ammoniac, or water for purified gold) at a time.
+fn digestion_fluids() -> ModFluidTanks {
+    let mut tanks = ModFluidTanks::default();
+    tanks.tanks = vec![
+        i32::try_from(digestion::DIGESTION_TANK_CAPACITY_MB)
+            .expect("the digestion tank capacity fits an i32"),
+    ];
+    tanks.faces = std::array::from_fn(|_| vec![0]);
+    tanks.inputs = vec![0];
+    tanks.outputs = vec![0];
+    tanks
 }
 
 fn vat_container() -> ModContainer {
@@ -567,6 +596,89 @@ pub fn vat_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>)
     }
 }
 
+/// `DigestionVatBlockEntity.tickServer`: no heat either — the digestion
+/// vat processes only while closed, consumes each sized ingredient's
+/// count, and reopens when processing stops.
+pub fn digestion_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+    let Some(level) = level_in_place(host) else {
+        return;
+    };
+    let pos = event.pos;
+    if event.entity.items.len() < VAT_SLOTS {
+        event.entity.items.resize(VAT_SLOTS, None);
+    }
+    let is_open = vat_is_open(&*host, level, pos);
+    let mut vat = DigestionVat {
+        progress: read_int(&event.entity.nbt, KEY_PROGRESS).clamp(0, i32::from(u16::MAX)) as u16,
+        total: read_int(&event.entity.nbt, KEY_TOTAL).clamp(0, i32::from(u16::MAX)) as u16,
+    };
+    if vat.total == 0 {
+        vat = DigestionVat::new();
+    }
+    let solvent = read_solvent(&event.entity.nbt);
+    let step = {
+        let (inputs, output) = vat_inputs(host, &event.entity.items);
+        let input_refs = input_refs(&inputs);
+        let host_ref: &dyn Host = &*host;
+        let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
+        vat.tick(
+            !is_open,
+            &input_refs,
+            solvent.as_ref().map(|(fluid, mb)| (fluid.as_str(), *mb)),
+            output.as_ref().map(|(id, count)| (id.as_str(), *count)),
+            &in_tag,
+        )
+    };
+    if let DigestionStep::Craft { recipe, taken } = step {
+        for (slot, count) in taken.into_iter().flatten() {
+            decrement_slot_by(&mut event.entity.items[slot], count);
+        }
+        match event.entity.items[VAT_OUTPUT].as_mut() {
+            Some(stack) => {
+                let total = stack.count().saturating_add(recipe.output_count);
+                let _ = stack.set_count(total);
+            }
+            None => {
+                event.entity.items[VAT_OUTPUT] = item_key(&*host, recipe.output)
+                    .and_then(|key| ItemStack::new(key, recipe.output_count));
+            }
+        }
+        // `DigestionCraftingBehaviour.craft`: drain the fluid last.
+        let drained = solvent.as_ref().and_then(|(fluid, mb)| {
+            let left = mb.saturating_sub(recipe.fluid_mb);
+            (left > 0).then(|| (fluid.clone(), left))
+        });
+        match drained.as_ref() {
+            Some((fluid, mb)) => write_solvent(&mut event.entity.nbt, Some((fluid, *mb))),
+            None => write_solvent(&mut event.entity.nbt, None),
+        }
+    }
+    write_int(&mut event.entity.nbt, KEY_PROGRESS, i32::from(vat.progress));
+    write_int(&mut event.entity.nbt, KEY_TOTAL, i32::from(vat.total));
+    if !is_open {
+        let solvent = read_solvent(&event.entity.nbt);
+        let (inputs, output) = vat_inputs(host, &event.entity.items);
+        let input_refs = input_refs(&inputs);
+        let host_ref: &dyn Host = &*host;
+        let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
+        let craftable = digestion::matching_recipe(
+            &input_refs,
+            solvent.as_ref().map(|(fluid, mb)| (fluid.as_str(), *mb)),
+            &in_tag,
+        )
+        .is_some_and(|recipe| {
+            digestion::result_fits(
+                recipe,
+                output.as_ref().map(|(id, count)| (id.as_str(), *count)),
+            )
+        });
+        if !craftable {
+            set_open(host, level, pos, true);
+            write_int(&mut event.entity.nbt, KEY_PROGRESS, 0);
+        }
+    }
+}
+
 /// One stack as the pure fermentation rules see it: `(item id, count)`.
 type StackView = Option<(String, u32)>;
 
@@ -594,6 +706,17 @@ fn decrement_slot(slot: &mut Option<ItemStack>) {
     match slot.as_mut() {
         Some(stack) if stack.count() > 1 => {
             let left = stack.count() - 1;
+            let _ = stack.set_count(left);
+        }
+        _ => *slot = None,
+    }
+}
+
+/// Take a sized ingredient's count from a digestion input slot.
+fn decrement_slot_by(slot: &mut Option<ItemStack>, count: u32) {
+    match slot.as_mut() {
+        Some(stack) if stack.count() > count => {
+            let left = stack.count() - count;
             let _ = stack.set_count(left);
         }
         _ => *slot = None,
@@ -1111,6 +1234,177 @@ pub fn vat_use_without_item(
     take_from(host, event.click, VAT, &VAT_TAKE)
 }
 
+/// `DigestionVatBlock.useItemOn` with an item, through upstream's order
+/// (`GenericVatInteractionBehaviour`, then the fluid handler, then the item
+/// handler): a closed vat refuses every item and fluid click; an open one
+/// takes a bucket into its tank, any other fluid container through the
+/// engine's `FluidUtil` interaction, and anything else into its inputs.
+pub fn digestion_use_item_on(
+    host: &mut dyn ServerHost,
+    event: &mut UseItemOnEvent<'_>,
+) -> Option<InteractionResult> {
+    let level = host.level(event.click.dimension.key().id())?;
+    let pos = event.click.pos;
+    let entity = host.block_entity(level, pos)?;
+    if !is_kind(&*host, entity, DIGESTION_VAT) {
+        return None;
+    }
+    if !vat_is_open(&*host, level, pos) {
+        return Some(InteractionResult::Success);
+    }
+    if let Some(done) = digestion_bucket_click(host, event, level, pos) {
+        if done {
+            remember_insert(host, level);
+        }
+        return Some(InteractionResult::Success);
+    }
+    if let Some(player) = host.player(event.click.player) {
+        let side = Direction::ALL
+            .into_iter()
+            .find(|direction| direction.normal() == event.click.hit.face);
+        if fluid_util::interact_with_fluid_handler(host, player, event.click.hand, level, pos, side)
+        {
+            remember_insert(host, level);
+            return Some(InteractionResult::Success);
+        }
+    }
+    insert_into_vat_inputs(host, event, level, pos)
+}
+
+/// A bucket click on the digestion vat, as the fermentation vat's: water
+/// and sal ammoniac buckets drive the tank capability directly.
+fn digestion_bucket_click(
+    host: &mut dyn ServerHost,
+    event: &mut UseItemOnEvent<'_>,
+    level: LevelRef,
+    pos: [i32; 3],
+) -> Option<bool> {
+    let stack = event.click.stack?;
+    let held = stack.item().id(&*host);
+    if held != digestion::WATER_BUCKET
+        && held != digestion::SAL_BUCKET
+        && held != digestion::EMPTY_BUCKET
+    {
+        return None;
+    }
+    let side = Direction::ALL
+        .into_iter()
+        .find(|direction| direction.normal() == event.click.hit.face);
+    let tanks = level.capability(host, &FLUIDS, pos, side)?;
+    let amount = tanks.amount(host, 0);
+    let tank = if amount == 0 {
+        None
+    } else {
+        let resource = tanks.resource(host, 0)?;
+        let fluid = match resource.fluid() {
+            FluidIdentity::Resolved(key) => key.id(&*host),
+            FluidIdentity::Unresolved(fluid) => fluid.id(&*host),
+            _ => return Some(false),
+        };
+        Some((fluid, amount))
+    };
+    let mov = digestion::digestion_bucket_move(
+        &held,
+        tank.as_ref().map(|(fluid, mb)| (fluid.as_str(), *mb)),
+    );
+    let (fluid, fill, to) = match mov {
+        DigestionBucketMove::Fill(fluid) => (fluid, true, digestion::EMPTY_BUCKET),
+        DigestionBucketMove::Drain(fluid) => (
+            fluid,
+            false,
+            if fluid == digestion::WATER {
+                digestion::WATER_BUCKET
+            } else {
+                digestion::SAL_BUCKET
+            },
+        ),
+        DigestionBucketMove::Refused => return Some(false),
+    };
+    let hand = ItemPlace::PlayerHand {
+        player: event.click.player,
+        hand: event.click.hand,
+    };
+    let swapped = host.transaction(|host, tx| {
+        let key = host.fluid_key(fluid).ok_or(())?;
+        let resource = FluidResource::of(&FluidStack::new(key, 1));
+        let moved = if fill {
+            tanks.insert(host, tx, 0, &resource, digestion::BUCKET_MB)
+        } else {
+            tanks.extract(host, tx, 0, &resource, digestion::BUCKET_MB)
+        };
+        if moved < digestion::BUCKET_MB {
+            return Err(());
+        }
+        let to_key = item_key(host, to).ok_or(())?;
+        let to_stack = ItemStack::new(to_key, 1).ok_or(())?;
+        if hand.exchange(host, tx, &ItemResource::of(&to_stack), 1) < 1 {
+            return Err(());
+        }
+        Ok::<(), ()>(())
+    });
+    Some(swapped.is_ok())
+}
+
+/// The digestion vat on an empty hand: shift toggles it (closing only for
+/// a craftable recipe), a plain empty hand takes output first, then
+/// inputs, while open.
+pub fn digestion_use_without_item(
+    host: &mut dyn ServerHost,
+    event: &mut UseWithoutItemEvent<'_>,
+) -> Option<InteractionResult> {
+    if event.click.stack.is_some_and(|stack| stack.count() > 0) {
+        return None;
+    }
+    let level = host.level(event.click.dimension.key().id())?;
+    let pos = event.click.pos;
+    let entity = host.block_entity(level, pos)?;
+    if !is_kind(&*host, entity, DIGESTION_VAT) {
+        return None;
+    }
+    if LAST_INSERT_TICK.load(Ordering::Relaxed) == level.game_time(&*host).unwrap_or(0) {
+        return None;
+    }
+    let sneaking = host
+        .player(event.click.player)
+        .and_then(|player| player.is_secondary_use_active(&*host))
+        .unwrap_or(false);
+    if sneaking {
+        remember_insert(host, level);
+        if vat_is_open(&*host, level, pos) {
+            let data = entity.data(&*host).unwrap_or_else(Compound::new);
+            let solvent = read_solvent(&data);
+            let items: Vec<Option<ItemStack>> = (0..VAT_SLOTS)
+                .map(|slot| entity.item_slot(&*host, slot as u32).ok().flatten())
+                .collect();
+            let (inputs, output) = vat_inputs(&*host, &items);
+            let input_refs = input_refs(&inputs);
+            let host_ref: &dyn Host = &*host;
+            let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
+            let craftable = digestion::matching_recipe(
+                &input_refs,
+                solvent.as_ref().map(|(fluid, mb)| (fluid.as_str(), *mb)),
+                &in_tag,
+            )
+            .is_some_and(|recipe| {
+                digestion::result_fits(
+                    recipe,
+                    output.as_ref().map(|(id, count)| (id.as_str(), *count)),
+                )
+            });
+            if craftable {
+                set_open(host, level, pos, false);
+            }
+        } else {
+            set_open(host, level, pos, true);
+        }
+        return Some(InteractionResult::Success);
+    }
+    if !vat_is_open(&*host, level, pos) {
+        return None;
+    }
+    take_from(host, event.click, DIGESTION_VAT, &VAT_TAKE)
+}
+
 /// `PyromanticBrazierBlock.useItemOn`: an empty hand, or a click on a slot that holds a
 /// non-fuel, gives that item back; otherwise a fuel item goes in.
 pub fn brazier_use_item_on(
@@ -1256,6 +1550,11 @@ pub fn run_command(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>
                 let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
                 fermentation::recipe_for_fermentation_item(&item, &in_tag)
             };
+            let digestion = {
+                let host_ref: &dyn Host = &*host;
+                let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
+                digestion::recipe_for_digestion_item(&item, &in_tag)
+            };
             feedback(
                 host,
                 match recipe {
@@ -1288,9 +1587,33 @@ pub fn run_command(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>
                                     recipe.output_count,
                                     recipe.time
                                 ),
-                                None => format!(
-                                    "{item} has no calcination, distillation, liquefaction or fermentation recipe."
-                                ),
+                                None => match digestion {
+                                    Some(recipe) => {
+                                        let ingredients = recipe
+                                            .ingredients
+                                            .iter()
+                                            .map(|sized| {
+                                                format!(
+                                                    "{}x {}",
+                                                    sized.count,
+                                                    digestion::ingredient_name(&sized.ingredient)
+                                                )
+                                            })
+                                            .collect::<Vec<_>>()
+                                            .join(", ");
+                                        format!(
+                                            "{item} digests {ingredients} in {} mB of {} to {} x{} in {} ticks.",
+                                            recipe.fluid_mb,
+                                            recipe.fluid,
+                                            recipe.output,
+                                            recipe.output_count,
+                                            recipe.time
+                                        )
+                                    }
+                                    None => format!(
+                                        "{item} has no calcination, distillation, liquefaction, fermentation or digestion recipe."
+                                    ),
+                                },
                             },
                         },
                     },
@@ -1322,10 +1645,20 @@ pub fn run_command(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>
                         || matches!(recipe.second, Ingredient::Tag(_))
                 })
                 .count();
+            let dig_total = digestion::DIGESTION_RECIPES.len();
+            let dig_tags = digestion::DIGESTION_RECIPES
+                .iter()
+                .filter(|recipe| {
+                    recipe
+                        .ingredients
+                        .iter()
+                        .any(|sized| matches!(sized.ingredient, Ingredient::Tag(_)))
+                })
+                .count();
             feedback(
                 host,
                 format!(
-                    "{total} calcination recipes loaded, {tags} of them by tag; {dist_total} distillation recipes loaded, {dist_tags} of them by tag; {liq_total} liquefaction recipes loaded, {liq_tags} of them by tag; {ferm_total} fermentation recipes loaded, {ferm_tags} of them by tag pair."
+                    "{total} calcination recipes loaded, {tags} of them by tag; {dist_total} distillation recipes loaded, {dist_tags} of them by tag; {liq_total} liquefaction recipes loaded, {liq_tags} of them by tag; {ferm_total} fermentation recipes loaded, {ferm_tags} of them by tag pair; {dig_total} digestion recipes loaded, {dig_tags} of them by tag."
                 ),
             );
             Flow::Cancel
@@ -1428,6 +1761,27 @@ fn readout(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> String 
             };
             format!(
                 "Fermentation Vat at {pos:?}: open={}, input {}, input2 {}, input3 {}, output {}, solvent {}, progress {}/{}, t={}",
+                level
+                    .block_property(&*host, pos, "open")
+                    .unwrap_or_else(|| "?".to_owned()),
+                slot_text(&*host, slot(0).as_ref()),
+                slot_text(&*host, slot(1).as_ref()),
+                slot_text(&*host, slot(2).as_ref()),
+                slot_text(&*host, slot(VAT_OUTPUT as u32).as_ref()),
+                solvent,
+                read_int(&data, KEY_PROGRESS),
+                read_int(&data, KEY_TOTAL),
+                level.game_time(&*host).unwrap_or(0)
+            )
+        }
+        Some(DIGESTION_VAT) => {
+            let slot = |n: u32| entity.item_slot(&*host, n).ok().flatten();
+            let solvent = match read_solvent(&data) {
+                Some((fluid, mb)) => format!("{fluid} x{mb}"),
+                None => "empty".to_owned(),
+            };
+            format!(
+                "Digestion Vat at {pos:?}: open={}, input {}, input2 {}, input3 {}, output {}, solvent {}, progress {}/{}, t={}",
                 level
                     .block_property(&*host, pos, "open")
                     .unwrap_or_else(|| "?".to_owned()),

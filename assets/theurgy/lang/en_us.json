@@ -1,5 +1,6 @@
 {
   "block.theurgy.calcination_oven": "Calcination Oven",
+  "block.theurgy.digestion_vat": "Digestion Vat",
   "block.theurgy.distiller": "Mercury Distiller",
   "block.theurgy.fermentation_vat": "Fermentation Vat",
   "block.theurgy.liquefaction_cauldron": "Liquefaction Cauldron",
@@ -320,5 +321,6 @@
   "item.theurgy.alchemical_sulfur_zinc": "Alchemical Sulfur Zinc",
   "item.theurgy.alchemical_sulfur_zucchini": "Alchemical Sulfur Zucchini",
   "item.theurgy.fermentation_starter": "Fermentation Starter",
-  "item.theurgy.mercury_shard": "Mercury Shard"
+  "item.theurgy.mercury_shard": "Mercury Shard",
+  "item.theurgy.purified_gold": "Purified Gold"
 }

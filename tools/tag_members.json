@@ -1838,6 +1838,16 @@
   ],
   "source": "26.3 vanilla tag"
  },
+ "theurgy:alchemical_salts": {
+  "known": true,
+  "members": [
+   "theurgy:alchemical_salt_creature",
+   "theurgy:alchemical_salt_mineral",
+   "theurgy:alchemical_salt_plant",
+   "theurgy:alchemical_salt_strata"
+  ],
+  "source": "jar data/theurgy/tags/item"
+ },
  "theurgy:alchemical_sulfurs/animals/abundant": {
   "known": true,
   "members": [

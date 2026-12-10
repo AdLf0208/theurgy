@@ -11,6 +11,7 @@
     "theurgy:distiller",
     "theurgy:liquefaction_cauldron",
     "theurgy:fermentation_vat",
+    "theurgy:digestion_vat",
     "theurgy:mercury_shard",
     "theurgy:alchemical_sulfur_acacia_log",
     "theurgy:alchemical_sulfur_allthemodium",
@@ -322,7 +323,8 @@
     "theurgy:alchemical_niter_other_minerals_common",
     "theurgy:alchemical_niter_other_minerals_precious",
     "theurgy:alchemical_niter_other_minerals_rare",
-    "theurgy:fermentation_starter"
+    "theurgy:fermentation_starter",
+    "theurgy:purified_gold"
   ],
   "title": "Theurgy"
 }

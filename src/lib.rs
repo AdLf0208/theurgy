@@ -15,6 +15,7 @@
 //! The numbers — the jar's 86 recipes, the oven's progress rule and the brazier's burn rule —
 //! live in [`runtime`], which holds no `mod_api` type and is unit-tested by `cargo test` alone.
 
+pub mod digestion;
 pub mod distillation;
 pub mod fermentation;
 pub mod liquefaction;
@@ -246,5 +247,45 @@ impl BlockEntityPart for VatPart {
 
     fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
         support::vat_tick(host, event);
+    }
+}
+
+/// The digestion vat: its block entity (inputs 0-2, output 3, one fluid
+/// tank, an `open` lid state) and the clicks that fill, feed, close and
+/// empty it. The pure rule is [`digestion::DigestionVat`] over the jar's
+/// 31 digestion recipes.
+pub(crate) struct DigestionVatPart;
+
+#[mod_api::horizon_part]
+impl BlockPart for DigestionVatPart {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::digestion_use_item_on(host, event)
+    }
+
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::digestion_use_without_item(host, event)
+    }
+}
+
+#[mod_api::horizon_part]
+impl BlockEntityPart for DigestionVatPart {
+    fn block_entity(&self, _: LevelSide, _: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
+    }
+
+    fn block_entity_ticks(&self, _: &dyn Host, event: &mut BlockEntityTicksEvent<'_>) {
+        event.ticks = true;
+    }
+
+    fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+        support::digestion_tick(host, event);
     }
 }

@@ -20,9 +20,11 @@ blocks, the five salts and their content) is implemented and verified in game,
 distillation (0.2.5, below) adds the mercury distiller, `mercury_shard`
 and all 45 jar distillation recipes on the same heat pattern, liquefaction
 (0.2.6, below) adds the cauldron, all 358 jar recipes, the 284 sulfurs and the
-mod's first fluid (`theurgy:sal_ammoniac`), and fermentation (0.2.7, below)
+mod's first fluid (`theurgy:sal_ammoniac`), fermentation (0.2.7, below)
 adds the vat, all 286 jar recipes, the 23 niters and fermentation starters —
-with no heat at all: the vat processes only while closed.
+with no heat at all: the vat processes only while closed — and digestion
+(0.2.8, below) adds the digestion vat (the same closed, heat-free shape,
+but with sized ingredients), all 31 jar recipes and `purified_gold`.
 The gap list below is the rest of the mod.
 
 ## Class + tier and the approach
@@ -163,16 +165,15 @@ The gap list below is the rest of the mod.
 
 ## Gaps (the rest of the mod)
 
-- **The other processes**: digestion (31),
+- **The other processes**:
   incubation (287), reformation (631), accumulation (4), catalysation (2) —
   with their machines, fluids and menus. (Distillation shipped in 0.2.5,
-  liquefaction in 0.2.6 and fermentation in 0.2.7, below.)
-- **The other items**: 19 niters, mercury crystal,
-  purified gold, jars, divination rods (4 tiers × 4 attunements), filters,
+  liquefaction in 0.2.6, fermentation in 0.2.7 and digestion in 0.2.8, below.)
+- **The other items**: mercury crystal,
+  jars, divination rods (4 tiers × 4 attunements), filters,
   ceramic jars, sal ammoniac crystal. (The 284 liquefaction sulfurs and the
-  generated sal ammoniac bucket shipped in 0.2.6, below.)
-- **The apparatus not carried**: fermentation
-  and digestion vats, incubator (+3 vessels), the three reformation pedestals,
+  generated sal ammoniac bucket shipped in 0.2.6, below; purified gold in 0.2.8.)
+- **The apparatus not carried**: incubator (+3 vessels), the three reformation pedestals,
   sal ammoniac accumulator/tank, mercury catalyst, caloric and sulfuric flux
   emitters, the six logistics nodes, copper wire, sal ammoniac ores, crystallized
   water/lava.
@@ -994,20 +995,145 @@ content are generated from the 1.78.0 jar in this port's style, and
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-port
 
+## Digestion (0.2.8, 2026-12-10)
+
+The digestion vat — upstream's shape is the fermentation vat's, with sized
+ingredients: no heat at all. `DigestionVatBlockEntity.tickServer` calls
+`craftingBehaviour.tickServer(!isOpen, hasInput)`: the vat processes only
+while **closed**, three input slots + one output, a 10-bucket tank of one
+fluid. Closing is shift+empty-hand and upstream allows it only for a valid
+craftable recipe; the vat reopens itself when processing stops.
+
+### Jar inventory (all 31, generated — nothing hand-typed)
+
+`tools/gen_recipes.py` generates the table from the jar
+(`tools/digestion_recipes.json`, `src/digestion.rs` between its markers;
+`--check` re-reads the jar
+`theurgy-1.21.1-neoforge-1.78.0.jar`, SHA-256 `2165c808…2bc7dd`): 31 files
+in `data/theurgy/recipe/digestion/*.json`, times 15×200 / 16×400, one or
+two **sized** ingredients (15 single, 16 pairs; counts 1/4/8/16, the second
+ingredient always `theurgy:purified_gold` ×1 for an upgrade). Fluids:
+`theurgy:sal_ammoniac` 30 recipes (10×12 / 15×10 / 50×8 mB) and
+`minecraft:water` 1000 mB (the one `purified_gold` recipe: `#c:ingots/gold`
++ `#theurgy:alchemical_salts` → 20 purified gold). Outputs: 21 niters
+(already registered in 0.2.7) + `purified_gold` (registered here, carried
+flat model/texture). `DigestionRecipe.matches` requires each sized
+ingredient in a distinct slot at its full count and no extra non-empty
+stack; `DigestionCraftingBehaviour.craft` consumes the sized counts and
+drains the fluid.
+
+**Surface verdict (grepped first, at `11cd443`): present, heat not needed.**
+`Registrar::block_fluids` with `ModFluidTanks`, the `horizon:fluids`
+capability, `PlayerRef::is_secondary_use_active` (the shift flag) and
+`declare_world_fluid` are all in `surface.json` (`evidence/theurgy/digestion/surface-grep.log`);
+sal ammoniac was already declared in 0.2.6 and water is vanilla. Absent
+parts, recorded not faked: the vat's redstone auto-close/output and its
+GeckoLib rendering/tooltips are not ported (as fermentation's).
+
+### Code shape
+
+`src/runtime.rs` is **byte-identical** to 0.1.0 (SHA-256 `0d88a37d…`), so
+digestion is a fifth pure module, `src/digestion.rs`, reusing `runtime`'s
+`Ingredient`/`InTag`/`SLOT_LIMIT`: `DIGESTION_RECIPES` (generated from the
+jar into `tools/digestion_recipes.json`), `matching_recipe`/`assignment`
+(sized counts, no double-dipping, no extra stacks), `DigestionVat`
+(progress/total; `tick` requires closed, a matching recipe, covering
+fluid and room for the whole result), `result_fits`, and
+`digestion_bucket_move` (whole-bucket fill/drain/refuse for water or sal
+ammoniac). Glue in `src/support.rs`/`src/lib.rs` mirrors the fermentation
+vat: a declared block-entity type and `DigestionVatPart`, the same 4-slot
+container, a 10,000 mB `block_fluids` tank, bucket/item clicks consuming
+the sized counts, the shift toggle (close only for a craftable recipe,
+reopen otherwise), auto-reopen when the recipe stops being craftable,
+the `open` block state, and `/theurgy info` (`Digestion Vat at …
+open=…`) plus `/theurgy recipe` answering `… digests …`. Reply precedence
+is now calcination → distillation → liquefaction → fermentation →
+digestion, so phase L asks for a common metals niter.
+
+Content (795 files): the digestion vat block (declared `open`; its jar
+block model holds only a particle texture and its body is a GeckoLib
+renderer, so like the distiller/cauldron it takes the vanilla furnace
+placeholder folded to the open/closed pair), its crafting recipe and loot
+table in the 26.3 dialect, `purified_gold` (carried model/texture), and
+`theurgy:alchemical_salts` from the jar's own tag file (4 typed salts).
+The 21 output niters were already registered in 0.2.7.
+
+One harness defect was measured and fixed on the way (kept as
+`e2e-default-attempt1.txt`): `launcher-game.sh run` reuses the export
+built by the previous slice unless `--rebuild` is given, so the first
+0.2.8 leg failed in phase A (`ctl give` of the new ids against the 0.2.7
+game); the green leg ran with `--rebuild`.
+
+### Coverage
+
+| Family | State | Proof |
+|---|---|---|
+| upgrade pairs (16: sized niter + purified gold → next tier) | tested (metals common→rare in game; rest generator + unit) | in game phase L (parsed info: `output theurgy:alchemical_niter_metals_rare x1, solvent theurgy:sal_ammoniac x985`, inputs consumed), unit `four_common_and_gold_digest_to_one_rare` (taken [(0,4),(1,1)] after 400 ticks) |
+| downgrade singles (15: 1 niter → 4/8/16 of the lower tier) | unit-tested, generator-carried | `one_rare_digests_down_to_four_common` |
+| purified gold (water 1000 mB, two tag ingredients) | unit-tested, generator-carried | `gold_and_salt_digest_to_purified_gold_in_water` (gold ingot + mineral salt → 20) |
+| open control | tested | in game phase L: 250 ticks open and dry, both inputs kept, progress 0/200 |
+| dry close refusal | tested | in game phase L: sneak-close on the dry vat stays open at progress 0, inputs kept |
+| sal ammoniac bucket fill / 15 mB drain / reopen / take | tested | in game phase L: tank 1000 → 985 mB, vat reopens itself, rare taken by empty hand |
+| vat block + crafting recipe + loot, purified gold | tested | in game phase A/L (placed, filled, fed); crafting/loot dialect-checked (12 files) |
+| too-few / extra stack / wrong or thin fluid / full output | unit-tested | `too_few_items_and_extra_stacks_never_match`, `open_dry_and_wrong_fluid_never_progress`, `a_full_output_blocks_the_craft` |
+
+Not ported (unchanged gaps): redstone auto-close/output, the digestion
+vat's GeckoLib rendering and tooltips (furnace placeholder, as the
+oven's), modded members of `#c:ingots/gold` (none exist in 26.3 vanilla
+beyond the gold ingot).
+
+### Verification (0.2.8, pin `11cd443`)
+
+TDD red first: `cargo-test-red.log` — 57 passed, 5 digestion failures
+(empty table/stub tick). One test expectation was corrected on evidence
+(first green run: 61 passed, 1 failed — four common niters alone match
+the abundant downgrade, not "no recipe"; the test now asserts that and
+uses the purified-gold recipe for the missing-ingredient case). Green:
+**62 passed** (54 previous + 8 digestion). Ladder ran in `build-slot.sh`
+leases with `BUILD_LOCAL=1` scoped to the unit/clippy/fmt/package steps
+(the steps prior slices scoped local); in-game legs via
+`ports/tools/launcher-game.sh run theurgy --rebuild` (scoped launcher
+step, its own slot lease; `BUILD_LOCAL` unset there).
+
+| Step | Result | Evidence |
+|---|---|---|
+| `cargo test --offline` | **62 passed; 0 failed**, `TEST_EXIT:0` | `evidence/theurgy/digestion/sdk-test2.log` |
+| `cargo clippy --all-targets --offline -- -D warnings` | `CLIPPY_EXIT:0` | `…/sdk-clippy.log` |
+| `cargo fmt --check` | `FMT_EXIT:0`, `runtime.rs` sha unchanged | `…/sdk-fmt2.log` |
+| generators | `gen_recipes.py --check` (86+45+358+286+31), `gen_tag_members.py --check`, `assemble_content.py --check` (795 files), `check_261_dialect.py` (12 files ok) | `…/gen-recipes-check.log`, `…/assemble-check.log`, `…/dialect-check.log` |
+| `cargo horizon-mod build` (twice) | byte-identical (`bd0db9f5…` both, `cmp`), `BUILD1_EXIT:0`/`BUILD2_EXIT:0` | `…/sdk-package.log` |
+| `cargo horizon-mod check theurgy.hmod` | `theurgy 0.2.8 (native-mod, format native-1/11cd4438…/e59da909…, for 26.3)`, **296,449 B**, SHA-256 `bd0db9f5d338b363e37562e61f3071f14d132b0197ba09bfa3f06d3a4ad9c22c`, `CHECK_EXIT:0` | same |
+| `cargo horizon-mod fits theurgy.hmod --build 11cd443` | `11cd443  made for`, `FITS_EXIT:0` | same |
+| `verify-sdk-package.py theurgy` | **1/1**, exit 0 | run in session |
+| `tools/e2e.sh` (default) | **PASS** + `EXIT:0` — phases A–K unchanged; L: recipe reply parsed, 250 ticks open/dry at progress 0, dry sneak-close refused with inputs kept, one sal ammoniac bucket fills the tank to 1000 mB, sneak-close, then parsed info reads `output theurgy:alchemical_niter_metals_rare x1, solvent theurgy:sal_ammoniac x985`, inputs consumed, vat reopened, rare taken | `…/e2e-default.log` (stale-game attempt kept as `e2e-default-attempt1.txt`) |
+| `tools/e2e.sh` `SELFTEST=1` | **FAIL** + `EXIT:1` (`one packed ice gave … x9, expected 8`; L's rare expectation flips too) | `…/e2e-selftest.log` |
+| `python3 ports/tools/check-slice.py theurgy --strict` | exit 0 | run in session |
+| `python3 ports/tools/check-e2e-logs.py theurgy --strict` | exit 0 | run in session |
+
+Package 0.2.8: **296,449 B**, SHA-256
+`bd0db9f5d338b363e37562e61f3071f14d132b0197ba09bfa3f06d3a4ad9c22c`
+(delivered at `ports/theurgy/theurgy.hmod`). Mininaut PR #1 was reference
+only; no code was copied — the table, tick, tank and content are generated
+from the 1.78.0 jar in this port's style, and `runtime.rs` did not move.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-port
+
 ## Next slice
 
-**Digestion** — the next family on the gap list above ("The other
-processes": digestion (31)): the digestion vat and its 31 jar recipes, fit
-as the same machines-shaped slice (one block entity, slots, a server
-tick, carried recipes) now that the tank/close surface is proved — so its
-first step is the jar inventory (which fluid/heat the digestion recipes
-name, citing the files, and whether the vat needs heat, a lid state or a
-second tank upstream) and a surface check for whatever that inventory
-needs, stopping `blocked(<symbol>)` if absent. In-game assertion: place
-the digestion vat in its documented setup, insert one recipe's inputs
-through its click/container paths, tick to completion, and read the
-output id/count back with `ctl chat "/theurgy info <pos>"` asserting the
-parsed slot — with the vat's own off-state controls (open/dry/cold,
-whichever its jar behaviour names) staying empty at progress 0,
-regressions for calcination/distillation/liquefaction/fermentation in
-the same run, and a `SELFTEST=1` leg ending `FAIL` + `EXIT:1`.
+**Incubation** — the next family on the gap list above ("The other
+processes": incubation (287)): the incubator and its three vessels and
+287 jar recipes, fit as the same machines-shaped slice (one block entity,
+slots, a server tick, carried recipes) now that the tank/close surface
+is proved — so its first step is the jar inventory (vessel block/item
+ids, which fluid/heat/light the 287 recipes name, whether a vessel or
+incubation state is needed, cited from files) and a surface grep for
+every needed fluid/tank/heat surface, stopping `blocked(<symbol>)` per
+absent part. In-game assertion: place the incubator with one vessel in
+its documented setup, insert one recipe's inputs through its
+click/container paths, tick to completion, and read the output id/count
+back with `ctl chat "/theurgy info <pos>"` asserting the parsed slot —
+with the apparatus's own off-state controls (cold/dry/open, whichever
+its jar behaviour names) staying at progress 0,
+regressions for calcination/distillation/liquefaction/fermentation/
+digestion in the same run, and a `SELFTEST=1` leg ending `FAIL` +
+`EXIT:1`.

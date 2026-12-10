@@ -120,6 +120,23 @@ def _jar_fermentation_tags():
 REQUESTED += _jar_fermentation_tags()
 
 
+def _jar_digestion_tags():
+    """Every tag the jar's 31 digestion recipes name: `c:ingots/gold` and
+    the jar's own `theurgy:alchemical_salts` (the purified-gold recipe)."""
+    tags = set()
+    with zipfile.ZipFile(JAR) as jar:
+        for name in jar.namelist():
+            if name.startswith("data/theurgy/recipe/digestion/") and name.endswith(".json"):
+                for ingredient in json.loads(jar.read(name)).get("ingredients", []):
+                    inner = ingredient.get("ingredient", {})
+                    if "tag" in inner:
+                        tags.add(inner["tag"])
+    return sorted(tags)
+
+
+REQUESTED += _jar_digestion_tags()
+
+
 def values_of(document):
     """The ids a tag file's ``values`` list names, in order (§ tags are kept)."""
     out = []
