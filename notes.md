@@ -584,3 +584,78 @@ and `SELFTEST=1` inverts the expectation and ends `FAIL` + `EXIT:1` (`e2e-dialec
 Package 0.2.3: **63,629 B**, SHA-256 `9e2d1543215a32116a2ecc7f435da10390498f2c986657ce030ddeb849f33805`.
 
 Skills: superpowers/using-superpowers,systematic-debugging,test-driven-development,verification-before-completion; BeautifulRust/none (no Rust change)
+
+## Re-pin to `11cd443` and Mininaut PR #1 triage (0.2.4, 2026-12-10)
+
+The port is re-cut to the campaign pin Horizon **`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`** +
+mixins `e59da9094f0c2fdda6c627fe9eff22dec6a906f0` (`horizon-mod.toml`), version **0.2.4**. No Rust
+changed (`src/runtime.rs` byte-identical, 25 tests). Two content/harness changes ride along:
+
+- **Lit-brazier light (adopted from PR #1):** deviation 2 above said the lit light 14 could not
+  follow `lit`. At `11cd443` the content schema has per-state light
+  (`crates/horizon-client/src/mod_content/light_rows.rs:2`, `state_light` over `properties.light`),
+  so `data/theurgy/horizon/block/pyromantic_brazier.json` now declares
+  `"state_light": {"properties": ["lit"], "values": {"true": 14}, "default": 0}` and drops the
+  constant `"light": 0`. The block registers and lights in game (e2e phases C/G read `lit=true`
+  on the rebuilt package).
+- **e2e verdict placement:** `tools/e2e.sh` now repeats its `PASS:`/`FAIL:` verdict in `cleanup`
+  before `EXIT:<status>` (`VERDICT` variable), because `fail` dumps game logs after the verdict
+  and `check-slice.py` reads the verdict from the log tail. No assertion changed.
+
+**Mininaut PR #1 (`AdLf0208/theurgy` "Full port", head `e2b30b02…`) was triaged and NOT merged.**
+Full evidence: `var/migration/theurgy-contribution-review.md`. In short: the PR is a complete
+second rewrite (from `ReenkyPig-Studio/theurgy-horizon`, upstream Theurgy 1.120.1), not a delta on
+this port — 3,609 files vs this port's 75, 21,109 lines of Rust, a 5.7 MB package. Tested in a
+scratch tree at `11cd443` it **compiles, passes its 152 unit tests, and passes `check`/`fits`**
+(`evidence/theurgy/pr-repin-build.log`, `pr-repin-lint.log`), so its code is not the blocker.
+It is not merged because, as authored: it pins the retired `0a875da` (assets 404);
+it mislabels the assets' licence — its `LICENSES/CC-BY-4.0.txt` is byte-identical to the
+20,137 B Attribution-ShareAlike text (5 "ShareAlike" hits, line 1) while `LICENSE-NOTICE.md:5,11`
+claims CC-BY-4.0, the same defect 0.2.2 corrected here; its own `RECEIPT.md:20,25,72` says
+clippy/fmt were not run and the 34 scenario suites were **not re-run on the final bytes** (and
+measured here: clippy `-D warnings` fails with 23 lib / 26 test errors, `cargo fmt --check`
+reports 484 diff hunks in 30 files — `evidence/theurgy/pr-repin-lint.log`, `pr-repin-fmt.log`);
+no scenario suite (`*.mjs`) ships in the tree, so the 34/34 claim is not reproducible from it;
+and `notes.md:648` carries a Russian gaps table, against the campaign's English-only rule.
+Adopting it would also replace this port's proven single-block calcination behaviour with
+double-high halves and drop the generic `theurgy:alchemical_salt` item this port registers.
+The one sound, small delta — per-state light — is adopted above. Smallest author fixes are
+listed in the review doc.
+
+### Verification (0.2.4, pin `11cd443`)
+
+All in `build-slot.sh` leases, `CARGO_INCREMENTAL=0`, `BUILD_LOCAL=1` for the ladder;
+in-game legs via `ports/tools/launcher-game.sh run theurgy` (slot e2e step).
+
+| Step | Result | Evidence |
+|---|---|---|
+| `cargo test --offline` | **25 passed; 0 failed**, `TEST_EXIT:0` | `evidence/theurgy/repin-11cd443/sdk-ladder2.log` |
+| `cargo clippy --all-targets --offline -- -D warnings` | exit 0, `CLIPPY_EXIT:0` | same |
+| `cargo fmt --check` | clean, `FMT_EXIT:0` | same |
+| `cargo horizon-mod build` (twice) | byte-identical (`cmp`), `BUILD1_EXIT:0` / `BUILD2_EXIT:0` | `evidence/theurgy/repin-11cd443/sdk-package2.log` |
+| `cargo horizon-mod check theurgy.hmod` | `theurgy 0.2.4 (native-mod, format native-1/11cd4438…/e59da909…, for 26.3)`, **63,680 B**, SHA-256 `78689a8154d4aeba1c23f89b578ad4568200be1d1dbf186c9c5bdb350f8378a9`, exit 0 | same |
+| `cargo horizon-mod fits theurgy.hmod --build 11cd443` | `11cd443  made for`, exit 0 | same |
+| `tools/e2e.sh` (default) | **PASS** + `EXIT:0` — cold/heat/craft/take/ratio/tag/count/fuel phases on the `state_light` package | `evidence/theurgy/repin-11cd443/e2e-repin-default.log` |
+| `tools/e2e.sh` `SELFTEST=1` | **FAIL** + `EXIT:1` (`one packed ice gave … x9, expected 8`) — the scenario can fail | `evidence/theurgy/repin-11cd443/e2e-repin-selftest.log` |
+| `python3 ports/tools/check-slice.py theurgy --strict` | exit 0 | run in session |
+| `python3 ports/tools/check-e2e-logs.py theurgy --strict` | `logs=7 ok=7 missing-exit=0 bad-exit=0`, exit 0 | run in session |
+
+Package 0.2.4: **63,680 B**, SHA-256 `78689a8154d4aeba1c23f89b578ad4568200be1d1dbf186c9c5bdb350f8378a9`
+(delivered at `ports/theurgy/theurgy.hmod`; the earlier same-day 0.2.4 build at this pin was
+63,653 B `16318be9…`, superseded by the `state_light` change).
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port
+
+## Next slice
+
+**Distillation** — the next family on the gap list above (`notes.md` "The other nine processes"):
+the distiller apparatus, mercury shards (45 jar recipes), one fluid-adjacent machine with no
+second block entity. It fits the tier as the same machines-shaped slice calcination set the
+pattern for (one block entity, slots, a server tick, carried recipes), before any fluid process.
+In-game assertion: place the distiller, insert a mercury shard through its container/click path,
+tick to completion, and read back the output id/count with `ctl chat "/theurgy info <pos>"`
+asserting the parsed output slot — with a cold/no-shard control that stays empty, and a
+`SELFTEST=1` leg that inverts the expected count and ends `FAIL` + `EXIT:1`. If the author of
+PR #1 first lands the fixes in `var/migration/theurgy-contribution-review.md`, re-evaluate
+adopting their distillation/liquefaction machines wholesale instead of porting slice by slice;
+until then this port stays the proven baseline.

@@ -46,7 +46,7 @@ export LC_ALL=C
 
 CLONE=${CLONE:-$(cd "$(dirname "$0")/../../.." && pwd)}
 PORT=$CLONE/ports/theurgy
-PIN_BIN=$CLONE/ports/_shared/bin/horizon-1d63e0a5
+PIN_BIN=$CLONE/ports/_shared/bin/horizon-11cd443
 CTL=${CTL:-$PIN_BIN/horizon-ctl}
 # A launcher build carrying the flat package (see the header). The retired
 # `tools/horizon.py build` output is gone, so this default only says where the
@@ -88,8 +88,9 @@ rm -f "$SOCK"
 
 ctl() { "$CTL" --socket "$SOCK" "$@"; }
 say() { ctl chat "/$1" >/dev/null; }
-fail() { echo "FAIL: $*" >&2; ctl logs --lines 60 >&2 || true; exit 1; }
-on_error() { echo "FAIL: line $1: '$2' exited $?" >&2; ctl logs --lines 40 >&2 || true; }
+VERDICT=""
+fail() { VERDICT="FAIL: $*"; echo "$VERDICT" >&2; ctl logs --lines 60 >&2 || true; exit 1; }
+on_error() { VERDICT="FAIL: line $1: '$2' exited $?"; echo "$VERDICT" >&2; ctl logs --lines 40 >&2 || true; }
 trap 'on_error "$LINENO" "$BASH_COMMAND"' ERR
 
 cleanup() {
@@ -101,6 +102,9 @@ cleanup() {
     else
         rm -rf "$SCRATCH" 2>/dev/null || true
     fi
+    # Repeat the verdict last: `fail` dumps game logs after its FAIL line, and
+    # `check-slice.py` reads the verdict from the log's tail.
+    [ -z "$VERDICT" ] || echo "$VERDICT"
     # Last line of every run: `check-e2e-logs.py` reads it as the verdict.
     echo "EXIT:$status"
 }
@@ -356,4 +360,5 @@ info "$SX" 102 8
 [ "$lit" = false ] || fail "the oven is still lit after the fuel ran out"
 echo "  stick: lit at first, dark again after 140 ticks (brazier and oven)"
 
-echo "PASS: an unheated oven never progresses, one coal lights the brazier and the oven follows within its 20-tick heat sample, one blackstone becomes one strata salt in 100 heated ticks, an empty hand takes the output, one packed ice is nine strata salts, two plant salts make one creature salt, and one stick heats for 100 ticks before both blocks go dark"
+VERDICT="PASS: an unheated oven never progresses, one coal lights the brazier and the oven follows within its 20-tick heat sample, one blackstone becomes one strata salt in 100 heated ticks, an empty hand takes the output, one packed ice is nine strata salts, two plant salts make one creature salt, and one stick heats for 100 ticks before both blocks go dark"
+echo "$VERDICT"
