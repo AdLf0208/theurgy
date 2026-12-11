@@ -3569,7 +3569,7 @@
     "theurgy:alchemical_sulfur_sal_ammoniac"
    ]
   },
-  "output": "",
+  "output": "theurgy:sal_ammoniac_crystal",
   "result_tag": "c:gems/sal_ammoniac",
   "output_count": 1,
   "time": 100

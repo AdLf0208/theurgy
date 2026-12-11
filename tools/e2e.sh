@@ -80,13 +80,20 @@
 #     (`reformation/alchemical_sulfur_quartz_from_alchemical_niter_gems_common.json`),
 #     the source consumed, the target kept, the emitter left holding the
 #     remaining 700 flux once the catalyst has pushed its batch dry.
+#  O  ACCUMULATE: the accumulator needs no heat — a sal ammoniac crystal in
+#     a dry tank never progresses (the dry control, no evaporant); one
+#     water bucket through the bucket click fills its tank (1000 mB), and
+#     100 ticks turn water + crystal into 1000 mB of sal ammoniac with the
+#     crystal spent (`accumulation/sal_ammoniac_from_water_and_*.json`),
+#     read back through parsed `/theurgy info`. Water alone at a second
+#     accumulator makes 100 mB (`sal_ammoniac_from_water.json`).
 #
 # CONTROL_GAME: the same pin's unmodified game (the campaign's shared binary), for
 # the "the ids are not vanilla" leg — pass `CONTROL_GAME=` to skip it.
 # SELFTEST=1 flips E's nine to eight, H's one shard to two, J's one sulfur
 # to two, K's one niter to two, L's one rare to two, M's one slime ball
-# to two and N's one quartz sulfur to two (it must FAIL), proving the
-# scenario can fail.
+# to two, N's one quartz sulfur to two and O's 1000 mB of sal ammoniac to
+# 100 (it must FAIL), proving the scenario can fail.
 set -Eeuo pipefail
 export LC_ALL=C
 [ -z "${TH_DEBUG:-}" ] || set -x
@@ -128,6 +135,10 @@ RESULT_PED=theurgy:reformation_result_pedestal
 EMITTER=theurgy:sulfuric_flux_emitter
 CATALYST=theurgy:mercury_catalyst
 QUARTZ_SULFUR=theurgy:alchemical_sulfur_quartz
+ACCUMULATOR=theurgy:sal_ammoniac_accumulator
+CRYSTAL=theurgy:sal_ammoniac_crystal
+CRYSTALLIZED_WATER=theurgy:crystallized_water
+SAL_FLUID=theurgy:sal_ammoniac
 GEMS_COMMON_NITER=theurgy:alchemical_niter_gems_common
 CROPS_ABUNDANT_NITER=theurgy:alchemical_niter_crops_abundant
 PURIFIED_GOLD=theurgy:purified_gold
@@ -227,7 +238,7 @@ arena() {
 info() { # info X Y Z
     say "theurgy info $1 $2 $3"
     ctl wait 12 >/dev/null
-    INFO_LINE=$(ctl messages 12 | jq -r '.chat[]' | grep -m1 -E 'Calcination Oven at|Pyromantic Brazier at|Mercury Distiller at|Liquefaction Cauldron at|Fermentation Vat at|Digestion Vat at|Incubator at|Incubator Mercury Vessel at|Incubator Salt Vessel at|Incubator Sulfur Vessel at|Sulfuric Flux Emitter at|Mercury Catalyst at|Reformation Source Pedestal at|Reformation Target Pedestal at|Reformation Result Pedestal at' || true)
+    INFO_LINE=$(ctl messages 12 | jq -r '.chat[]' | grep -m1 -E 'Calcination Oven at|Pyromantic Brazier at|Mercury Distiller at|Liquefaction Cauldron at|Fermentation Vat at|Digestion Vat at|Incubator at|Incubator Mercury Vessel at|Incubator Salt Vessel at|Incubator Sulfur Vessel at|Sulfuric Flux Emitter at|Mercury Catalyst at|Reformation Source Pedestal at|Reformation Target Pedestal at|Reformation Result Pedestal at|Sal Ammoniac Accumulator at' || true)
     [ -n "$INFO_LINE" ] || fail "no /theurgy info reply for $1 $2 $3"
     eval "$(python3 "$PORT/tools/parse_info.py" <<<"$INFO_LINE")"
     [ "${ok:-0}" = 1 ] || fail "the info line did not parse: $INFO_LINE"
@@ -364,6 +375,9 @@ ctl give "$EMITTER" 1 >/dev/null
 ctl give "$CATALYST" 1 >/dev/null
 ctl give "$QUARTZ_SULFUR" 1 >/dev/null
 ctl give "$GEMS_COMMON_NITER" 1 >/dev/null
+ctl give "$ACCUMULATOR" 1 >/dev/null
+ctl give "$CRYSTAL" 1 >/dev/null
+ctl give "$CRYSTALLIZED_WATER" 1 >/dev/null
 ctl wait 6 >/dev/null
 ctl inventory | jq -e --arg a "$OVEN" --arg b "$BRAZIER" --arg c "$STRATA" \
     --arg d "$CAULDRON" --arg e "$BUCKET" --arg f "$SULFUR_APPLE" \
@@ -373,7 +387,8 @@ ctl inventory | jq -e --arg a "$OVEN" --arg b "$BRAZIER" --arg c "$STRATA" \
     --arg o "$SULFUR_VESSEL" --arg p "$SULFUR_SLIME" \
     --arg q "$SOURCE_PED" --arg r "$TARGET_PED" --arg s "$RESULT_PED" \
     --arg t "$EMITTER" --arg u "$CATALYST" --arg v "$QUARTZ_SULFUR" \
-    --arg w "$GEMS_COMMON_NITER" \
+    --arg w "$GEMS_COMMON_NITER" --arg x "$ACCUMULATOR" \
+    --arg y "$CRYSTAL" --arg z "$CRYSTALLIZED_WATER" \
     '[.hotbar[], .main[] | .item] as $ids
      | ($ids | index($a)) != null and ($ids | index($b)) != null and ($ids | index($c)) != null
        and ($ids | index($d)) != null and ($ids | index($e)) != null and ($ids | index($f)) != null
@@ -383,7 +398,8 @@ ctl inventory | jq -e --arg a "$OVEN" --arg b "$BRAZIER" --arg c "$STRATA" \
        and ($ids | index($o)) != null and ($ids | index($p)) != null
        and ($ids | index($q)) != null and ($ids | index($r)) != null and ($ids | index($s)) != null
        and ($ids | index($t)) != null and ($ids | index($u)) != null and ($ids | index($v)) != null
-       and ($ids | index($w)) != null' >/dev/null \
+       and ($ids | index($w)) != null and ($ids | index($x)) != null
+       and ($ids | index($y)) != null and ($ids | index($z)) != null' >/dev/null \
     || fail "the theurgy ids did not register: $(ctl inventory | jq -c '[.hotbar[], .main[] | .item | select(. != null)]')"
 place_pair "$SX" 0
 info "$SX" 102 0
@@ -1027,5 +1043,79 @@ info "$SX" 101 -11
 [ -z "${output:-}" ] || fail "the result pedestal still holds ${output:-} after the take"
 echo "  the reformed quartz sulfur taken by empty hand (inventory $Q_BEFORE -> $Q_AFTER), result pedestal empty"
 
-VERDICT="PASS: an unheated oven never progresses, one coal lights the brazier and the oven follows within its 20-tick heat sample, one blackstone becomes one strata salt in 100 heated ticks, an empty hand takes the output, one packed ice is nine strata salts, two plant salts make one creature salt, one stick heats for 100 ticks before both blocks go dark, one bread becomes one mercury shard in the distiller on heat (nothing cold), 25 dirt through the dirt tag becomes one mercury shard, and one apple in sal ammoniac becomes one alchemical sulfur apple in the cauldron (nothing cold or dry), one iron sulfur and one sugar in water become one common metals niter in the closed vat (nothing open or dry), four common metals niters and one purified gold in sal ammoniac become one rare metals niter in the closed digestion vat (nothing open or dry), and a mercury shard, a creature salt and a slime sulfur beside a heated incubator become one slime ball (nothing cold or without its mercury vessel), and one gems-common niter beside a quartz target becomes one quartz sulfur in the result pedestal once a mercury catalyst has pushed flux to the linked emitter (nothing dry, source consumed, target kept)"
+echo "== O: ACCUMULATE — a crystal in a dry tank never progresses; water + crystal becomes 1000 mB of sal ammoniac, the crystal spent; water alone becomes 100 mB =="
+# Clear the cells first (phase L's sal ammoniac front may have crept here).
+for z in 10 11; do
+    ctl command "execute in minecraft:the_end run setblock $SX 101 $z minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run setblock $SX 100 $z minecraft:stone" >/dev/null
+done
+ctl wait 6 >/dev/null
+place_block "$SX" 101 10 "$ACCUMULATOR" 100
+hold "$CRYSTAL" 1
+click "$SX" 101 10
+ctl wait 10 >/dev/null
+info "$SX" 101 10
+[ "$station" = accumulator ] || fail "the accumulator's info did not answer for the accumulator"
+[ "${solute:-}" = "$CRYSTAL" ] && [ "$solute_count" = 1 ] \
+    || fail "the accumulator's solute slot holds ${solute:-none} x${solute_count:-0}, expected one sal ammoniac crystal"
+[ -z "${fluid:-}" ] || fail "the dry accumulator holds fluid ${fluid:-} (dry control)"
+echo "  accumulator placed, one crystal clicked into its solute slot, tank dry"
+ctl wait 180 >/dev/null
+info "$SX" 101 10
+[ "$progress" = 0 ] || fail "the dry accumulator progressed to $progress (dry control)"
+[ "${solute:-}" = "$CRYSTAL" ] \
+    || fail "the dry accumulator lost its crystal: ${solute:-none} (dry control)"
+[ -z "${fluid:-}" ] || fail "the dry accumulator gained fluid ${fluid:-} (dry control)"
+echo "  180 ticks dry (crystal, no evaporant water): crystal kept, tank empty, progress 0 (dry control)"
+hold "$WATER_BUCKET" 1
+click "$SX" 101 10
+ctl wait 10 >/dev/null
+info "$SX" 101 10
+[ "${fluid:-}" = "minecraft:water" ] && [ "$fluid_mb" = 1000 ] \
+    || fail "the bucket click left the tank at ${fluid:-none} x${fluid_mb:-0}, expected minecraft:water x1000"
+[ "${solute:-}" = "$CRYSTAL" ] \
+    || fail "the fill lost the crystal: ${solute:-none}"
+echo "  one water bucket through the bucket click: tank minecraft:water x1000, crystal still in place"
+EXPECTED_SAL_MB=1000
+if [ "$SELFTEST" = 1 ]; then
+    echo "(selftest: asserting 100 mB of sal ammoniac)"
+    EXPECTED_SAL_MB=100
+fi
+ACCUMULATED=""
+for _ in $(seq 1 18); do
+    ctl wait 50 >/dev/null
+    info "$SX" 101 10
+    if [ "${fluid:-}" = "$SAL_FLUID" ]; then ACCUMULATED=1; break; fi
+done
+[ -n "$ACCUMULATED" ] || fail "the wet accumulator made no sal ammoniac in 900 ticks"
+[ "$fluid_mb" = "$EXPECTED_SAL_MB" ] \
+    || fail "the accumulator's tank holds $fluid x$fluid_mb, expected $EXPECTED_SAL_MB mB"
+[ -z "${solute:-}" ] || fail "the accumulator kept its crystal: ${solute:-} x${solute_count:-0} (the solute must be spent)"
+[ "$progress" = 0 ] || fail "the accumulator's progress reads $progress after the craft"
+echo "  100 ticks wet: tank $fluid x$fluid_mb, crystal spent, progress 0"
+# The solute-less recipe at a second accumulator: water alone, 100 ticks.
+place_block "$SX" 101 11 "$ACCUMULATOR" 100
+hold "$WATER_BUCKET" 1
+click "$SX" 101 11
+ctl wait 10 >/dev/null
+info "$SX" 101 11
+[ "${fluid:-}" = "minecraft:water" ] && [ "$fluid_mb" = 1000 ] \
+    || fail "the second accumulator's tank is ${fluid:-none} x${fluid_mb:-0}, expected minecraft:water x1000"
+EXPECTED_PLAIN_MB=100
+if [ "$SELFTEST" = 1 ]; then
+    echo "(selftest: asserting 1000 mB from the solute-less recipe)"
+    EXPECTED_PLAIN_MB=1000
+fi
+ACCUMULATED=""
+for _ in $(seq 1 18); do
+    ctl wait 50 >/dev/null
+    info "$SX" 101 11
+    if [ "${fluid:-}" = "$SAL_FLUID" ]; then ACCUMULATED=1; break; fi
+done
+[ -n "$ACCUMULATED" ] || fail "the solute-less accumulator made no sal ammoniac in 900 ticks"
+[ "$fluid_mb" = "$EXPECTED_PLAIN_MB" ] \
+    || fail "the solute-less tank holds $fluid x$fluid_mb, expected $EXPECTED_PLAIN_MB mB"
+echo "  water alone at the second accumulator: tank $fluid x$fluid_mb after 100 ticks"
+
+VERDICT="PASS: an unheated oven never progresses, one coal lights the brazier and the oven follows within its 20-tick heat sample, one blackstone becomes one strata salt in 100 heated ticks, an empty hand takes the output, one packed ice is nine strata salts, two plant salts make one creature salt, one stick heats for 100 ticks before both blocks go dark, one bread becomes one mercury shard in the distiller on heat (nothing cold), 25 dirt through the dirt tag becomes one mercury shard, and one apple in sal ammoniac becomes one alchemical sulfur apple in the cauldron (nothing cold or dry), one iron sulfur and one sugar in water become one common metals niter in the closed vat (nothing open or dry), four common metals niters and one purified gold in sal ammoniac become one rare metals niter in the closed digestion vat (nothing open or dry), and a mercury shard, a creature salt and a slime sulfur beside a heated incubator become one slime ball (nothing cold or without its mercury vessel), and one gems-common niter beside a quartz target becomes one quartz sulfur in the result pedestal once a mercury catalyst has pushed flux to the linked emitter (nothing dry, source consumed, target kept), and water plus a sal ammoniac crystal in the accumulator becomes 1000 mB of sal ammoniac with the crystal spent while the dry accumulator never progresses and water alone makes 100 mB"
 echo "$VERDICT"

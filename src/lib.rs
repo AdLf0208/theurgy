@@ -15,6 +15,7 @@
 //! The numbers — the jar's 86 recipes, the oven's progress rule and the brazier's burn rule —
 //! live in [`runtime`], which holds no `mod_api` type and is unit-tested by `cargo test` alone.
 
+pub mod accumulation;
 pub mod digestion;
 pub mod distillation;
 pub mod fermentation;
@@ -548,6 +549,46 @@ impl BlockEntityPart for EmitterPart {
 
     fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
         support::emitter_tick(host, event);
+    }
+}
+
+/// The sal ammoniac accumulator: one solute slot and one 10-bucket fluid
+/// tank; its tick evaporates the tank's fluid into the result fluid. The
+/// pure rule is [`accumulation::Accumulator`] over the jar's 4 accumulation
+/// recipes.
+pub(crate) struct AccumulatorPart;
+
+#[mod_api::horizon_part]
+impl BlockPart for AccumulatorPart {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::accumulator_use_item_on(host, event)
+    }
+
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::accumulator_use_without_item(host, event)
+    }
+}
+
+#[mod_api::horizon_part]
+impl BlockEntityPart for AccumulatorPart {
+    fn block_entity(&self, _: LevelSide, _: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
+    }
+
+    fn block_entity_ticks(&self, _: &dyn Host, event: &mut BlockEntityTicksEvent<'_>) {
+        event.ticks = true;
+    }
+
+    fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+        support::accumulator_tick(host, event);
     }
 }
 

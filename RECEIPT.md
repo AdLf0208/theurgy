@@ -1,11 +1,11 @@
-# Package receipt — theurgy 0.2.10
+# Package receipt — theurgy 0.2.11
 
 | field | value |
 |---|---|
-| version | `0.2.10` |
+| version | `0.2.11` |
 | file | `theurgy.hmod` |
-| bytes | 366,278 |
-| sha256 | `d7a3d595519b677d25ce091a74832faf5494d604bb08df0cbaed50b3bb41cce1` |
+| bytes | 378,781 |
+| sha256 | `5efbe97e79579a25c0e64e7c7ad515d3284684b840fefdb09dd885fbd5b4a583` |
 | source | this tag — the tree here is the source that produced the archive |
 | game | 26.3 |
 | horizon | `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be` |

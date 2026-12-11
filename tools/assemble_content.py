@@ -38,7 +38,12 @@ BLOCKS = ["calcination_oven", "pyromantic_brazier", "distiller", "liquefaction_c
           "fermentation_vat", "digestion_vat", "incubator", "incubator_mercury_vessel",
           "incubator_salt_vessel", "incubator_sulfur_vessel",
           "reformation_source_pedestal", "reformation_target_pedestal",
-          "reformation_result_pedestal", "sulfuric_flux_emitter", "mercury_catalyst"]
+          "reformation_result_pedestal", "sulfuric_flux_emitter", "mercury_catalyst",
+          "sal_ammoniac_accumulator"]
+# Accumulation's solute items (jar `ItemRegistry`: sal_ammoniac_crystal,
+# crystallized_water, crystallized_lava), registered so the accumulation
+# recipes' solutes exist and the `c:gems/sal_ammoniac` tag holds its member.
+SOLUTES = ["sal_ammoniac_crystal", "crystallized_water", "crystallized_lava"]
 # `mercury_crystal` is registered so the `theurgy:alchemical_mercuries` tag
 # (the mercury vessel's gate) holds only registered members here, like the
 # three extra category sulfurs above.
@@ -66,7 +71,7 @@ STARTER = ["fermentation_starter"]
 # Digestion's own product (its other 21 outputs are niters above):
 # `purified_gold`, a plain item upstream with a carried flat model/texture.
 PURIFIED = ["purified_gold"]
-ITEMS = SALTS + BLOCKS + MERCURY + SULFURS + NITERS + STARTER + PURIFIED
+ITEMS = SALTS + BLOCKS + MERCURY + SULFURS + NITERS + STARTER + PURIFIED + SOLUTES
 
 BLOCK_STATES = {
     # `lit` follows the heat (upstream's `HeatConsumerBehaviour` writes it).
@@ -91,6 +96,9 @@ BLOCK_STATES = {
     "reformation_result_pedestal": {},
     "sulfuric_flux_emitter": {},
     "mercury_catalyst": {},
+    # The accumulator declares no state of its own upstream (its jar
+    # blockstate is the single variant).
+    "sal_ammoniac_accumulator": {},
 }
 # Upstream: `Properties.of().mapColor(MapColor.METAL).noOcclusion()
 # .sound(SoundType.COPPER).strength(1.0f)`, and 14 light when the brazier is lit
@@ -141,6 +149,9 @@ BLOCK_PROPERTIES = {
     "mercury_catalyst": {"hardness": 1.0, "explosion_resistance": 1.0, "light": 0,
                          "requires_tool": False, "sounds": "minecraft:copper_block",
                          "occludes": False, "map_color": 6},
+    "sal_ammoniac_accumulator": {"hardness": 1.0, "explosion_resistance": 1.0, "light": 0,
+                                 "requires_tool": False, "sounds": "minecraft:copper_block",
+                                 "occludes": False, "map_color": 6},
 }
 ITEM_TEMPLATE = "minecraft:gunpowder"
 
@@ -211,6 +222,16 @@ def carried_files():
         "assets/theurgy/models/block/mercury_catalyst_template.json",
         "assets/theurgy/models/item/mercury_catalyst.json",
         "assets/theurgy/textures/block/mercury_catalyst.png",
+        # The accumulator's jar block model holds only a particle texture
+        # and its body is a GeckoLib renderer (like the oven's), so it takes
+        # the vanilla furnace placeholder below; the three solutes carry
+        # their flat generated item models and textures byte for byte.
+        "assets/theurgy/models/item/sal_ammoniac_crystal.json",
+        "assets/theurgy/textures/item/sal_ammoniac_crystal.png",
+        "assets/theurgy/models/item/crystallized_water.json",
+        "assets/theurgy/textures/item/crystallized_water.png",
+        "assets/theurgy/models/item/crystallized_lava.json",
+        "assets/theurgy/textures/item/crystallized_lava.png",
     ]
     return files
 
@@ -246,6 +267,14 @@ def content_files():
                    for name in BLOCKS}
         loot = {name: json.loads(jar.read(f"data/theurgy/loot_table/blocks/{name}.json"))
                 for name in BLOCKS}
+        solute_recipes = {
+            "sal_ammoniac_crystal": json.loads(jar.read(
+                "data/theurgy/recipe/crafting/shapeless/sal_ammoniac_crystal_from_sal_ammoniac_bucket.json")),
+            "crystallized_water": json.loads(jar.read(
+                "data/theurgy/recipe/crafting/shapeless/crystallized_water.json")),
+            "crystallized_lava": json.loads(jar.read(
+                "data/theurgy/recipe/crafting/shapeless/crystallized_lava.json")),
+        }
 
     for block in BLOCKS:
         block_doc = {
@@ -268,7 +297,8 @@ def content_files():
         # texture), so they take the vanilla furnace placeholder like the oven.
         model = ("minecraft:block/furnace" if block in ("calcination_oven", "distiller", "liquefaction_cauldron", "digestion_vat",
                                                        "incubator", "incubator_mercury_vessel",
-                                                       "incubator_salt_vessel", "incubator_sulfur_vessel")
+                                                       "incubator_salt_vessel", "incubator_sulfur_vessel",
+                                                       "sal_ammoniac_accumulator")
                  else f"theurgy:block/{block}")
         # The vat's item model is upstream's own block model (its jar
         # `models/item/fermentation_vat.json` parent), carried above.
@@ -343,7 +373,8 @@ def content_files():
     # block here, and the vessels' bodies are GeckoLib Geo renderers whose
     # jar block model holds only a particle texture.
     for block in ("incubator", "incubator_mercury_vessel",
-                  "incubator_salt_vessel", "incubator_sulfur_vessel"):
+                  "incubator_salt_vessel", "incubator_sulfur_vessel",
+                  "sal_ammoniac_accumulator"):
         files[f"assets/theurgy/blockstates/{block}.json"] = written_json({
             "variants": {
                 "": {"model": "minecraft:block/furnace"},
@@ -397,6 +428,23 @@ def content_files():
         files[f"assets/theurgy/items/{purified}.json"] = written_json(
             {"model": {"type": "minecraft:model", "model": f"theurgy:item/{purified}"}})
 
+    # The solutes: plain items upstream with carried flat models/textures,
+    # and their shapeless crafting recipes in the 26.3 dialect (an
+    # ingredient's `{"tag": ...}` / `{"item": ...}` becomes the plain
+    # string form, as `dialect_recipe` does for shaped keys).
+    for solute in SOLUTES:
+        files[f"data/theurgy/horizon/item/{solute}.json"] = written_json({
+            "template": ITEM_TEMPLATE,
+        })
+        files[f"assets/theurgy/items/{solute}.json"] = written_json(
+            {"model": {"type": "minecraft:model", "model": f"theurgy:item/{solute}"}})
+        document = dict(solute_recipes[solute])
+        document["ingredients"] = [
+            ("#" + ingredient["tag"]) if "tag" in ingredient else ingredient["item"]
+            for ingredient in document["ingredients"]
+        ]
+        files[f"data/theurgy/recipe/{solute}.json"] = written_json(document)
+
     # The sulfurs: upstream renders each from a `builtin/entity` model (no jar
     # texture or flat model ships), so like the salts they share the one
     # carried salt look here; the per-sulfur renderer is a recorded gap.
@@ -444,6 +492,8 @@ def content_files():
         names[f"item.theurgy.{starter}"] = lang[f"item.theurgy.{starter}"]
     for purified in PURIFIED:
         names[f"item.theurgy.{purified}"] = lang[f"item.theurgy.{purified}"]
+    for solute in SOLUTES:
+        names[f"item.theurgy.{solute}"] = lang[f"item.theurgy.{solute}"]
     files["assets/theurgy/lang/en_us.json"] = written_json(names)
 
     files["data/theurgy/horizon/creative_tab/theurgy.json"] = written_json({

@@ -25,6 +25,8 @@ PATTERNS = {
     "input3": r"input3 ([a-z0-9_:]+) x(\d+)",
     "output": r"output ([a-z0-9_:]+) x(\d+)",
     "solvent": r"solvent ([a-z0-9_:]+) x(\d+)",
+    "solute": r"solute ([a-z0-9_:]+) x(\d+)",
+    "fluid": r"fluid ([a-z0-9_:]+) x(\d+)",
     "mercury": r"mercury ([a-z0-9_:]+) x(\d+)",
     "salt": r"salt ([a-z0-9_:]+) x(\d+)",
     "sulfur": r"sulfur ([a-z0-9_:]+) x(\d+)",
@@ -47,6 +49,7 @@ FIELDS = ["ok", "station", "lit", "open", "input", "input_count",
           "target", "target_count", "result", "result_count", "sources",
           "flux", "converting",
           "solvent", "solvent_mb",
+          "solute", "solute_count", "fluid", "fluid_mb",
           "progress", "total", "heat", "fuel", "fuel_count", "remaining", "t"]
 
 
@@ -84,6 +87,8 @@ def main():
         out["station"] = "target_pedestal"
     elif line.startswith("Reformation Result Pedestal at "):
         out["station"] = "result_pedestal"
+    elif line.startswith("Sal Ammoniac Accumulator at "):
+        out["station"] = "accumulator"
     else:
         print("ok=0")
         return
@@ -96,6 +101,12 @@ def main():
         if name == "solvent":
             out["solvent"] = groups[0]
             out["solvent_mb"] = groups[1]
+        elif name == "fluid":
+            out["fluid"] = groups[0]
+            out["fluid_mb"] = groups[1]
+        elif name == "solute":
+            out["solute"] = groups[0]
+            out["solute_count"] = groups[1]
         elif name in ("input", "input2", "input3", "output", "fuel",
                       "mercury", "salt", "sulfur", "target", "result"):
             out[name] = groups[0]

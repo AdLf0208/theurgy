@@ -13,6 +13,7 @@
   "block.theurgy.reformation_result_pedestal": "Reformation Result Pedestal",
   "block.theurgy.reformation_source_pedestal": "Reformation Source Pedestal",
   "block.theurgy.reformation_target_pedestal": "Reformation Target Pedestal",
+  "block.theurgy.sal_ammoniac_accumulator": "Sal Ammoniac Accumulator",
   "block.theurgy.sulfuric_flux_emitter": "Sulfuric Flux Emitter",
   "item.theurgy.alchemical_niter_animals_abundant": "Alchemical Niter Abundant Animal Parts",
   "item.theurgy.alchemical_niter_animals_common": "Alchemical Niter Common Animal Parts",
@@ -329,8 +330,11 @@
   "item.theurgy.alchemical_sulfur_yam": "Alchemical Sulfur Yam",
   "item.theurgy.alchemical_sulfur_zinc": "Alchemical Sulfur Zinc",
   "item.theurgy.alchemical_sulfur_zucchini": "Alchemical Sulfur Zucchini",
+  "item.theurgy.crystallized_lava": "Crystallized Lava",
+  "item.theurgy.crystallized_water": "Crystallized Water",
   "item.theurgy.fermentation_starter": "Fermentation Starter",
   "item.theurgy.mercury_crystal": "Mercury Crystal",
   "item.theurgy.mercury_shard": "Mercury Shard",
-  "item.theurgy.purified_gold": "Purified Gold"
+  "item.theurgy.purified_gold": "Purified Gold",
+  "item.theurgy.sal_ammoniac_crystal": "Sal Ammoniac Crystal"
 }

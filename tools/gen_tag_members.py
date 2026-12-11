@@ -52,6 +52,8 @@ REQUESTED = [
     "c:ingots/copper",
     "c:ingots/iron",
     "c:storage_blocks/copper",
+    # Named by the accumulator's crafting recipe (0.2.11).
+    "c:rods/wooden",
     # Distillation (jar `data/theurgy/recipe/distillation/*.json`, 45 recipes):
     # the plain vanilla and `c:` tags they name, plus the jar's own
     # `<family>/mercury/<tier>` tags, whose nested `#c:` members resolve to the
@@ -178,6 +180,23 @@ REQUESTED += _jar_reformation_tags()
 REQUESTED += ["theurgy:alchemical_sulfurs_and_niters", "theurgy:alchemical_niters"]
 
 
+def _jar_accumulation_tags():
+    """Every tag the jar's 4 accumulation recipes name: the `c:gems/
+    sal_ammoniac` solute tag (the jar ships its own
+    `data/c/tags/item/gems/sal_ammoniac.json` naming the crystal)."""
+    tags = set()
+    with zipfile.ZipFile(JAR) as jar:
+        for name in jar.namelist():
+            if name.startswith("data/theurgy/recipe/accumulation/") and name.endswith(".json"):
+                solute = json.loads(jar.read(name)).get("solute", {})
+                if "tag" in solute:
+                    tags.add(solute["tag"])
+    return sorted(tags)
+
+
+REQUESTED += _jar_accumulation_tags()
+
+
 def values_of(document):
     """The ids a tag file's ``values`` list names, in order (§ tags are kept)."""
     out = []
@@ -240,6 +259,12 @@ def members(name, seen):
             # own `data/c/tags/item/sugars.json` (`minecraft:sugar` only).
             listed = jar_tag(name)
             source = "jar data/c/tags/item/sugars.json"
+        if not listed and name == "c:gems/sal_ammoniac":
+            # NeoForge's generated tag resolves empty; the mod jar ships
+            # its own `data/c/tags/item/gems/sal_ammoniac.json` naming
+            # `theurgy:sal_ammoniac_crystal` (the accumulation solute).
+            listed = jar_tag(name)
+            source = "jar data/c/tags/item/gems/sal_ammoniac.json"
     elif name == "theurgy:alchemical_sulfurs_and_niters":
         # The jar file nests `#theurgy:alchemical_sulfurs` and
         # `#theurgy:alchemical_niters`, both marked `required: false` (so

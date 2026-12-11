@@ -21,6 +21,7 @@
     "theurgy:reformation_result_pedestal",
     "theurgy:sulfuric_flux_emitter",
     "theurgy:mercury_catalyst",
+    "theurgy:sal_ammoniac_accumulator",
     "theurgy:mercury_shard",
     "theurgy:mercury_crystal",
     "theurgy:alchemical_sulfur_acacia_log",
@@ -334,7 +335,10 @@
     "theurgy:alchemical_niter_other_minerals_precious",
     "theurgy:alchemical_niter_other_minerals_rare",
     "theurgy:fermentation_starter",
-    "theurgy:purified_gold"
+    "theurgy:purified_gold",
+    "theurgy:sal_ammoniac_crystal",
+    "theurgy:crystallized_water",
+    "theurgy:crystallized_lava"
   ],
   "title": "Theurgy"
 }

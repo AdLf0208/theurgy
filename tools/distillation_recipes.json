@@ -295,7 +295,8 @@
    "tag": "theurgy:gems/mercury/medium",
    "items": [
     "minecraft:amethyst_shard",
-    "minecraft:prismarine_crystals"
+    "minecraft:prismarine_crystals",
+    "theurgy:sal_ammoniac_crystal"
    ]
   },
   "count": 1,

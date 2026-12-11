@@ -230,7 +230,7 @@ pub static INCUBATION_RECIPES: &[IncubationRecipe] = &[
     IncubationRecipe { mercury: Ingredient::Item("theurgy:mercury_shard"), salt: Ingredient::Item("theurgy:alchemical_salt_mineral"), sulfur: Ingredient::Item("theurgy:alchemical_sulfur_prismarine"), output: "minecraft:prismarine_crystals", output_count: 1, time: 100 }, // gems_prismarine_from_alchemical_sulfur_prismarine.json
     IncubationRecipe { mercury: Ingredient::Item("theurgy:mercury_shard"), salt: Ingredient::Item("theurgy:alchemical_salt_mineral"), sulfur: Ingredient::Item("theurgy:alchemical_sulfur_quartz"), output: "minecraft:quartz", output_count: 1, time: 100 }, // gems_quartz_from_alchemical_sulfur_quartz.json
     IncubationRecipe { mercury: Ingredient::Item("theurgy:mercury_shard"), salt: Ingredient::Item("theurgy:alchemical_salt_mineral"), sulfur: Ingredient::Item("theurgy:alchemical_sulfur_ruby"), output: "", output_count: 1, time: 100 }, // gems_ruby_from_alchemical_sulfur_ruby.json
-    IncubationRecipe { mercury: Ingredient::Item("theurgy:mercury_shard"), salt: Ingredient::Item("theurgy:alchemical_salt_mineral"), sulfur: Ingredient::Item("theurgy:alchemical_sulfur_sal_ammoniac"), output: "", output_count: 1, time: 100 }, // gems_sal_ammoniac_from_alchemical_sulfur_sal_ammoniac.json
+    IncubationRecipe { mercury: Ingredient::Item("theurgy:mercury_shard"), salt: Ingredient::Item("theurgy:alchemical_salt_mineral"), sulfur: Ingredient::Item("theurgy:alchemical_sulfur_sal_ammoniac"), output: "theurgy:sal_ammoniac_crystal", output_count: 1, time: 100 }, // gems_sal_ammoniac_from_alchemical_sulfur_sal_ammoniac.json
     IncubationRecipe { mercury: Ingredient::Item("theurgy:mercury_shard"), salt: Ingredient::Item("theurgy:alchemical_salt_mineral"), sulfur: Ingredient::Item("theurgy:alchemical_sulfur_sapphire"), output: "", output_count: 1, time: 100 }, // gems_sapphire_from_alchemical_sulfur_sapphire.json
     IncubationRecipe { mercury: Ingredient::Item("theurgy:mercury_shard"), salt: Ingredient::Item("theurgy:alchemical_salt_mineral"), sulfur: Ingredient::Item("theurgy:alchemical_sulfur_sulfur"), output: "", output_count: 1, time: 100 }, // gems_sulfur_from_alchemical_sulfur_sulfur.json
     IncubationRecipe { mercury: Ingredient::Item("theurgy:mercury_shard"), salt: Ingredient::Item("theurgy:alchemical_salt_creature"), sulfur: Ingredient::Item("theurgy:alchemical_sulfur_ghast_tear"), output: "minecraft:ghast_tear", output_count: 1, time: 100 }, // ghast_tear.json
@@ -575,7 +575,10 @@ mod tests {
             .iter()
             .filter(|recipe| !recipe.output.is_empty())
             .count();
-        assert_eq!(live, 111, "99 item results + 12 resolvable tag results");
+        assert_eq!(
+            live, 112,
+            "99 item results + 13 resolvable tag results (the sal ammoniac crystal's tag resolved once 0.2.11 registered it)"
+        );
         assert!(
             INCUBATION_RECIPES
                 .iter()

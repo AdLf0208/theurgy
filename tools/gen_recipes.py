@@ -47,6 +47,10 @@ REFORMATION_OUT = ROOT / "tools/reformation_recipes.json"
 REFORMATION_RS = ROOT / "src/reformation.rs"
 REFORMATION_BEGIN = "// BEGIN GENERATED REFORMATION RECIPES (tools/gen_recipes.py)"
 REFORMATION_END = "// END GENERATED REFORMATION RECIPES"
+ACCUMULATION_OUT = ROOT / "tools/accumulation_recipes.json"
+ACCUMULATION_RS = ROOT / "src/accumulation.rs"
+ACCUMULATION_BEGIN = "// BEGIN GENERATED ACCUMULATION RECIPES (tools/gen_recipes.py)"
+ACCUMULATION_END = "// END GENERATED ACCUMULATION RECIPES"
 
 
 def recipes():
@@ -460,6 +464,64 @@ def reformation_rust(table):
     return "\n".join(lines) + "\n"
 
 
+def accumulation_recipes():
+    """The jar's 4 `theurgy:accumulation` recipes: an optional sized water
+    evaporant (1000 mB), an optional solute (one item either by id or the
+    `c:gems/sal_ammoniac` tag), a result fluid and amount, 100 ticks."""
+    members = json.loads(TAGS.read_text())
+    out = []
+    with zipfile.ZipFile(JAR) as jar:
+        names = sorted(n for n in jar.namelist()
+                       if n.startswith("data/theurgy/recipe/accumulation/") and n.endswith(".json"))
+        for name in names:
+            document = json.loads(jar.read(name))
+            if document.get("type") != "theurgy:accumulation":
+                raise SystemExit(f"{name} is not a theurgy:accumulation recipe")
+            evaporant = None
+            if "evaporant" in document:
+                raw = document["evaporant"]
+                inner = raw.get("ingredient", {})
+                if inner.get("tag") != "minecraft:water":
+                    raise SystemExit(f"{name} names an evaporant this script does not read: {raw}")
+                evaporant = {"fluid": "minecraft:water", "fluid_mb": raw["amount"]}
+            solute = None
+            if "solute" in document:
+                solute = _fermentation_ingredient(document["solute"], members, name)
+            out.append({
+                "file": name.rsplit("/", 1)[-1],
+                "evaporant": evaporant,
+                "solute": solute,
+                "output": document["result"]["id"],
+                "output_mb": document["result"]["amount"],
+                "time": document.get("time", 100),
+            })
+    return out
+
+
+def accumulation_rust(table):
+    def ingredient(source):
+        if source["kind"] == "item":
+            return f'Ingredient::Item("{source["items"][0]}")'
+        return f'Ingredient::Tag("{source["tag"]}")'
+
+    lines = [ACCUMULATION_BEGIN, "", "/// Every `theurgy:accumulation` recipe the jar ships, from",
+             "/// `data/theurgy/recipe/accumulation/*.json` (4 files, all `time: 100`).",
+             "#[rustfmt::skip]",
+             "pub static ACCUMULATION_RECIPES: &[AccumulationRecipe] = &["]
+    for entry in table:
+        evaporant = "None"
+        if entry["evaporant"] is not None:
+            evaporant = f'Some(("{entry["evaporant"]["fluid"]}", {entry["evaporant"]["fluid_mb"]}))'
+        solute = "None" if entry["solute"] is None else f'Some({ingredient(entry["solute"])})'
+        lines.append(
+            f'    AccumulationRecipe {{ evaporant: {evaporant}, solute: {solute}, '
+            f'result: "{entry["output"]}", result_mb: {entry["output_mb"]}, '
+            f'time: {entry["time"]} }}, // {entry["file"]}')
+    lines.append("];")
+    lines.append(ACCUMULATION_END)
+    return "\n".join(lines) + "\n"
+
+
 def distillation_rust(table):
     lines = [DISTILLATION_BEGIN, "", "/// Every `theurgy:distillation` recipe the jar ships, from",
              "/// `data/theurgy/recipe/distillation/*.json` (45 files, all `time: 100`, all",
@@ -531,6 +593,12 @@ def main():
     ref_spliced = (splice(reformation_rs, reformation_rust(ref_table),
                           REFORMATION_BEGIN, REFORMATION_END)
                    if REFORMATION_BEGIN in reformation_rs else None)
+    acc_table = accumulation_recipes()
+    acc_document = json.dumps(acc_table, indent=1) + "\n"
+    accumulation_rs = ACCUMULATION_RS.read_text() if ACCUMULATION_RS.is_file() else ""
+    acc_spliced = (splice(accumulation_rs, accumulation_rust(acc_table),
+                          ACCUMULATION_BEGIN, ACCUMULATION_END)
+                   if ACCUMULATION_BEGIN in accumulation_rs else None)
     if args.check:
         stale = []
         if not OUT.is_file() or OUT.read_text() != document:
@@ -561,10 +629,14 @@ def main():
             stale.append(str(REFORMATION_OUT))
         if ref_spliced is None or ref_spliced != reformation_rs:
             stale.append(str(REFORMATION_RS))
+        if not ACCUMULATION_OUT.is_file() or ACCUMULATION_OUT.read_text() != acc_document:
+            stale.append(str(ACCUMULATION_OUT))
+        if acc_spliced is None or acc_spliced != accumulation_rs:
+            stale.append(str(ACCUMULATION_RS))
         if stale:
             print("stale: " + ", ".join(stale) + " (re-run without --check)", file=sys.stderr)
             return 1
-        print(f"{len(table)} calcination + {len(dist_table)} distillation + {len(liq_table)} liquefaction + {len(ferm_table)} fermentation + {len(dig_table)} digestion + {len(inc_table)} incubation + {len(ref_table)} reformation recipes match the jar",
+        print(f"{len(table)} calcination + {len(dist_table)} distillation + {len(liq_table)} liquefaction + {len(ferm_table)} fermentation + {len(dig_table)} digestion + {len(inc_table)} incubation + {len(ref_table)} reformation + {len(acc_table)} accumulation recipes match the jar",
               file=sys.stderr)
         return 0
     OUT.write_text(document)
@@ -574,6 +646,7 @@ def main():
     DIGESTION_OUT.write_text(dig_document)
     INCUBATION_OUT.write_text(inc_document)
     REFORMATION_OUT.write_text(ref_document)
+    ACCUMULATION_OUT.write_text(acc_document)
     if spliced is None:
         print(f"{RUNTIME} has no generated-recipe markers yet", file=sys.stderr)
         return 1
@@ -595,6 +668,9 @@ def main():
     if ref_spliced is None:
         print(f"{REFORMATION_RS} has no generated-recipe markers yet", file=sys.stderr)
         return 1
+    if acc_spliced is None:
+        print(f"{ACCUMULATION_RS} has no generated-recipe markers yet", file=sys.stderr)
+        return 1
     RUNTIME.write_text(spliced)
     DISTILLATION_RS.write_text(dist_spliced)
     LIQUEFACTION_RS.write_text(liq_spliced)
@@ -602,7 +678,8 @@ def main():
     DIGESTION_RS.write_text(dig_spliced)
     INCUBATION_RS.write_text(inc_spliced)
     REFORMATION_RS.write_text(ref_spliced)
-    print(f"{len(table)} calcination + {len(dist_table)} distillation + {len(liq_table)} liquefaction + {len(ferm_table)} fermentation + {len(dig_table)} digestion + {len(inc_table)} incubation + {len(ref_table)} reformation recipes written",
+    ACCUMULATION_RS.write_text(acc_spliced)
+    print(f"{len(table)} calcination + {len(dist_table)} distillation + {len(liq_table)} liquefaction + {len(ferm_table)} fermentation + {len(dig_table)} digestion + {len(inc_table)} incubation + {len(ref_table)} reformation + {len(acc_table)} accumulation recipes written",
           file=sys.stderr)
     return 0
 

@@ -20,6 +20,7 @@ use mod_api::{
     WorldFluid, fluid_util,
 };
 
+use crate::accumulation::{self, AccBucketMove, AccStep, Accumulator};
 use crate::digestion::{self, DigestionBucketMove, DigestionStep, DigestionVat};
 use crate::distillation::{self, Distiller};
 use crate::fermentation::{self, Vat, VatBucketMove, VatStep};
@@ -62,6 +63,8 @@ pub const TARGET_PEDESTAL_TYPE: &str = "reformation_target_pedestal";
 pub const RESULT_PEDESTAL_TYPE: &str = "reformation_result_pedestal";
 pub const EMITTER_TYPE: &str = "sulfuric_flux_emitter";
 pub const CATALYST_TYPE: &str = "mercury_catalyst";
+pub const ACCUMULATOR: &str = "theurgy:sal_ammoniac_accumulator";
+pub const ACCUMULATOR_TYPE: &str = "sal_ammoniac_accumulator";
 /// `TwoSlotItemHandlerBehaviour`: input 0, output 1.
 const INPUT: usize = 0;
 const OUTPUT: usize = 1;
@@ -74,6 +77,8 @@ const OVEN_TAKE: [usize; 2] = [OUTPUT, INPUT];
 const VAT_SLOTS: usize = 4;
 const VAT_OUTPUT: usize = 3;
 const VAT_TAKE: [usize; 4] = [VAT_OUTPUT, 0, 1, 2];
+/// The accumulator's one solute slot is also its take slot.
+const ACC_TAKE: [usize; 1] = [0];
 const BRAZIER_TAKE: [usize; 1] = [0];
 /// The oven's and the brazier's saved keys, as upstream's `writeNBT` spells them.
 const KEY_PROGRESS: &str = "progress";
@@ -196,6 +201,11 @@ pub fn declare(r: &mut dyn Registrar) {
         .block_entity_type(CATALYST_TYPE)
         .blocks(&["mercury_catalyst"])
         .build();
+    let accumulator = r.block_key(ACCUMULATOR);
+    let accumulator_type = r
+        .block_entity_type(ACCUMULATOR_TYPE)
+        .blocks(&["sal_ammoniac_accumulator"])
+        .build();
     // A block-entity Part is also the block's Part (the same type answers both),
     // so it is attached once, to the type; attaching it with `block_part` too
     // is refused as "attached twice" at this pin.
@@ -230,6 +240,8 @@ pub fn declare(r: &mut dyn Registrar) {
         .expect("the emitter's Part attaches to the type this mod just declared");
     r.block_entity_part(&catalyst_type, crate::CatalystPart)
         .expect("the catalyst's Part attaches to the type this mod just declared");
+    r.block_entity_part(&accumulator_type, crate::AccumulatorPart)
+        .expect("the accumulator's Part attaches to the type this mod just declared");
     r.block_container(&oven, oven_container());
     r.block_container(&brazier, brazier_container());
     // The distiller's combined wrapper is the oven's shape: fill the input,
@@ -266,6 +278,25 @@ pub fn declare(r: &mut dyn Registrar) {
     r.block_container(&result_pedestal, incubator_container());
     let _ = emitter;
     r.block_container(&catalyst, brazier_container());
+    // The accumulator: one solute slot (a plain one-slot handler upstream,
+    // its insert validated by the tick here as the oven's input is) and its
+    // own 10-bucket evaporant tank.
+    r.block_container(&accumulator, brazier_container());
+    r.block_fluids(&accumulator, accumulator_fluids());
+}
+
+/// The accumulator's tank: upstream's `WaterTank(BUCKET_VOLUME * 10)`, one
+/// fluid at a time (the evaporant, or the result it becomes here).
+fn accumulator_fluids() -> ModFluidTanks {
+    let mut tanks = ModFluidTanks::default();
+    tanks.tanks = vec![
+        i32::try_from(accumulation::ACCUMULATOR_TANK_CAPACITY_MB)
+            .expect("the accumulator tank capacity fits an i32"),
+    ];
+    tanks.faces = std::array::from_fn(|_| vec![0]);
+    tanks.inputs = vec![0];
+    tanks.outputs = vec![0];
+    tanks
 }
 
 /// The incubator's output-only wrapper: one slot, drained but never filled.
@@ -805,6 +836,52 @@ pub fn digestion_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEven
             write_int(&mut event.entity.nbt, KEY_PROGRESS, 0);
         }
     }
+}
+
+/// `SalAmmoniacAccumulatorBlockEntity.tickServer`: no heat — the
+/// accumulator processes whenever its tank and solute match a recipe
+/// (upstream also requires the output tank below; this port's one tank
+/// replaces the evaporant with the result, a recorded deviation). A craft
+/// consumes one solute when the recipe names one and drains the
+/// evaporant, as `SalAmmoniacAccumulatorCraftingBehaviour.craft` does.
+pub fn accumulator_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+    if event.entity.items.is_empty() {
+        event.entity.items.resize(1, None);
+    }
+    let mut acc = Accumulator {
+        progress: read_int(&event.entity.nbt, KEY_PROGRESS).clamp(0, i32::from(u16::MAX)) as u16,
+        total: read_int(&event.entity.nbt, KEY_TOTAL).clamp(0, i32::from(u16::MAX)) as u16,
+    };
+    if acc.total == 0 {
+        acc = Accumulator::new();
+    }
+    let fluid = read_solvent(&event.entity.nbt);
+    let solute_id = event.entity.items[0]
+        .as_ref()
+        .map(|stack| stack.item().id(&*host));
+    let step = {
+        let host_ref: &dyn Host = &*host;
+        let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
+        acc.tick(
+            fluid.as_ref().map(|(fluid, mb)| (fluid.as_str(), *mb)),
+            solute_id.as_deref(),
+            &in_tag,
+        )
+    };
+    if let AccStep::Craft { recipe } = step {
+        if recipe.solute.is_some() {
+            decrement_slot(&mut event.entity.items[0]);
+        }
+        // `craft`: the evaporant drains and the result fluid takes its
+        // place in this tank (upstream fills the tank below instead).
+        let drained = accumulation::result_tank(
+            recipe,
+            fluid.as_ref().map(|(fluid, mb)| (fluid.as_str(), *mb)),
+        );
+        write_solvent(&mut event.entity.nbt, drained);
+    }
+    write_int(&mut event.entity.nbt, KEY_PROGRESS, i32::from(acc.progress));
+    write_int(&mut event.entity.nbt, KEY_TOTAL, i32::from(acc.total));
 }
 
 /// One vessel beside an incubator, as its tick and readout see it.
@@ -2152,6 +2229,127 @@ pub fn brazier_use_without_item(
     take_from(host, event.click, BRAZIER, &BRAZIER_TAKE)
 }
 
+/// `SalAmmoniacAccumulatorBlock.useItemOn` with an item, through upstream's
+/// order (the fluid handler, then the item handler): a bucket goes into
+/// the evaporant tank, any other fluid container through the engine's
+/// `FluidUtil` interaction, and anything else into the solute slot.
+pub fn accumulator_use_item_on(
+    host: &mut dyn ServerHost,
+    event: &mut UseItemOnEvent<'_>,
+) -> Option<InteractionResult> {
+    let level = host.level(event.click.dimension.key().id())?;
+    let pos = event.click.pos;
+    let entity = host.block_entity(level, pos)?;
+    if !is_kind(&*host, entity, ACCUMULATOR) {
+        return None;
+    }
+    if let Some(done) = accumulator_bucket_click(host, event, level, pos) {
+        if done {
+            remember_insert(host, level);
+        }
+        return Some(InteractionResult::Success);
+    }
+    if let Some(player) = host.player(event.click.player) {
+        let side = Direction::ALL
+            .into_iter()
+            .find(|direction| direction.normal() == event.click.hit.face);
+        if fluid_util::interact_with_fluid_handler(host, player, event.click.hand, level, pos, side)
+        {
+            remember_insert(host, level);
+            return Some(InteractionResult::Success);
+        }
+    }
+    insert_into_input(host, event, ACCUMULATOR)
+}
+
+/// A bucket click on the accumulator: `Some(moved)` when the held stack is
+/// a bucket (the click is the tank's), `None` for any other held item.
+/// Water, lava and sal ammoniac buckets drive the tank capability directly
+/// and swap the hand, as the vat's bucket click does.
+fn accumulator_bucket_click(
+    host: &mut dyn ServerHost,
+    event: &mut UseItemOnEvent<'_>,
+    level: LevelRef,
+    pos: [i32; 3],
+) -> Option<bool> {
+    let stack = event.click.stack?;
+    let held = stack.item().id(&*host);
+    if held != accumulation::WATER_BUCKET
+        && held != accumulation::LAVA_BUCKET
+        && held != accumulation::SAL_BUCKET
+        && held != accumulation::EMPTY_BUCKET
+    {
+        return None;
+    }
+    let side = Direction::ALL
+        .into_iter()
+        .find(|direction| direction.normal() == event.click.hit.face);
+    let tanks = level.capability(host, &FLUIDS, pos, side)?;
+    let amount = tanks.amount(host, 0);
+    let tank = if amount == 0 {
+        None
+    } else {
+        let resource = tanks.resource(host, 0)?;
+        let fluid = match resource.fluid() {
+            FluidIdentity::Resolved(key) => key.id(&*host),
+            FluidIdentity::Unresolved(fluid) => fluid.id(&*host),
+            _ => return Some(false),
+        };
+        Some((fluid, amount))
+    };
+    let mov = accumulation::accumulator_bucket_move(
+        &held,
+        tank.as_ref().map(|(fluid, mb)| (fluid.as_str(), *mb)),
+    );
+    let (fluid, fill, to) = match mov {
+        AccBucketMove::Fill(fluid) => (fluid, true, accumulation::EMPTY_BUCKET),
+        AccBucketMove::Drain(fluid) => (
+            fluid,
+            false,
+            if fluid == accumulation::WATER {
+                accumulation::WATER_BUCKET
+            } else if fluid == accumulation::LAVA {
+                accumulation::LAVA_BUCKET
+            } else {
+                accumulation::SAL_BUCKET
+            },
+        ),
+        AccBucketMove::Refused => return Some(false),
+    };
+    let hand = ItemPlace::PlayerHand {
+        player: event.click.player,
+        hand: event.click.hand,
+    };
+    let swapped = host.transaction(|host, tx| {
+        let key = host.fluid_key(fluid).ok_or(())?;
+        let resource = FluidResource::of(&FluidStack::new(key, 1));
+        let moved = if fill {
+            tanks.insert(host, tx, 0, &resource, accumulation::BUCKET_MB)
+        } else {
+            tanks.extract(host, tx, 0, &resource, accumulation::BUCKET_MB)
+        };
+        if moved < accumulation::BUCKET_MB {
+            return Err(());
+        }
+        let to_key = item_key(host, to).ok_or(())?;
+        let to_stack = ItemStack::new(to_key, 1).ok_or(())?;
+        if hand.exchange(host, tx, &ItemResource::of(&to_stack), 1) < 1 {
+            return Err(());
+        }
+        Ok::<(), ()>(())
+    });
+    Some(swapped.is_ok())
+}
+
+/// The accumulator on an empty hand: take the solute back
+/// (`OneSlotItemHandlerBehaviour`).
+pub fn accumulator_use_without_item(
+    host: &mut dyn ServerHost,
+    event: &mut UseWithoutItemEvent<'_>,
+) -> Option<InteractionResult> {
+    take_from(host, event.click, ACCUMULATOR, &ACC_TAKE)
+}
+
 /// The incubator with an item in hand: upstream's output is a take-only
 /// wrapper (`PreventInsertWrapper`), so nothing inserts — the click passes.
 pub fn incubator_use_item_on(
@@ -2427,6 +2625,11 @@ pub fn run_command(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>
                 let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
                 reformation::recipe_for_reformation_item(&item, &in_tag)
             };
+            let accumulation = {
+                let host_ref: &dyn Host = &*host;
+                let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
+                accumulation::recipe_for_accumulation_item(&item, &in_tag)
+            };
             feedback(
                 host,
                 match recipe {
@@ -2517,9 +2720,27 @@ pub fn run_command(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>
                                                     recipe.time
                                                 )
                                             }
-                                            None => format!(
-                                                "{item} has no calcination, distillation, liquefaction, fermentation, digestion, incubation or reformation recipe."
-                                            ),
+                                            None => match accumulation {
+                                                Some(recipe) => match recipe.evaporant {
+                                                    Some((fluid, mb)) => format!(
+                                                        "{item} accumulates {} mB of {} from {} mB of {} in {} ticks.",
+                                                        recipe.result_mb,
+                                                        recipe.result,
+                                                        mb,
+                                                        fluid,
+                                                        recipe.time
+                                                    ),
+                                                    None => format!(
+                                                        "{item} accumulates {} mB of {} in {} ticks.",
+                                                        recipe.result_mb,
+                                                        recipe.result,
+                                                        recipe.time
+                                                    ),
+                                                },
+                                                None => format!(
+                                                    "{item} has no calcination, distillation, liquefaction, fermentation, digestion, incubation, reformation or accumulation recipe."
+                                                ),
+                                            },
                                         },
                                     },
                                 },
@@ -2570,10 +2791,11 @@ pub fn run_command(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>
                 .filter(|recipe| !recipe.output.is_empty())
                 .count();
             let ref_total = reformation::REFORMATION_RECIPES.len();
+            let acc_total = accumulation::ACCUMULATION_RECIPES.len();
             feedback(
                 host,
                 format!(
-                    "{total} calcination recipes loaded, {tags} of them by tag; {dist_total} distillation recipes loaded, {dist_tags} of them by tag; {liq_total} liquefaction recipes loaded, {liq_tags} of them by tag; {ferm_total} fermentation recipes loaded, {ferm_tags} of them by tag pair; {dig_total} digestion recipes loaded, {dig_tags} of them by tag; {inc_total} incubation recipes loaded, {inc_live} of them live; {ref_total} reformation recipes loaded."
+                    "{total} calcination recipes loaded, {tags} of them by tag; {dist_total} distillation recipes loaded, {dist_tags} of them by tag; {liq_total} liquefaction recipes loaded, {liq_tags} of them by tag; {ferm_total} fermentation recipes loaded, {ferm_tags} of them by tag pair; {dig_total} digestion recipes loaded, {dig_tags} of them by tag; {inc_total} incubation recipes loaded, {inc_live} of them live; {ref_total} reformation recipes loaded; {acc_total} accumulation recipes loaded."
                 ),
             );
             Flow::Cancel
@@ -2810,6 +3032,21 @@ fn readout(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> String 
             format!(
                 "Reformation Result Pedestal at {pos:?}: output {}, t={}",
                 slot_text(&*host, output.as_ref()),
+                level.game_time(&*host).unwrap_or(0)
+            )
+        }
+        Some(ACCUMULATOR) => {
+            let solute = entity.item_slot(&*host, 0).ok().flatten();
+            let fluid = match read_solvent(&data) {
+                Some((fluid, mb)) => format!("{fluid} x{mb}"),
+                None => "empty".to_owned(),
+            };
+            format!(
+                "Sal Ammoniac Accumulator at {pos:?}: solute {}, fluid {}, progress {}/{}, t={}",
+                slot_text(&*host, solute.as_ref()),
+                fluid,
+                read_int(&data, KEY_PROGRESS),
+                read_int(&data, KEY_TOTAL),
                 level.game_time(&*host).unwrap_or(0)
             )
         }

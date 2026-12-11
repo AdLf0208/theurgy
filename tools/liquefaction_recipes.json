@@ -3540,7 +3540,9 @@
   "input": {
    "kind": "tag",
    "tag": "c:gems/sal_ammoniac",
-   "items": []
+   "items": [
+    "theurgy:sal_ammoniac_crystal"
+   ]
   },
   "output": "theurgy:alchemical_sulfur_sal_ammoniac",
   "output_count": 1,

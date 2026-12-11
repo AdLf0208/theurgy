@@ -667,9 +667,11 @@
   "source": "NeoForge 1.21.x generated c: tag"
  },
  "c:gems/sal_ammoniac": {
-  "known": false,
-  "members": [],
-  "source": "NeoForge 1.21.x generated c: tag"
+  "known": true,
+  "members": [
+   "theurgy:sal_ammoniac_crystal"
+  ],
+  "source": "jar data/c/tags/item/gems/sal_ammoniac.json"
  },
  "c:gems/sapphire": {
   "known": false,
@@ -1546,6 +1548,13 @@
  "c:raw_materials/zinc": {
   "known": false,
   "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:rods/wooden": {
+  "known": true,
+  "members": [
+   "minecraft:stick"
+  ],
   "source": "NeoForge 1.21.x generated c: tag"
  },
  "c:sands": {
@@ -2964,7 +2973,8 @@
   "known": true,
   "members": [
    "minecraft:amethyst_shard",
-   "minecraft:prismarine_crystals"
+   "minecraft:prismarine_crystals",
+   "theurgy:sal_ammoniac_crystal"
   ],
   "source": "jar data/theurgy/tags/item"
  },
