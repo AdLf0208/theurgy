@@ -20,6 +20,7 @@ pub mod distillation;
 pub mod fermentation;
 pub mod incubation;
 pub mod liquefaction;
+pub mod reformation;
 pub mod runtime;
 pub mod support;
 
@@ -417,5 +418,174 @@ impl BlockPart for SulfurVesselPart {
 impl BlockEntityPart for SulfurVesselPart {
     fn block_entity(&self, _: LevelSide, _: &mut BlockEntityEvent<'_>) -> Option<Compound> {
         Some(Compound::new())
+    }
+}
+
+/// The reformation source pedestal: one input slot, filled and emptied by
+/// click (a click with the emitter in hand links it instead); the emitter's
+/// tick consumes from it. It does not tick itself.
+pub(crate) struct SourcePedestalPart;
+
+#[mod_api::horizon_part]
+impl BlockPart for SourcePedestalPart {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::source_pedestal_use_item_on(host, event)
+    }
+
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::source_pedestal_use_without_item(host, event)
+    }
+}
+
+#[mod_api::horizon_part]
+impl BlockEntityPart for SourcePedestalPart {
+    fn block_entity(&self, _: LevelSide, _: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
+    }
+}
+
+/// The reformation target pedestal: one input slot holding the item to
+/// replicate (never consumed), as the source pedestal.
+pub(crate) struct TargetPedestalPart;
+
+#[mod_api::horizon_part]
+impl BlockPart for TargetPedestalPart {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::target_pedestal_use_item_on(host, event)
+    }
+
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::target_pedestal_use_without_item(host, event)
+    }
+}
+
+#[mod_api::horizon_part]
+impl BlockEntityPart for TargetPedestalPart {
+    fn block_entity(&self, _: LevelSide, _: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
+    }
+}
+
+/// The reformation result pedestal: one take-only output slot; the emitter's
+/// tick inserts the result into it. It does not tick itself.
+pub(crate) struct ResultPedestalPart;
+
+#[mod_api::horizon_part]
+impl BlockPart for ResultPedestalPart {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::result_pedestal_use_item_on(host, event)
+    }
+
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::result_pedestal_use_without_item(host, event)
+    }
+}
+
+#[mod_api::horizon_part]
+impl BlockEntityPart for ResultPedestalPart {
+    fn block_entity(&self, _: LevelSide, _: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
+    }
+}
+
+/// The sulfuric flux emitter: no slots of its own; its tick drives the
+/// linked array. The pure rule is [`reformation::Emitter`] over the jar's
+/// 631 reformation recipes.
+pub(crate) struct EmitterPart;
+
+#[mod_api::horizon_part]
+impl BlockPart for EmitterPart {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::emitter_use_item_on(host, event)
+    }
+
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::emitter_use_without_item(host, event)
+    }
+}
+
+#[mod_api::horizon_part]
+impl BlockEntityPart for EmitterPart {
+    fn block_entity(&self, _: LevelSide, _: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
+    }
+
+    fn block_entity_ticks(&self, _: &dyn Host, event: &mut BlockEntityTicksEvent<'_>) {
+        event.ticks = true;
+    }
+
+    fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+        support::emitter_tick(host, event);
+    }
+}
+
+/// The mercury catalyst: one input slot; its tick converts mercury batches
+/// into stored flux and pushes flux into a neighbouring emitter. The pure
+/// rule is [`reformation::Catalyst`] over the jar's 2 catalysation recipes.
+pub(crate) struct CatalystPart;
+
+#[mod_api::horizon_part]
+impl BlockPart for CatalystPart {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::catalyst_use_item_on(host, event)
+    }
+
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::catalyst_use_without_item(host, event)
+    }
+}
+
+#[mod_api::horizon_part]
+impl BlockEntityPart for CatalystPart {
+    fn block_entity(&self, _: LevelSide, _: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
+    }
+
+    fn block_entity_ticks(&self, _: &dyn Host, event: &mut BlockEntityTicksEvent<'_>) {
+        event.ticks = true;
+    }
+
+    fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+        support::catalyst_tick(host, event);
     }
 }

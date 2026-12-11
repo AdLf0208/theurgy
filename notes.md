@@ -27,7 +27,10 @@ with no heat at all: the vat processes only while closed — digestion
 but with sized ingredients), all 31 jar recipes and `purified_gold` — and
 incubation (0.2.9, below) adds the incubator and its three vessels on a lit
 brazier, all 287 jar recipes, recombining one mercury, one salt and one
-sulfur from the vessel beside it.
+sulfur from the vessel beside it — and reformation (0.2.10, below) adds the
+reformation array: source/target/result pedestals linked to a sulfuric flux
+emitter fed by a mercury catalyst, all 631 jar recipes and the catalyst's
+2 catalysation recipes.
 The gap list below is the rest of the mod.
 
 ## Class + tier and the approach
@@ -169,20 +172,20 @@ The gap list below is the rest of the mod.
 ## Gaps (the rest of the mod)
 
 - **The other processes**:
-  reformation (631), accumulation (4), catalysation (2) —
-  with their machines, fluids and menus. (Distillation shipped in 0.2.5,
-  liquefaction in 0.2.6, fermentation in 0.2.7, digestion in 0.2.8 and
-  incubation in 0.2.9, below.)
+  accumulation (4) — with its machine, fluid and menu. (Distillation shipped
+  in 0.2.5, liquefaction in 0.2.6, fermentation in 0.2.7, digestion in 0.2.8,
+  incubation in 0.2.9 and reformation in 0.2.10, below; catalysation's two
+  recipes shipped with the mercury catalyst in 0.2.10.)
 - **The other items**:
   jars, divination rods (4 tiers × 4 attunements), filters,
   ceramic jars, sal ammoniac crystal. (The 284 liquefaction sulfurs and the
   generated sal ammoniac bucket shipped in 0.2.6, below; purified gold in 0.2.8;
   mercury crystal registered in 0.2.9 so the mercuries tag holds only
   registered members.)
-- **The apparatus not carried**: the three reformation pedestals,
-  sal ammoniac accumulator/tank, mercury catalyst, caloric and sulfuric flux
-  emitters, the six logistics nodes, copper wire, sal ammoniac ores, crystallized
-  water/lava.
+- **The apparatus not carried**: sal ammoniac accumulator/tank, caloric flux
+  emitter, the six logistics nodes, copper wire, sal ammoniac ores, crystallized
+  water/lava. (The three reformation pedestals, the sulfuric emitter and the
+  mercury catalyst shipped in 0.2.10, below.)
 - **Heat beyond the brazier**: the Caloric Flux Emitter (remote heat over 8
   blocks, redstone-controlled) and the Capability-based heat receiver.
 - **Client half**: GeckoLib renderers (the oven's animated body, the lit rings),
@@ -1270,23 +1273,206 @@ this green slice to retained PR #1922.
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-port
 
+## Reformation (0.2.10, 2026-12-11)
+
+The reformation array — upstream's shape is not three pedestals alone:
+`SulfuricFluxEmitterBlockEntity` (mercury-flux store, capacity 1000) drives
+one target pedestal, one result pedestal and any number of source pedestals
+selected within range 16 (`SulfuricFluxEmitterSelectionBehaviour`
+`getBlockRange`; the book says 8, the code says 16), and an adjacent mercury
+catalyst pushes it flux (40 every 20 ticks, from batches converted at
+20/tick). A craft needs stored flux covering the recipe's `mercuryFlux`,
+the target pedestal's item matching the recipe's target (kept, never
+consumed — `assemble` even copies its components onto the result), and a
+distinct source pedestal per sized source entry; it drains the flux, takes
+each entry's count from its pedestal and inserts the result into the result
+pedestal over 100 ticks. The jar's own off-state control is therefore
+**dry** (no flux pushed), asserted in phase N below at progress 0.
+
+### Jar inventory (all 631, generated — nothing hand-typed)
+
+`tools/gen_recipes.py` generates the table from the jar
+(`tools/reformation_recipes.json`, `src/reformation.rs` between its markers;
+`--check` re-reads the jar
+`theurgy-1.21.1-neoforge-1.78.0.jar`, SHA-256 `2165c808…2bc7dd`;
+`evidence/theurgy/reformation/jar-inventory.log`): 631 files in
+`data/theurgy/recipe/reformation/*.json`, every one `time: 100`, every
+target and result an item (307 distinct), `mercuryFlux` 50×445 / 100×107 /
+150×54 / 200×25, and 769 source entries (1 per recipe ×591, 2×19, 4×11,
+8×8, 16×2; sized counts 1×745 / 2×8 / 4×8 / 8×8) over 43 distinct
+ingredients (28 niter items, 15 `theurgy:alchemical_sulfurs/<family>/<tier>`
+tags). No fluid, heat or light field — the flux store is apparatus-level.
+467 recipes carry `neoforge:not` `tag_empty` conditions on their source
+tags; a source tag resolving empty here never matches anyway, which is the
+same inertness. Upstream sources read (tag `release/v1.21.1-1.78.0`, commit
+`95c01bbb…`): `ReformationRecipe.matches` (flux gate, target test, each
+pedestal counted once), `ReformationArrayCraftingBehaviour.craft` (flux
+drain, per-entry extract from one pedestal, result insert),
+`SulfuricFluxEmitterBlockEntity` (capacity 1000, valid = target + result +
+≥1 source, tick `craftingBehaviour.tickServer(true, hasInput)`),
+`MercuryCatalystBlockEntity` (capacity 50,000, push 40/20 ticks) and its
+`CatalysationRecipe` pair (shard 800, crystal 3200, both 20/tick), and each
+pedestal's tag-gated one-slot inventory (`alchemical_sulfurs_and_niters`;
+the result pedestal take-only). One upstream inconsistency recorded, not
+reproduced: `matches`' comment says a count>1 source may be split across
+pedestals, but the code zeroes each used pedestal copy and the craft
+extracts the whole entry from one pedestal — the port follows the code
+(the book's "more than one sulfur per pedestal" wording agrees).
+
+**Surface verdict (grepped first, at `11cd443`; `surface-grep.log`):
+present, not blocked — no part is `blocked(<symbol>)`.**
+`Registrar::block_entity_type`/`block_entity_part`/`block_container`,
+`BlockEntityRef::item_slot`/`set_item_slot` (neighbour pedestals, the
+incubator pattern), `BlockEntityRef::data`/`merge_data` (the catalyst's
+push into a neighbour emitter's saved flux int, the actuallyadditions
+empowerer pattern), tag membership through `host.tags`, and
+`LevelRef::game_time`/`in_place`. No fluid tank is needed: the recipes
+name none.
+
+### Code shape
+
+`src/runtime.rs` is **byte-identical** to 0.1.0 (SHA-256 `0d88a37d…`), so
+reformation is a seventh pure module, `src/reformation.rs`, reusing
+`runtime`'s `Ingredient`/`InTag`/`SLOT_LIMIT`: `REFORMATION_RECIPES`
+(generated from the jar into `tools/reformation_recipes.json`),
+`PedestalKind::accepts`, `matching_recipe` (flux gate, target test, greedy
+distinct-pedestal assignment), `result_fits`, `Emitter` (progress/total;
+`tick` requires a valid linked array, a matching recipe and room), and the
+catalyst pair `CATALYSATION_RECIPES` / `Catalyst` / `push_amount`. Glue in
+`src/support.rs`/`src/lib.rs` mirrors the incubator with the array's twists:
+a declared block-entity type and Part each for the three pedestals, the
+emitter and the catalyst; 1-slot fill/drain containers for source/target
+pedestals and the catalyst, a take-only container for the result pedestal,
+none for the emitter; the emitter tick re-validates its linked positions
+every tick, resets progress on any pedestal item change, consumes each
+entry from its assigned pedestal and inserts into the result pedestal; the
+catalyst tick converts and pushes through `merge_data`; `/theurgy info`
+(`Sulfuric Flux Emitter at … flux …, sources …, target …, result …`,
+`Mercury Catalyst at … flux …, converting …`, one line per pedestal) and
+`/theurgy recipe` answering `… reforms … to … for … mercury flux …`;
+reply precedence is now calcination → distillation → liquefaction →
+fermentation → digestion → incubation → reformation, so phase N asks for a
+crops-abundant niter (one of only two items no earlier process answers).
+
+Content (870 files): the three pedestals, the emitter and the catalyst as
+blocks with their carried jar Blockbench models/templates/textures (unlike
+the GeckoLib bodies, these are plain jar models; the emitter's `facing`
+variants fold to one state), their crafting recipes and loot tables in the
+26.3 dialect. `tools/gen_tag_members.py` now also resolves
+`theurgy:alchemical_sulfurs_and_niters` (310 members) — its jar file nests
+the sulfurs and niters tags with `required: false`, which the established
+resolver dropped; the generator follows those two nested refs for this tag
+only (diff-verified: no other tag's resolution changed).
+
+Deviations and absent parts, recorded not faked:
+
+- **Linking.** Upstream selects pedestals client-side while holding the
+  emitter item, then attaches the selection when the emitter is placed.
+  This port links against an already-placed emitter: clicking a pedestal
+  with the emitter in hand attaches it to the nearest placed emitter within
+  range 16 (source clicks toggle, target/result clicks replace — upstream's
+  `makeSpaceForNewSelection` rules), and the click is swallowed so the
+  emitter item never inserts. Selection outlines, the emitter's status
+  popup (an empty-hand click prints its link counts as text here) and the
+  projectile/particle visuals are not ported.
+- **Catalyst push order and redstone.** Upstream shuffles push directions
+  and stops pushing at an active redstone signal (it still converts). This
+  port pushes in a fixed direction order, always; the `enabled` redstone
+  gate is not ported (as fermentation's redstone auto-close is not).
+- **Target components.** Upstream's `assemble` copies the target stack's
+  components onto the result; this port's slots are plain item+count views,
+  so results are plain. The target item itself is kept, as upstream.
+- **Mercury flux is a saved int, not the generic energy capability.**
+  Upstream deliberately separates mercury flux from FE; the port keeps the
+  separation (no `ENERGY` capability is declared for either store), at the
+  cost of hand-rolled neighbour pushes.
+
+Two harness defects were measured and fixed on the way (kept as
+`e2e-default-attempt*.txt`): attempt 1 failed placing the target pedestal
+on phase L's flowing sal ammoniac front (`theurgy:sal_ammoniac[level=4]`
+in the cell — phase N now clears its cells first); attempt 2 read the
+catalyst after its 40-tick conversion had already drained (`flux 720,
+converting 0`), so the assertion accepts either a queued batch or stored
+flux as proof the shard was consumed.
+
+### Coverage
+
+| Family | State | Proof |
+|---|---|---|
+| item-source recipes (591×1-entry and multi-entry item forms) | tested (quartz in game; rest generator + table tests) | unit `quartz_reforms_from_one_gems_common_niter`; in game phase N (parsed info: `output theurgy:alchemical_sulfur_quartz x1`, source empty afterwards, flux settled at 700) |
+| tag-source recipes (the 15 sulfur category tags) | generator-carried | `gen_recipes.py --check` (631), `extra_pedestals_are_ignored` |
+| multi-pedestal recipes (19×2, 11×4, 8×8, 2×16 entries) | unit-tested | `two_sources_need_two_pedestals` (one pedestal holding 2 does not fill both entries), `a_sized_entry_needs_its_count_in_one_pedestal` |
+| dry control (no flux) | tested | in game phase N: 180 ticks linked and filled with no catalyst, flux 0, source kept, progress 0; unit `dry_and_unlinked_never_progress` |
+| links by emitter click | tested | in game phase N: `sources 1, target empty, result empty` read back after the three link clicks; fills by click after |
+| target kept / source consumed / result take | tested | in game phase N: target still holds quartz x1, source empty, result taken by empty hand (inventory 0 → 1) |
+| catalyst conversion + push (800 per shard) | tested | in game phase N: shard consumed, catalyst `flux 720` mid-drain then 360/240/120/0, emitter settles at exactly 700; unit `a_shard_converts_to_800_flux_over_40_ticks`, `a_full_catalyst_refuses_and_pushes_what_fits` |
+| wrong target / full output | unit-tested | `wrong_target_and_full_output_never_match` |
+| pedestals + emitter + catalyst blocks, crafting/loot | tested | in game phase A/N (given, placed, linked, filled); crafting/loot dialect-checked (30 files) |
+
+Not ported (unchanged gaps): upstream's client selection UI, outlines,
+projectiles and particles; the catalyst's redstone disable; target-component
+copying onto results; modded members of the source tags (a tag with only
+modded members resolves empty and its recipes stay inert, as upstream
+leaves them without that mod).
+
+### Verification (0.2.10, pin `11cd443`)
+
+TDD red first: `cargo-test-red.log` — 75 passed, 6 reformation failures
+(empty table/stub ticks). Green: **81 passed** (70 previous + 11
+reformation). One assignment bug was found by the green run itself (the
+search re-picked an already-used pedestal) and fixed with its test.
+Ladder ran in `build-slot.sh` leases with `BUILD_LOCAL=1` scoped to the
+unit/clippy/fmt/package steps (the steps prior slices scoped local; the
+package step also set `HORIZON_SDK_BASE`); in-game legs via
+`ports/tools/launcher-game.sh run theurgy` (scoped launcher step, its own
+slot lease; `BUILD_LOCAL` unset there; the first leg ran `--rebuild`).
+
+| Step | Result | Evidence |
+|---|---|---|
+| `cargo test --offline` | **81 passed; 0 failed**, `TEST_EXIT:0` | `evidence/theurgy/reformation/sdk-test2.log` |
+| `cargo clippy --all-targets --offline -- -D warnings` | `CLIPPY_EXIT:0` | `…/sdk-clippy.log` |
+| `cargo fmt --check` | `FMT_EXIT:0`, `runtime.rs` sha unchanged (`0d88a37d…`) | same lease |
+| generators | `gen_recipes.py --check` (86+45+358+286+31+287+631), `gen_tag_members.py --check` (sulfurs_and_niters 310), `assemble_content.py --check` (870 files), `check_261_dialect.py` (30 files ok) | `…/gen-checks.log`, `…/dialect-check.log` |
+| `cargo horizon-mod build` (twice) | byte-identical (`d7a3d595…` both, `cmp`), `BUILD` exit 0 | `…/sdk-package.log` |
+| `cargo horizon-mod check theurgy.hmod` | `theurgy 0.2.10 (native-mod, format native-1/11cd4438…/e59da909…, for 26.3)`, **366,278 B**, SHA-256 `d7a3d595519b677d25ce091a74832faf5494d604bb08df0cbaed50b3bb41cce1`, exit 0 | same |
+| `cargo horizon-mod fits theurgy.hmod --build 11cd443` | `11cd443  made for`, `FITS_EXIT:0` (`HORIZON_SDK_BASE` set) | same |
+| `verify-sdk-package.py theurgy` | **1/1**, exit 0 | `…/verify-sdk-package.log` |
+| `tools/e2e.sh` (default) | **PASS** + `EXIT:0` — phases A–M unchanged (calcination, distillation, liquefaction, fermentation, digestion and incubation regressions all green in the same run); N: `/theurgy recipe` reply parsed, link clicks read back (`sources 1, target empty, result empty`), 180 ticks dry at progress 0 with flux 0, then parsed info reads `output theurgy:alchemical_sulfur_quartz x1` with the source consumed and the target kept, catalyst pushed dry and the emitter settled at flux 700, result taken by empty hand | `…/e2e-default.log` (harness attempts kept as `e2e-default-attempt*.txt`) |
+| `tools/e2e.sh` `SELFTEST=1` | **FAIL** + `EXIT:1` (`one packed ice gave … x9, expected 8`; N's quartz expectation flips too) | `…/e2e-selftest.log` |
+| `python3 ports/tools/check-slice.py theurgy --strict` | exit 0 | run in session |
+| `python3 ports/tools/check-e2e-logs.py theurgy --strict` | `logs=19 ok=19 missing-exit=0 bad-exit=0`, exit 0 | run in session |
+| `python3 ports/tools/check-skills.py --notes ports/theurgy --strict` | `SKILLS GATE: PASS`, exit 0 | run in session |
+
+Package 0.2.10: **366,278 B**, SHA-256
+`d7a3d595519b677d25ce091a74832faf5494d604bb08df0cbaed50b3bb41cce1`
+(delivered at `ports/theurgy/theurgy.hmod`). Mininaut PR #1 was reference
+only; no code was copied — the table, ticks, links and content are
+generated from the 1.78.0 jar in this port's style, and `runtime.rs` did
+not move. No publishing here, per the brief: the orchestrator appends
+this green slice to retained PR #1922.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-port
+
 ## Next slice
 
-**Reformation** — the next family on the gap list above ("The other
-processes": reformation (631)): the three reformation pedestals and
-631 jar recipes, fit as the same machines-shaped slice (block entities,
-slots, a server tick, carried recipes) now that the incubator's
-neighbour-multiblock shape is proved — so its first step is the jar
-inventory (pedestal block/item ids, which fluid/heat/light the 631
-recipes name, whether pedestal state or a multiblock is needed, cited
-from files) and a surface grep for every needed surface, stopping
-`blocked(<symbol>)` per absent part. In-game assertion: build the
-documented pedestal setup, insert one recipe's inputs through its
-click/container paths, tick to completion, and read the output id/count
-back with `ctl chat "/theurgy info <pos>"` asserting the parsed slot —
-with the apparatus's own off-state controls (cold/dry/open, whichever
-its jar behaviour names) staying at progress 0,
+**Accumulation** — the last process on the gap list above ("The other
+processes": accumulation (4)): the sal ammoniac accumulator and its 4 jar
+recipes (water → sal ammoniac 100 mB; water + a sal ammoniac crystal →
+sal ammoniac 1000 mB; crystallized water/lava solutes → water/lava
+1000 mB, 100 ticks each), fit as the same machines-shaped slice (block
+entity, one 10-bucket fluid tank, one solute slot, a server tick, carried
+recipes) now that the vats' tank/click shapes are proved — so its first
+step is the jar inventory (accumulator block/item ids, which fluid and
+solute each recipe names and whether crystallized water/lava and the sal
+ammoniac crystal must first be registered as items, cited from files) and
+a surface grep for every needed surface (fluid tanks already proved;
+stopping `blocked(<symbol>)` per absent part). In-game assertion: place
+the accumulator, fill it with water through the bucket click, insert a
+solute through its click path, tick to completion, and read the tank
+contents back with `ctl chat "/theurgy info <pos>"` asserting the parsed
+fluid id/amount — with the apparatus's own off-state control (dry: no
+evaporant, whichever else its jar behaviour names) staying at progress 0,
 regressions for calcination/distillation/liquefaction/fermentation/
-digestion/incubation in the same run, and a `SELFTEST=1` leg ending
-`FAIL` + `EXIT:1`. (The rest of the old incubation proposal is superseded:
-incubation shipped in 0.2.9, above.)
+digestion/incubation/reformation in the same run, and a `SELFTEST=1` leg
+ending `FAIL` + `EXIT:1`. (The rest of the old reformation proposal is
+superseded: reformation shipped in 0.2.10, above.)

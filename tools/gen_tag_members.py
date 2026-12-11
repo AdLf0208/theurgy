@@ -156,6 +156,28 @@ REQUESTED += _jar_incubation_tags()
 REQUESTED += ["theurgy:alchemical_mercuries", "theurgy:alchemical_sulfurs"]
 
 
+def _jar_reformation_tags():
+    """Every tag the jar's 631 reformation recipes name in a source or the
+    target — the jar's own `theurgy:alchemical_sulfurs/<family>/<tier>`
+    source tags — plus the pedestals' sulfurs-and-niters gate tag (its jar
+    file nests `#theurgy:alchemical_sulfurs` and `#theurgy:alchemical_niters`)."""
+    tags = set()
+    with zipfile.ZipFile(JAR) as jar:
+        for name in jar.namelist():
+            if name.startswith("data/theurgy/recipe/reformation/") and name.endswith(".json"):
+                document = json.loads(jar.read(name))
+                ingredients = [entry["ingredient"] for entry in document.get("sources", [])]
+                ingredients.append(document.get("target", {}))
+                for ingredient in ingredients:
+                    if "tag" in ingredient:
+                        tags.add(ingredient["tag"])
+    return sorted(tags)
+
+
+REQUESTED += _jar_reformation_tags()
+REQUESTED += ["theurgy:alchemical_sulfurs_and_niters", "theurgy:alchemical_niters"]
+
+
 def values_of(document):
     """The ids a tag file's ``values`` list names, in order (§ tags are kept)."""
     out = []
@@ -218,6 +240,14 @@ def members(name, seen):
             # own `data/c/tags/item/sugars.json` (`minecraft:sugar` only).
             listed = jar_tag(name)
             source = "jar data/c/tags/item/sugars.json"
+    elif name == "theurgy:alchemical_sulfurs_and_niters":
+        # The jar file nests `#theurgy:alchemical_sulfurs` and
+        # `#theurgy:alchemical_niters`, both marked `required: false` (so
+        # `values_of` drops them and the tag resolves empty). The pedestals'
+        # gate is exactly that union, so follow the two nested refs here;
+        # other tags keep the established resolution.
+        listed = ["#theurgy:alchemical_sulfurs", "#theurgy:alchemical_niters"]
+        source = "jar data/theurgy/tags/item (nested refs, required:false upstream)"
     else:
         listed = jar_tag(name)
         source = "jar data/theurgy/tags/item"

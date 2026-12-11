@@ -28,6 +28,11 @@ PATTERNS = {
     "mercury": r"mercury ([a-z0-9_:]+) x(\d+)",
     "salt": r"salt ([a-z0-9_:]+) x(\d+)",
     "sulfur": r"sulfur ([a-z0-9_:]+) x(\d+)",
+    "target": r"target ([a-z0-9_:]+) x(\d+)",
+    "result": r"result ([a-z0-9_:]+) x(\d+)",
+    "sources": r"sources (\d+)",
+    "flux": r"flux (\d+)",
+    "converting": r"converting (\d+)",
     "progress": r"progress (\d+)/(\d+)",
     "heat": r"heatCache (\d+)",
     "fuel": r"fuel ([a-z0-9_:]+) x(\d+)",
@@ -39,6 +44,8 @@ FIELDS = ["ok", "station", "lit", "open", "input", "input_count",
           "output", "output_count",
           "mercury", "mercury_count", "salt", "salt_count",
           "sulfur", "sulfur_count",
+          "target", "target_count", "result", "result_count", "sources",
+          "flux", "converting",
           "solvent", "solvent_mb",
           "progress", "total", "heat", "fuel", "fuel_count", "remaining", "t"]
 
@@ -67,6 +74,16 @@ def main():
         out["station"] = "sulfur_vessel"
     elif line.startswith("Pyromantic Brazier at "):
         out["station"] = "brazier"
+    elif line.startswith("Sulfuric Flux Emitter at "):
+        out["station"] = "emitter"
+    elif line.startswith("Mercury Catalyst at "):
+        out["station"] = "catalyst"
+    elif line.startswith("Reformation Source Pedestal at "):
+        out["station"] = "source_pedestal"
+    elif line.startswith("Reformation Target Pedestal at "):
+        out["station"] = "target_pedestal"
+    elif line.startswith("Reformation Result Pedestal at "):
+        out["station"] = "result_pedestal"
     else:
         print("ok=0")
         return
@@ -80,7 +97,7 @@ def main():
             out["solvent"] = groups[0]
             out["solvent_mb"] = groups[1]
         elif name in ("input", "input2", "input3", "output", "fuel",
-                      "mercury", "salt", "sulfur"):
+                      "mercury", "salt", "sulfur", "target", "result"):
             out[name] = groups[0]
             out[f"{name}_count"] = groups[1]
         elif name == "progress":

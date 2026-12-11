@@ -70,12 +70,23 @@
 #     100 heated ticks turn a mercury shard + creature salt + slime sulfur
 #     into one `minecraft:slime_ball`, consuming one from each vessel
 #     (`incubation/slime_ball.json`), taken by empty hand.
+#  N  REFORM: the reformation array — source, target and result pedestals
+#     linked to a sulfuric flux emitter by clicking each with the emitter
+#     in hand, filled with one gems-common niter (source) and one quartz
+#     sulfur (target): with no catalyst feeding it (the dry control) the
+#     emitter never progresses; a mercury catalyst beside it converts one
+#     shard (800 flux) and pushes to the emitter, and 100 flux-covered
+#     ticks put one quartz sulfur in the result pedestal
+#     (`reformation/alchemical_sulfur_quartz_from_alchemical_niter_gems_common.json`),
+#     the source consumed, the target kept, the emitter left holding the
+#     remaining 700 flux once the catalyst has pushed its batch dry.
 #
 # CONTROL_GAME: the same pin's unmodified game (the campaign's shared binary), for
 # the "the ids are not vanilla" leg — pass `CONTROL_GAME=` to skip it.
 # SELFTEST=1 flips E's nine to eight, H's one shard to two, J's one sulfur
-# to two, K's one niter to two, L's one rare to two and M's one slime ball
-# to two (it must FAIL), proving the scenario can fail.
+# to two, K's one niter to two, L's one rare to two, M's one slime ball
+# to two and N's one quartz sulfur to two (it must FAIL), proving the
+# scenario can fail.
 set -Eeuo pipefail
 export LC_ALL=C
 [ -z "${TH_DEBUG:-}" ] || set -x
@@ -111,6 +122,14 @@ SALT_VESSEL=theurgy:incubator_salt_vessel
 SULFUR_VESSEL=theurgy:incubator_sulfur_vessel
 SULFUR_SLIME=theurgy:alchemical_sulfur_slime_ball
 SLIME_BALL=minecraft:slime_ball
+SOURCE_PED=theurgy:reformation_source_pedestal
+TARGET_PED=theurgy:reformation_target_pedestal
+RESULT_PED=theurgy:reformation_result_pedestal
+EMITTER=theurgy:sulfuric_flux_emitter
+CATALYST=theurgy:mercury_catalyst
+QUARTZ_SULFUR=theurgy:alchemical_sulfur_quartz
+GEMS_COMMON_NITER=theurgy:alchemical_niter_gems_common
+CROPS_ABUNDANT_NITER=theurgy:alchemical_niter_crops_abundant
 PURIFIED_GOLD=theurgy:purified_gold
 NITER_RARE=theurgy:alchemical_niter_metals_rare
 SULFUR_IRON=theurgy:alchemical_sulfur_iron
@@ -208,7 +227,7 @@ arena() {
 info() { # info X Y Z
     say "theurgy info $1 $2 $3"
     ctl wait 12 >/dev/null
-    INFO_LINE=$(ctl messages 12 | jq -r '.chat[]' | grep -m1 -E 'Calcination Oven at|Pyromantic Brazier at|Mercury Distiller at|Liquefaction Cauldron at|Fermentation Vat at|Digestion Vat at|Incubator at|Incubator Mercury Vessel at|Incubator Salt Vessel at|Incubator Sulfur Vessel at' || true)
+    INFO_LINE=$(ctl messages 12 | jq -r '.chat[]' | grep -m1 -E 'Calcination Oven at|Pyromantic Brazier at|Mercury Distiller at|Liquefaction Cauldron at|Fermentation Vat at|Digestion Vat at|Incubator at|Incubator Mercury Vessel at|Incubator Salt Vessel at|Incubator Sulfur Vessel at|Sulfuric Flux Emitter at|Mercury Catalyst at|Reformation Source Pedestal at|Reformation Target Pedestal at|Reformation Result Pedestal at' || true)
     [ -n "$INFO_LINE" ] || fail "no /theurgy info reply for $1 $2 $3"
     eval "$(python3 "$PORT/tools/parse_info.py" <<<"$INFO_LINE")"
     [ "${ok:-0}" = 1 ] || fail "the info line did not parse: $INFO_LINE"
@@ -338,6 +357,13 @@ ctl give "$MERCURY_VESSEL" 1 >/dev/null
 ctl give "$SALT_VESSEL" 1 >/dev/null
 ctl give "$SULFUR_VESSEL" 1 >/dev/null
 ctl give "$SULFUR_SLIME" 1 >/dev/null
+ctl give "$SOURCE_PED" 1 >/dev/null
+ctl give "$TARGET_PED" 1 >/dev/null
+ctl give "$RESULT_PED" 1 >/dev/null
+ctl give "$EMITTER" 1 >/dev/null
+ctl give "$CATALYST" 1 >/dev/null
+ctl give "$QUARTZ_SULFUR" 1 >/dev/null
+ctl give "$GEMS_COMMON_NITER" 1 >/dev/null
 ctl wait 6 >/dev/null
 ctl inventory | jq -e --arg a "$OVEN" --arg b "$BRAZIER" --arg c "$STRATA" \
     --arg d "$CAULDRON" --arg e "$BUCKET" --arg f "$SULFUR_APPLE" \
@@ -345,13 +371,19 @@ ctl inventory | jq -e --arg a "$OVEN" --arg b "$BRAZIER" --arg c "$STRATA" \
     --arg j "$DIGESTION_VAT" --arg k "$PURIFIED_GOLD" \
     --arg l "$INCUBATOR" --arg m "$MERCURY_VESSEL" --arg n "$SALT_VESSEL" \
     --arg o "$SULFUR_VESSEL" --arg p "$SULFUR_SLIME" \
+    --arg q "$SOURCE_PED" --arg r "$TARGET_PED" --arg s "$RESULT_PED" \
+    --arg t "$EMITTER" --arg u "$CATALYST" --arg v "$QUARTZ_SULFUR" \
+    --arg w "$GEMS_COMMON_NITER" \
     '[.hotbar[], .main[] | .item] as $ids
      | ($ids | index($a)) != null and ($ids | index($b)) != null and ($ids | index($c)) != null
        and ($ids | index($d)) != null and ($ids | index($e)) != null and ($ids | index($f)) != null
        and ($ids | index($g)) != null and ($ids | index($h)) != null and ($ids | index($i)) != null
        and ($ids | index($j)) != null and ($ids | index($k)) != null
        and ($ids | index($l)) != null and ($ids | index($m)) != null and ($ids | index($n)) != null
-       and ($ids | index($o)) != null and ($ids | index($p)) != null' >/dev/null \
+       and ($ids | index($o)) != null and ($ids | index($p)) != null
+       and ($ids | index($q)) != null and ($ids | index($r)) != null and ($ids | index($s)) != null
+       and ($ids | index($t)) != null and ($ids | index($u)) != null and ($ids | index($v)) != null
+       and ($ids | index($w)) != null' >/dev/null \
     || fail "the theurgy ids did not register: $(ctl inventory | jq -c '[.hotbar[], .main[] | .item | select(. != null)]')"
 place_pair "$SX" 0
 info "$SX" 102 0
@@ -871,5 +903,129 @@ info "$SX" 102 6
 [ -z "${output:-}" ] || fail "the incubator output slot still holds ${output:-}"
 echo "  the slime ball taken into the inventory, the output slot is empty"
 
-VERDICT="PASS: an unheated oven never progresses, one coal lights the brazier and the oven follows within its 20-tick heat sample, one blackstone becomes one strata salt in 100 heated ticks, an empty hand takes the output, one packed ice is nine strata salts, two plant salts make one creature salt, one stick heats for 100 ticks before both blocks go dark, one bread becomes one mercury shard in the distiller on heat (nothing cold), 25 dirt through the dirt tag becomes one mercury shard, and one apple in sal ammoniac becomes one alchemical sulfur apple in the cauldron (nothing cold or dry), one iron sulfur and one sugar in water become one common metals niter in the closed vat (nothing open or dry), four common metals niters and one purified gold in sal ammoniac become one rare metals niter in the closed digestion vat (nothing open or dry), and a mercury shard, a creature salt and a slime sulfur beside a heated incubator become one slime ball (nothing cold or without its mercury vessel)"
+echo "== N: REFORM — a dry (flux-less) emitter never progresses; fed by a mercury catalyst, one gems-common niter source and a quartz target make one quartz sulfur =="
+say "theurgy recipe $CROPS_ABUNDANT_NITER"
+ctl wait 12 >/dev/null
+RECIPE_LINE=$(ctl messages 12 | jq -r '.chat[]' | grep -m1 'reforms' || true)
+[ -n "$RECIPE_LINE" ] || fail "no /theurgy recipe reply for a crops abundant niter"
+case "$RECIPE_LINE" in
+    *"reforms 1x theurgy:alchemical_niter_animals_abundant"*"theurgy:alchemical_niter_crops_abundant x2 for 50 mercury flux"*"100 ticks"*) echo "  $RECIPE_LINE" >&2 ;;
+    *) fail "the reformation recipe reply did not parse: $RECIPE_LINE" ;;
+esac
+# The array along z=-6..-11 in the SX column: catalyst spot (west of phase
+# H's distiller brazier at z=-8, which stays clear), emitter, then the three
+# pedestals. Pedestals and emitter first; the catalyst comes last (its
+# placement starts the flux, which the dry control needs absent). Phase L's
+# sal ammoniac work left a flowing fluid front creeping along the floor
+# into this row (measured in attempt 1: `theurgy:sal_ammoniac[level=4]` in
+# the target cell), so clear the cells and re-lay the floor first.
+for z in -5 -6 -7 -9 -10 -11 -12; do
+    ctl command "execute in minecraft:the_end run setblock $SX 101 $z minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run setblock $SX 100 $z minecraft:stone" >/dev/null
+done
+ctl wait 6 >/dev/null
+place_block "$SX" 101 -9 "$SOURCE_PED" 100
+place_block "$SX" 101 -10 "$TARGET_PED" 100
+place_block "$SX" 101 -11 "$RESULT_PED" 100
+place_block "$SX" 101 -7 "$EMITTER" 100
+hold "$EMITTER" 1
+click "$SX" 101 -9
+click "$SX" 101 -10
+click "$SX" 101 -11
+ctl wait 10 >/dev/null
+info "$SX" 101 -7
+[ "$station" = emitter ] || fail "the emitter's info did not answer for the emitter"
+[ "$flux" = 0 ] || fail "the fresh emitter holds flux $flux, expected 0"
+[ "$sources" = 1 ] || fail "the emitter reads $sources source pedestals after the link clicks, expected 1: $INFO_LINE"
+case "$INFO_LINE" in
+    *"target empty"*"result empty"*) echo "  emitter-click links recorded: 1 source, target and result pedestals linked (empty)" ;;
+    *) fail "the link clicks did not link target and result pedestals: $INFO_LINE" ;;
+esac
+hold "$GEMS_COMMON_NITER" 1
+click "$SX" 101 -9
+hold "$QUARTZ_SULFUR" 1
+click "$SX" 101 -10
+ctl wait 10 >/dev/null
+info "$SX" 101 -9
+[ "$station" = source_pedestal ] || fail "the source pedestal's info did not answer"
+[ "${input:-}" = "$GEMS_COMMON_NITER" ] && [ "$input_count" = 1 ] \
+    || fail "the source pedestal holds ${input:-none} x${input_count:-0}, expected one gems-common niter"
+info "$SX" 101 -10
+[ "$station" = target_pedestal ] || fail "the target pedestal's info did not answer"
+[ "${input:-}" = "$QUARTZ_SULFUR" ] && [ "$input_count" = 1 ] \
+    || fail "the target pedestal holds ${input:-none} x${input_count:-0}, expected one quartz sulfur"
+echo "  source pedestal filled with one gems-common niter, target with one quartz sulfur"
+ctl wait 180 >/dev/null
+info "$SX" 101 -7
+[ "$progress" = 0 ] || fail "the dry emitter progressed to $progress (dry control)"
+[ "$flux" = 0 ] || fail "the dry emitter holds flux $flux with no catalyst (dry control)"
+info "$SX" 101 -9
+[ "${input:-}" = "$GEMS_COMMON_NITER" ] \
+    || fail "the dry emitter lost its source: ${input:-none} (dry control)"
+info "$SX" 101 -11
+[ -z "${output:-}" ] || fail "the dry emitter made ${output:-} (dry control)"
+echo "  180 ticks dry (no catalyst, flux 0): source kept, no output, progress 0 (dry control)"
+place_block "$SX" 101 -6 "$CATALYST" 100
+hold "$SHARD" 1
+click "$SX" 101 -6
+ctl wait 12 >/dev/null
+info "$SX" 101 -6
+[ "$station" = catalyst ] || fail "the catalyst's info did not answer"
+[ -z "${input:-}" ] || fail "the catalyst kept the shard: input ${input:-} (conversion should consume it)"
+# The batch converts in 40 ticks, faster than this read's waits, so by now
+# either some is still queued or flux already stands in the store (both
+# prove the shard was consumed into conversion; measured attempt 2 read
+# flux 720 with the batch already drained).
+if [ "${converting:-0}" -le 0 ] && [ "${flux:-0}" -le 0 ]; then
+    fail "the catalyst shows no conversion after the shard click: flux ${flux:-0}, converting ${converting:-0}"
+fi
+echo "  one mercury shard clicked into the catalyst: consumed, flux $flux, converting $converting left"
+# Poll for the craft: conversion drains at 20/tick, pushes land every 20
+# ticks, the emitter needs 100 stored and then 100 progress ticks.
+EXPECTED_RESULT=1
+if [ "$SELFTEST" = 1 ]; then
+    echo "(selftest: asserting 2 quartz sulfurs)"
+    EXPECTED_RESULT=2
+fi
+CRAFTED=""
+for _ in $(seq 1 18); do
+    ctl wait 50 >/dev/null
+    info "$SX" 101 -11
+    if [ -n "${output:-}" ]; then CRAFTED=1; break; fi
+done
+[ -n "$CRAFTED" ] || fail "the fed emitter made no output in 900 ticks"
+[ "${output:-}" = "$QUARTZ_SULFUR" ] && [ "$output_count" = "$EXPECTED_RESULT" ] \
+    || fail "the result pedestal holds ${output:-none} x${output_count:-0}, expected $EXPECTED_RESULT quartz sulfur(s)"
+echo "  fed emitter: result pedestal holds $output x$output_count"
+info "$SX" 101 -9
+[ -z "${input:-}" ] || fail "the source pedestal kept its niter: ${input:-} x${input_count:-0} (source must be consumed)"
+info "$SX" 101 -10
+[ "${input:-}" = "$QUARTZ_SULFUR" ] && [ "$input_count" = 1 ] \
+    || fail "the target pedestal lost its quartz sulfur: ${input:-none} x${input_count:-0} (target is never consumed)"
+echo "  source consumed, target quartz sulfur kept in place"
+# Let the catalyst push its whole batch dry: 800 converted, 100 drained by
+# the craft, so the emitter settles at exactly 700 and the catalyst at 0.
+SETTLED=""
+for _ in $(seq 1 24); do
+    info "$SX" 101 -6
+    if [ "${converting:-1}" = 0 ] && [ "${flux:-1}" = 0 ]; then SETTLED=1; break; fi
+    ctl wait 50 >/dev/null
+done
+[ -n "$SETTLED" ] || fail "the catalyst never pushed dry: converting ${converting:-?}, flux ${flux:-?}"
+info "$SX" 101 -7
+[ "$flux" = 700 ] || fail "the emitter holds flux $flux after settling, expected 700 (800 converted - 100 crafted)"
+[ "$progress" = 0 ] || fail "the fed emitter's progress reads $progress after the craft"
+echo "  catalyst pushed dry; emitter holds 700 flux (800 converted, 100 drained by the craft), progress 0"
+Q_BEFORE=$(ctl inventory | jq '[.main[], .hotbar[] | select(.item == "theurgy:alchemical_sulfur_quartz") | .count] | add // 0')
+empty_hand
+click "$SX" 101 -11
+ctl wait 6 >/dev/null
+Q_AFTER=$(ctl inventory | jq '[.main[], .hotbar[] | select(.item == "theurgy:alchemical_sulfur_quartz") | .count] | add // 0')
+[ "$Q_AFTER" = "$((Q_BEFORE + 1))" ] \
+    || fail "the empty-hand take on the result pedestal left quartz sulfurs at $Q_AFTER, expected $((Q_BEFORE + 1))"
+info "$SX" 101 -11
+[ -z "${output:-}" ] || fail "the result pedestal still holds ${output:-} after the take"
+echo "  the reformed quartz sulfur taken by empty hand (inventory $Q_BEFORE -> $Q_AFTER), result pedestal empty"
+
+VERDICT="PASS: an unheated oven never progresses, one coal lights the brazier and the oven follows within its 20-tick heat sample, one blackstone becomes one strata salt in 100 heated ticks, an empty hand takes the output, one packed ice is nine strata salts, two plant salts make one creature salt, one stick heats for 100 ticks before both blocks go dark, one bread becomes one mercury shard in the distiller on heat (nothing cold), 25 dirt through the dirt tag becomes one mercury shard, and one apple in sal ammoniac becomes one alchemical sulfur apple in the cauldron (nothing cold or dry), one iron sulfur and one sugar in water become one common metals niter in the closed vat (nothing open or dry), four common metals niters and one purified gold in sal ammoniac become one rare metals niter in the closed digestion vat (nothing open or dry), and a mercury shard, a creature salt and a slime sulfur beside a heated incubator become one slime ball (nothing cold or without its mercury vessel), and one gems-common niter beside a quartz target becomes one quartz sulfur in the result pedestal once a mercury catalyst has pushed flux to the linked emitter (nothing dry, source consumed, target kept)"
 echo "$VERDICT"

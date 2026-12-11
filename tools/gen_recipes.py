@@ -43,6 +43,10 @@ INCUBATION_OUT = ROOT / "tools/incubation_recipes.json"
 INCUBATION_RS = ROOT / "src/incubation.rs"
 INCUBATION_BEGIN = "// BEGIN GENERATED INCUBATION RECIPES (tools/gen_recipes.py)"
 INCUBATION_END = "// END GENERATED INCUBATION RECIPES"
+REFORMATION_OUT = ROOT / "tools/reformation_recipes.json"
+REFORMATION_RS = ROOT / "src/reformation.rs"
+REFORMATION_BEGIN = "// BEGIN GENERATED REFORMATION RECIPES (tools/gen_recipes.py)"
+REFORMATION_END = "// END GENERATED REFORMATION RECIPES"
 
 
 def recipes():
@@ -393,6 +397,69 @@ def incubation_rust(table):
     return "\n".join(lines) + "\n"
 
 
+def reformation_recipes():
+    """The jar's 631 `theurgy:reformation` recipes: one to sixteen sized
+    source entries (a distinct pedestal each at craft time), a plain target
+    ingredient (never consumed), an item result, a `mercuryFlux` cost the
+    emitter's store must cover, and 100 ticks. The jar's
+    `neoforge:conditions` keep a recipe unloaded while a source tag resolves
+    empty; matching does that here too (no member ever satisfies it), and
+    every source tag the recipes name resolves in `tools/tag_members.json`."""
+    members = json.loads(TAGS.read_text())
+    out = []
+    with zipfile.ZipFile(JAR) as jar:
+        names = sorted(n for n in jar.namelist()
+                       if n.startswith("data/theurgy/recipe/reformation/") and n.endswith(".json"))
+        for name in names:
+            document = json.loads(jar.read(name))
+            if document.get("type") != "theurgy:reformation":
+                raise SystemExit(f"{name} is not a theurgy:reformation recipe")
+            sources = []
+            for entry in document["sources"]:
+                source = _fermentation_ingredient(entry["ingredient"], members, name)
+                source["count"] = entry["count"]
+                sources.append(source)
+            result = document["result"]
+            if result.get("type") != "theurgy:item":
+                raise SystemExit(f"{name} has a result this script does not read: {result}")
+            out.append({
+                "file": name.rsplit("/", 1)[-1],
+                "sources": sources,
+                "target": _fermentation_ingredient(document["target"], members, name),
+                "output": result["id"],
+                "output_count": result["count"],
+                "mercury_flux": document["mercuryFlux"],
+                "time": document.get("time", 100),
+            })
+    return out
+
+
+def reformation_rust(table):
+    def ingredient(source):
+        if source["kind"] == "item":
+            return f'Ingredient::Item("{source["items"][0]}")'
+        return f'Ingredient::Tag("{source["tag"]}")'
+
+    def sized(source):
+        return f'SizedSource {{ ingredient: {ingredient(source)}, count: {source["count"]} }}'
+
+    lines = [REFORMATION_BEGIN, "", "/// Every `theurgy:reformation` recipe the jar ships, from",
+             "/// `data/theurgy/recipe/reformation/*.json` (631 files, all `time: 100`,",
+             "/// all item targets and results; mercury flux 50/100/150/200).",
+             "#[rustfmt::skip]",
+             "pub static REFORMATION_RECIPES: &[ReformationRecipe] = &["]
+    for entry in table:
+        joined = ", ".join(sized(source) for source in entry["sources"])
+        lines.append(
+            f'    ReformationRecipe {{ sources: &[{joined}], '
+            f'target: {ingredient(entry["target"])}, output: "{entry["output"]}", '
+            f'output_count: {entry["output_count"]}, mercury_flux: {entry["mercury_flux"]}, '
+            f'time: {entry["time"]} }}, // {entry["file"]}')
+    lines.append("];")
+    lines.append(REFORMATION_END)
+    return "\n".join(lines) + "\n"
+
+
 def distillation_rust(table):
     lines = [DISTILLATION_BEGIN, "", "/// Every `theurgy:distillation` recipe the jar ships, from",
              "/// `data/theurgy/recipe/distillation/*.json` (45 files, all `time: 100`, all",
@@ -458,6 +525,12 @@ def main():
     inc_spliced = (splice(incubation_rs, incubation_rust(inc_table),
                           INCUBATION_BEGIN, INCUBATION_END)
                    if INCUBATION_BEGIN in incubation_rs else None)
+    ref_table = reformation_recipes()
+    ref_document = json.dumps(ref_table, indent=1) + "\n"
+    reformation_rs = REFORMATION_RS.read_text() if REFORMATION_RS.is_file() else ""
+    ref_spliced = (splice(reformation_rs, reformation_rust(ref_table),
+                          REFORMATION_BEGIN, REFORMATION_END)
+                   if REFORMATION_BEGIN in reformation_rs else None)
     if args.check:
         stale = []
         if not OUT.is_file() or OUT.read_text() != document:
@@ -484,10 +557,14 @@ def main():
             stale.append(str(INCUBATION_OUT))
         if inc_spliced is None or inc_spliced != incubation_rs:
             stale.append(str(INCUBATION_RS))
+        if not REFORMATION_OUT.is_file() or REFORMATION_OUT.read_text() != ref_document:
+            stale.append(str(REFORMATION_OUT))
+        if ref_spliced is None or ref_spliced != reformation_rs:
+            stale.append(str(REFORMATION_RS))
         if stale:
             print("stale: " + ", ".join(stale) + " (re-run without --check)", file=sys.stderr)
             return 1
-        print(f"{len(table)} calcination + {len(dist_table)} distillation + {len(liq_table)} liquefaction + {len(ferm_table)} fermentation + {len(dig_table)} digestion + {len(inc_table)} incubation recipes match the jar",
+        print(f"{len(table)} calcination + {len(dist_table)} distillation + {len(liq_table)} liquefaction + {len(ferm_table)} fermentation + {len(dig_table)} digestion + {len(inc_table)} incubation + {len(ref_table)} reformation recipes match the jar",
               file=sys.stderr)
         return 0
     OUT.write_text(document)
@@ -496,6 +573,7 @@ def main():
     FERMENTATION_OUT.write_text(ferm_document)
     DIGESTION_OUT.write_text(dig_document)
     INCUBATION_OUT.write_text(inc_document)
+    REFORMATION_OUT.write_text(ref_document)
     if spliced is None:
         print(f"{RUNTIME} has no generated-recipe markers yet", file=sys.stderr)
         return 1
@@ -514,13 +592,17 @@ def main():
     if inc_spliced is None:
         print(f"{INCUBATION_RS} has no generated-recipe markers yet", file=sys.stderr)
         return 1
+    if ref_spliced is None:
+        print(f"{REFORMATION_RS} has no generated-recipe markers yet", file=sys.stderr)
+        return 1
     RUNTIME.write_text(spliced)
     DISTILLATION_RS.write_text(dist_spliced)
     LIQUEFACTION_RS.write_text(liq_spliced)
     FERMENTATION_RS.write_text(ferm_spliced)
     DIGESTION_RS.write_text(dig_spliced)
     INCUBATION_RS.write_text(inc_spliced)
-    print(f"{len(table)} calcination + {len(dist_table)} distillation + {len(liq_table)} liquefaction + {len(ferm_table)} fermentation + {len(dig_table)} digestion + {len(inc_table)} incubation recipes written",
+    REFORMATION_RS.write_text(ref_spliced)
+    print(f"{len(table)} calcination + {len(dist_table)} distillation + {len(liq_table)} liquefaction + {len(ferm_table)} fermentation + {len(dig_table)} digestion + {len(inc_table)} incubation + {len(ref_table)} reformation recipes written",
           file=sys.stderr)
     return 0
 

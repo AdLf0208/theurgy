@@ -36,7 +36,9 @@ SALTS = ["alchemical_salt", "alchemical_salt_creature", "alchemical_salt_mineral
          "alchemical_salt_plant", "alchemical_salt_strata"]
 BLOCKS = ["calcination_oven", "pyromantic_brazier", "distiller", "liquefaction_cauldron",
           "fermentation_vat", "digestion_vat", "incubator", "incubator_mercury_vessel",
-          "incubator_salt_vessel", "incubator_sulfur_vessel"]
+          "incubator_salt_vessel", "incubator_sulfur_vessel",
+          "reformation_source_pedestal", "reformation_target_pedestal",
+          "reformation_result_pedestal", "sulfuric_flux_emitter", "mercury_catalyst"]
 # `mercury_crystal` is registered so the `theurgy:alchemical_mercuries` tag
 # (the mercury vessel's gate) holds only registered members here, like the
 # three extra category sulfurs above.
@@ -82,6 +84,13 @@ BLOCK_STATES = {
     "incubator_mercury_vessel": {},
     "incubator_salt_vessel": {},
     "incubator_sulfur_vessel": {},
+    # The pedestals, emitter and catalyst declare no state this port writes;
+    # the emitter's `facing` folds away with the single-variant blockstate.
+    "reformation_source_pedestal": {},
+    "reformation_target_pedestal": {},
+    "reformation_result_pedestal": {},
+    "sulfuric_flux_emitter": {},
+    "mercury_catalyst": {},
 }
 # Upstream: `Properties.of().mapColor(MapColor.METAL).noOcclusion()
 # .sound(SoundType.COPPER).strength(1.0f)`, and 14 light when the brazier is lit
@@ -117,6 +126,21 @@ BLOCK_PROPERTIES = {
     "incubator_sulfur_vessel": {"hardness": 1.0, "explosion_resistance": 1.0, "light": 0,
                                 "requires_tool": False, "sounds": "minecraft:copper_block",
                                 "occludes": False, "map_color": 6},
+    "reformation_source_pedestal": {"hardness": 1.0, "explosion_resistance": 1.0, "light": 0,
+                                    "requires_tool": False, "sounds": "minecraft:copper_block",
+                                    "occludes": False, "map_color": 6},
+    "reformation_target_pedestal": {"hardness": 1.0, "explosion_resistance": 1.0, "light": 0,
+                                    "requires_tool": False, "sounds": "minecraft:copper_block",
+                                    "occludes": False, "map_color": 6},
+    "reformation_result_pedestal": {"hardness": 1.0, "explosion_resistance": 1.0, "light": 0,
+                                    "requires_tool": False, "sounds": "minecraft:copper_block",
+                                    "occludes": False, "map_color": 6},
+    "sulfuric_flux_emitter": {"hardness": 1.0, "explosion_resistance": 1.0, "light": 0,
+                              "requires_tool": False, "sounds": "minecraft:copper_block",
+                              "occludes": False, "map_color": 6},
+    "mercury_catalyst": {"hardness": 1.0, "explosion_resistance": 1.0, "light": 0,
+                         "requires_tool": False, "sounds": "minecraft:copper_block",
+                         "occludes": False, "map_color": 6},
 }
 ITEM_TEMPLATE = "minecraft:gunpowder"
 
@@ -163,6 +187,30 @@ def carried_files():
         # generated item model and texture carry byte for byte.
         "assets/theurgy/models/item/purified_gold.json",
         "assets/theurgy/textures/item/purified_gold.png",
+        # The reformation pedestals, the emitter and the catalyst are plain
+        # Blockbench bodies upstream (no GeckoLib renderer), so their jar
+        # models, templates and textures carry like the brazier's.
+        "assets/theurgy/models/block/reformation_source_pedestal.json",
+        "assets/theurgy/models/block/reformation_source_pedestal_template.json",
+        "assets/theurgy/models/item/reformation_source_pedestal.json",
+        "assets/theurgy/textures/block/reformation_source_pedestal.png",
+        "assets/theurgy/models/block/reformation_target_pedestal.json",
+        "assets/theurgy/models/block/reformation_target_pedestal_template.json",
+        "assets/theurgy/models/item/reformation_target_pedestal.json",
+        "assets/theurgy/textures/block/reformation_target_pedestal.png",
+        "assets/theurgy/models/block/reformation_result_pedestal.json",
+        "assets/theurgy/models/block/reformation_result_pedestal_template.json",
+        "assets/theurgy/models/item/reformation_result_pedestal.json",
+        "assets/theurgy/textures/block/reformation_result_pedestal.png",
+        "assets/theurgy/models/block/sulfuric_flux_emitter.json",
+        "assets/theurgy/models/block/sulfuric_flux_emitter_template.json",
+        "assets/theurgy/models/item/sulfuric_flux_emitter.json",
+        "assets/theurgy/textures/block/sulfuric_flux_emitter.png",
+        "assets/theurgy/textures/block/emitter_socket.png",
+        "assets/theurgy/models/block/mercury_catalyst.json",
+        "assets/theurgy/models/block/mercury_catalyst_template.json",
+        "assets/theurgy/models/item/mercury_catalyst.json",
+        "assets/theurgy/textures/block/mercury_catalyst.png",
     ]
     return files
 
@@ -299,6 +347,16 @@ def content_files():
         files[f"assets/theurgy/blockstates/{block}.json"] = written_json({
             "variants": {
                 "": {"model": "minecraft:block/furnace"},
+            }
+        })
+    # The pedestals, emitter and catalyst take their carried jar models; the
+    # emitter's `facing` variants fold to the one state (no facing written).
+    for block in ("reformation_source_pedestal", "reformation_target_pedestal",
+                  "reformation_result_pedestal", "sulfuric_flux_emitter",
+                  "mercury_catalyst"):
+        files[f"assets/theurgy/blockstates/{block}.json"] = written_json({
+            "variants": {
+                "": {"model": f"theurgy:block/{block}"},
             }
         })
 

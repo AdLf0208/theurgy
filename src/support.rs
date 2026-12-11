@@ -25,6 +25,7 @@ use crate::distillation::{self, Distiller};
 use crate::fermentation::{self, Vat, VatBucketMove, VatStep};
 use crate::incubation::{self, IncubationStep, Incubator, VesselKind};
 use crate::liquefaction::{self, BucketMove, Cauldron, CauldronStep};
+use crate::reformation::{self, Catalyst, CatalystStep, Emitter, PedestalKind, ReformationStep};
 use crate::runtime::{
     self, Brazier, Ingredient, LEVEL_ADMINS, Oven, Step, heat_sample_due, may_inspect,
 };
@@ -51,6 +52,16 @@ pub const INCUBATOR_TYPE: &str = "incubator";
 pub const MERCURY_VESSEL_TYPE: &str = "incubator_mercury_vessel";
 pub const SALT_VESSEL_TYPE: &str = "incubator_salt_vessel";
 pub const SULFUR_VESSEL_TYPE: &str = "incubator_sulfur_vessel";
+pub const SOURCE_PEDESTAL: &str = "theurgy:reformation_source_pedestal";
+pub const TARGET_PEDESTAL: &str = "theurgy:reformation_target_pedestal";
+pub const RESULT_PEDESTAL: &str = "theurgy:reformation_result_pedestal";
+pub const EMITTER: &str = "theurgy:sulfuric_flux_emitter";
+pub const CATALYST: &str = "theurgy:mercury_catalyst";
+pub const SOURCE_PEDESTAL_TYPE: &str = "reformation_source_pedestal";
+pub const TARGET_PEDESTAL_TYPE: &str = "reformation_target_pedestal";
+pub const RESULT_PEDESTAL_TYPE: &str = "reformation_result_pedestal";
+pub const EMITTER_TYPE: &str = "sulfuric_flux_emitter";
+pub const CATALYST_TYPE: &str = "mercury_catalyst";
 /// `TwoSlotItemHandlerBehaviour`: input 0, output 1.
 const INPUT: usize = 0;
 const OUTPUT: usize = 1;
@@ -76,6 +87,19 @@ const KEY_INPUT_ITEM: &str = "inputItem";
 const KEY_INCUBATOR_INPUT: &str = "incubatorInput";
 /// The incubator's one output slot is also its take slot.
 const INCUBATOR_TAKE: [usize; 1] = [0];
+/// The emitter's and the catalyst's mercury-flux stores (saved as ints,
+/// upstream's `mercuryFluxStorage` int tag under this port's shorter key).
+const KEY_FLUX: &str = "mercuryFlux";
+/// The catalyst's queued conversion batch (`mercuryFluxToConvert`).
+const KEY_TO_CONVERT: &str = "mercuryFluxToConvert";
+/// The catalyst batch's per-tick rate (`currentMercuryFluxPerTick`).
+const KEY_PER_TICK: &str = "currentMercuryFluxPerTick";
+/// The array's pedestal items at the last start-over (`onInputItemChanged`
+/// on any pedestal's content change).
+const KEY_ARRAY_INPUT: &str = "arrayInput";
+/// The emitter's linked pedestal positions: `targetX/Y/Z`, `resultX/Y/Z`,
+/// `hasTarget`/`hasResult` flags, `sourceCount` and `source{i}X/Y/Z`.
+const KEY_LINK_COUNT: &str = "sourceCount";
 
 /// The game tick an insertion last happened in, so the second use a programmatic click can
 /// deliver in that same tick does not take the item straight back out (`ctl interact`'s press
@@ -147,6 +171,31 @@ pub fn declare(r: &mut dyn Registrar) {
         .block_entity_type(SULFUR_VESSEL_TYPE)
         .blocks(&["incubator_sulfur_vessel"])
         .build();
+    let source_pedestal = r.block_key(SOURCE_PEDESTAL);
+    let target_pedestal = r.block_key(TARGET_PEDESTAL);
+    let result_pedestal = r.block_key(RESULT_PEDESTAL);
+    let emitter = r.block_key(EMITTER);
+    let catalyst = r.block_key(CATALYST);
+    let source_pedestal_type = r
+        .block_entity_type(SOURCE_PEDESTAL_TYPE)
+        .blocks(&["reformation_source_pedestal"])
+        .build();
+    let target_pedestal_type = r
+        .block_entity_type(TARGET_PEDESTAL_TYPE)
+        .blocks(&["reformation_target_pedestal"])
+        .build();
+    let result_pedestal_type = r
+        .block_entity_type(RESULT_PEDESTAL_TYPE)
+        .blocks(&["reformation_result_pedestal"])
+        .build();
+    let emitter_type = r
+        .block_entity_type(EMITTER_TYPE)
+        .blocks(&["sulfuric_flux_emitter"])
+        .build();
+    let catalyst_type = r
+        .block_entity_type(CATALYST_TYPE)
+        .blocks(&["mercury_catalyst"])
+        .build();
     // A block-entity Part is also the block's Part (the same type answers both),
     // so it is attached once, to the type; attaching it with `block_part` too
     // is refused as "attached twice" at this pin.
@@ -171,6 +220,16 @@ pub fn declare(r: &mut dyn Registrar) {
         .expect("the salt vessel's Part attaches to the type this mod just declared");
     r.block_entity_part(&sulfur_vessel_type, crate::SulfurVesselPart)
         .expect("the sulfur vessel's Part attaches to the type this mod just declared");
+    r.block_entity_part(&source_pedestal_type, crate::SourcePedestalPart)
+        .expect("the source pedestal's Part attaches to the type this mod just declared");
+    r.block_entity_part(&target_pedestal_type, crate::TargetPedestalPart)
+        .expect("the target pedestal's Part attaches to the type this mod just declared");
+    r.block_entity_part(&result_pedestal_type, crate::ResultPedestalPart)
+        .expect("the result pedestal's Part attaches to the type this mod just declared");
+    r.block_entity_part(&emitter_type, crate::EmitterPart)
+        .expect("the emitter's Part attaches to the type this mod just declared");
+    r.block_entity_part(&catalyst_type, crate::CatalystPart)
+        .expect("the catalyst's Part attaches to the type this mod just declared");
     r.block_container(&oven, oven_container());
     r.block_container(&brazier, brazier_container());
     // The distiller's combined wrapper is the oven's shape: fill the input,
@@ -198,6 +257,15 @@ pub fn declare(r: &mut dyn Registrar) {
     r.block_container(&mercury_vessel, brazier_container());
     r.block_container(&salt_vessel, brazier_container());
     r.block_container(&sulfur_vessel, brazier_container());
+    // The pedestals: source and target are plain one-slot handlers both
+    // ways; the result is take-only (`PreventInsertWrapper` upstream), like
+    // the incubator's output. The emitter holds no items of its own; the
+    // catalyst is a plain one-slot handler.
+    r.block_container(&source_pedestal, brazier_container());
+    r.block_container(&target_pedestal, brazier_container());
+    r.block_container(&result_pedestal, incubator_container());
+    let _ = emitter;
+    r.block_container(&catalyst, brazier_container());
 }
 
 /// The incubator's output-only wrapper: one slot, drained but never filled.
@@ -891,6 +959,394 @@ pub fn incubator_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEven
         i32::from(incubator.progress),
     );
     write_int(&mut event.entity.nbt, KEY_TOTAL, i32::from(incubator.total));
+}
+
+/// One pedestal beside an array, as the emitter's tick and readout see it.
+struct PedestalView {
+    pos: [i32; 3],
+    item: Option<(String, u32)>,
+}
+
+/// The emitter's linked pedestal positions, as its saved compound holds them
+/// (`setSelectedPoints` upstream, written by this port's link clicks).
+#[derive(Default)]
+struct LinkState {
+    sources: Vec<[i32; 3]>,
+    target: Option<[i32; 3]>,
+    result: Option<[i32; 3]>,
+}
+
+fn read_links(data: &Compound) -> LinkState {
+    let at = |prefix: &str| {
+        [
+            read_int(data, &format!("{prefix}X")),
+            read_int(data, &format!("{prefix}Y")),
+            read_int(data, &format!("{prefix}Z")),
+        ]
+    };
+    let count = read_int(data, KEY_LINK_COUNT).clamp(0, 64) as usize;
+    LinkState {
+        sources: (0..count).map(|i| at(&format!("source{i}"))).collect(),
+        target: (read_int(data, "hasTarget") != 0).then(|| at("target")),
+        result: (read_int(data, "hasResult") != 0).then(|| at("result")),
+    }
+}
+
+fn links_patch(links: &LinkState) -> Compound {
+    let mut patch = Compound::new();
+    let put = |patch: &mut Compound, prefix: &str, at: [i32; 3]| {
+        write_int(patch, &format!("{prefix}X"), at[0]);
+        write_int(patch, &format!("{prefix}Y"), at[1]);
+        write_int(patch, &format!("{prefix}Z"), at[2]);
+    };
+    write_int(&mut patch, "hasTarget", i32::from(links.target.is_some()));
+    write_int(&mut patch, "hasResult", i32::from(links.result.is_some()));
+    if let Some(at) = links.target {
+        put(&mut patch, "target", at);
+    }
+    if let Some(at) = links.result {
+        put(&mut patch, "result", at);
+    }
+    write_int(
+        &mut patch,
+        KEY_LINK_COUNT,
+        i32::try_from(links.sources.len()).unwrap_or(i32::MAX),
+    );
+    for (index, at) in links.sources.iter().enumerate() {
+        put(&mut patch, &format!("source{index}"), *at);
+    }
+    patch
+}
+
+/// The pedestal of the wanted kind at `at`, freshly read (the emitter
+/// re-validates its linked positions every tick, as upstream's
+/// `validateMultiblock` re-checks its selected points).
+fn pedestal_view(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    at: [i32; 3],
+    kind: &str,
+) -> Option<PedestalView> {
+    let entity = host.block_entity(level, at)?;
+    if !is_kind(&*host, entity, kind) {
+        return None;
+    }
+    let item = entity
+        .item_slot(&*host, 0)
+        .ok()
+        .flatten()
+        .map(|stack| (stack.item().id(&*host), stack.count()));
+    Some(PedestalView { pos: at, item })
+}
+
+/// A pedestal's held stack as the pure reformation rules see it, when filled.
+fn pedestal_item(view: &PedestalView) -> Option<(&str, u32)> {
+    view.item
+        .as_ref()
+        .filter(|(_, count)| *count > 0)
+        .map(|(id, count)| (id.as_str(), *count))
+}
+
+/// Take `count` items from the pedestal at `at`, in its own transaction
+/// (`ReformationArrayCraftingBehaviour.craft` extracts each source entry's
+/// count from its assigned pedestal).
+fn consume_pedestal(host: &mut dyn ServerHost, level: LevelRef, at: [i32; 3], count: u32) {
+    let Some(entity) = host.block_entity(level, at) else {
+        return;
+    };
+    let consumed = host.transaction(|host, tx| -> Result<(), ()> {
+        let entity = host.block_entity(level, at).ok_or(())?;
+        let stack = entity.item_slot(host, 0).map_err(|_| ())?.ok_or(())?;
+        let after = stack.shrink(count);
+        entity.set_item_slot(host, tx, 0, after).map_err(|_| ())?;
+        Ok(())
+    });
+    if consumed.is_ok() {
+        let _ = entity.set_changed(host);
+    }
+}
+
+/// Insert the craft's result into the result pedestal at `at`, onto a stack
+/// of the same item.
+fn insert_result(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    at: [i32; 3],
+    output: &str,
+    count: u32,
+) {
+    let Some(entity) = host.block_entity(level, at) else {
+        return;
+    };
+    let inserted = host.transaction(|host, tx| -> Result<(), ()> {
+        let entity = host.block_entity(level, at).ok_or(())?;
+        let total = match entity.item_slot(host, 0).map_err(|_| ())? {
+            Some(stack) => {
+                if stack.item().id(host) != output {
+                    return Err(());
+                }
+                stack.count().saturating_add(count)
+            }
+            None => count,
+        };
+        let key = item_key(host, output).ok_or(())?;
+        let stack = ItemStack::new(key, total).ok_or(())?;
+        entity
+            .set_item_slot(host, tx, 0, Some(stack))
+            .map_err(|_| ())?;
+        Ok(())
+    });
+    if inserted.is_ok() {
+        let _ = entity.set_changed(host);
+    }
+}
+
+/// `SulfuricFluxEmitterBlockEntity.tickServer`: with a valid linked array
+/// (target, result and at least one source pedestal standing where linked),
+/// advance toward the matched recipe — draining its mercury flux on the
+/// craft and consuming each source entry from its pedestal.
+pub fn emitter_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+    let Some(level) = level_in_place(host) else {
+        return;
+    };
+    let pos = event.pos;
+    let links = read_links(&event.entity.nbt);
+    let target_view = links
+        .target
+        .and_then(|at| pedestal_view(host, level, at, TARGET_PEDESTAL));
+    let result_view = links
+        .result
+        .and_then(|at| pedestal_view(host, level, at, RESULT_PEDESTAL));
+    let sources: Vec<PedestalView> = links
+        .sources
+        .iter()
+        .filter_map(|&at| pedestal_view(host, level, at, SOURCE_PEDESTAL))
+        .collect();
+    let linked = target_view.is_some() && result_view.is_some() && !sources.is_empty();
+    let mut emitter = Emitter {
+        progress: read_int(&event.entity.nbt, KEY_PROGRESS).clamp(0, i32::from(u16::MAX)) as u16,
+        total: read_int(&event.entity.nbt, KEY_TOTAL).clamp(0, i32::from(u16::MAX)) as u16,
+    };
+    if emitter.total == 0 {
+        emitter = Emitter::new();
+    }
+    // `onInputItemChanged` on any pedestal: a changed array starts over.
+    let signature = std::iter::once(
+        target_view
+            .as_ref()
+            .and_then(|view| view.item.as_ref())
+            .map_or("", |(id, _)| id.as_str()),
+    )
+    .chain(
+        sources
+            .iter()
+            .map(|view| view.item.as_ref().map_or("", |(id, _)| id.as_str())),
+    )
+    .collect::<Vec<_>>()
+    .join("|");
+    if read_str(&event.entity.nbt, KEY_ARRAY_INPUT) != signature {
+        write_str(&mut event.entity.nbt, KEY_ARRAY_INPUT, &signature);
+        emitter.progress = 0;
+        emitter.total = reformation::REFORMATION_DEFAULT_TIME;
+    }
+    let source_stacks: Vec<Option<(&str, u32)>> = sources.iter().map(pedestal_item).collect();
+    let target_item = target_view.as_ref().and_then(pedestal_item);
+    let output = result_view.as_ref().and_then(pedestal_item);
+    let mut flux = read_int(&event.entity.nbt, KEY_FLUX).clamp(
+        0,
+        i32::try_from(reformation::EMITTER_CAPACITY).unwrap_or(i32::MAX),
+    ) as u32;
+    let step = {
+        let host_ref: &dyn Host = &*host;
+        let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
+        emitter.tick(linked, &source_stacks, target_item, flux, output, &in_tag)
+    };
+    if let ReformationStep::Craft(recipe, assignment) = step {
+        flux = flux.saturating_sub(recipe.mercury_flux);
+        for (entry, &pedestal) in assignment.iter().enumerate() {
+            consume_pedestal(
+                host,
+                level,
+                sources[pedestal].pos,
+                recipe.sources[entry].count,
+            );
+        }
+        if let Some(result) = &result_view {
+            insert_result(host, level, result.pos, recipe.output, recipe.output_count);
+        }
+    }
+    write_int(
+        &mut event.entity.nbt,
+        KEY_PROGRESS,
+        i32::from(emitter.progress),
+    );
+    write_int(&mut event.entity.nbt, KEY_TOTAL, i32::from(emitter.total));
+    write_int(
+        &mut event.entity.nbt,
+        KEY_FLUX,
+        i32::try_from(flux).unwrap_or(i32::MAX),
+    );
+    let _ = pos;
+}
+
+/// `MercuryCatalystBlockEntity.tickServer`: convert queued mercury batches
+/// at 20 flux a tick, and every 20 ticks push what fits into neighbouring
+/// emitters. (Upstream shuffles its push directions and stops pushing at a
+/// redstone signal; this port pushes in a fixed order, always — recorded
+/// deviations in `notes.md`.)
+pub fn catalyst_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+    let Some(level) = level_in_place(host) else {
+        return;
+    };
+    let pos = event.pos;
+    if event.entity.items.is_empty() {
+        event.entity.items.push(None);
+    }
+    let input = event.entity.items[0]
+        .as_ref()
+        .map(|stack| (stack.item().id(&*host), stack.count()));
+    let mut catalyst = Catalyst {
+        stored: read_int(&event.entity.nbt, KEY_FLUX).clamp(
+            0,
+            i32::try_from(reformation::CATALYST_CAPACITY).unwrap_or(i32::MAX),
+        ) as u32,
+        to_convert: read_int(&event.entity.nbt, KEY_TO_CONVERT).max(0) as u32,
+        per_tick: read_int(&event.entity.nbt, KEY_PER_TICK).max(0) as u32,
+    };
+    if let CatalystStep::Consumed(_) =
+        catalyst.tick(input.as_ref().map(|(id, n)| (id.as_str(), *n)))
+    {
+        decrement_slot(&mut event.entity.items[0]);
+    }
+    let now = level.game_time(&*host).unwrap_or(0).max(0) as u32;
+    if now.is_multiple_of(reformation::CATALYST_PUSH_INTERVAL) {
+        for [dx, dy, dz] in [
+            [0, 1, 0],
+            [0, -1, 0],
+            [0, 0, -1],
+            [1, 0, 0],
+            [0, 0, 1],
+            [-1, 0, 0],
+        ] {
+            if catalyst.stored == 0 {
+                break;
+            }
+            let at = [pos[0] + dx, pos[1] + dy, pos[2] + dz];
+            let Some(entity) = host.block_entity(level, at) else {
+                continue;
+            };
+            if !is_kind(&*host, entity, EMITTER) {
+                continue;
+            }
+            let Some(saved) = entity.data(&*host) else {
+                continue;
+            };
+            let held = read_int(&saved, KEY_FLUX).clamp(
+                0,
+                i32::try_from(reformation::EMITTER_CAPACITY).unwrap_or(i32::MAX),
+            ) as u32;
+            let amount =
+                reformation::push_amount(catalyst.stored, held, reformation::EMITTER_CAPACITY);
+            if amount == 0 {
+                continue;
+            }
+            let mut patch = Compound::new();
+            write_int(
+                &mut patch,
+                KEY_FLUX,
+                i32::try_from(held.saturating_add(amount)).unwrap_or(i32::MAX),
+            );
+            if entity.merge_data(host, patch).is_ok() {
+                catalyst.stored -= amount;
+            }
+        }
+    }
+    write_int(
+        &mut event.entity.nbt,
+        KEY_FLUX,
+        i32::try_from(catalyst.stored).unwrap_or(i32::MAX),
+    );
+    write_int(
+        &mut event.entity.nbt,
+        KEY_TO_CONVERT,
+        i32::try_from(catalyst.to_convert).unwrap_or(i32::MAX),
+    );
+    write_int(
+        &mut event.entity.nbt,
+        KEY_PER_TICK,
+        i32::try_from(catalyst.per_tick).unwrap_or(i32::MAX),
+    );
+}
+
+/// The nearest placed emitter within `LINK_RANGE` of `pos`, by squared
+/// distance (the selection upstream records client-side while the emitter
+/// item is held; this port links against an already-placed emitter).
+fn nearest_emitter(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> Option<[i32; 3]> {
+    let range = reformation::LINK_RANGE;
+    let mut best: Option<(i64, [i32; 3])> = None;
+    for dx in -range..=range {
+        for dy in -range..=range {
+            for dz in -range..=range {
+                let at = [pos[0] + dx, pos[1] + dy, pos[2] + dz];
+                let Some(entity) = host.block_entity(level, at) else {
+                    continue;
+                };
+                if !is_kind(&*host, entity, EMITTER) {
+                    continue;
+                }
+                let distance = i64::from(dx) * i64::from(dx)
+                    + i64::from(dy) * i64::from(dy)
+                    + i64::from(dz) * i64::from(dz);
+                if best.is_none_or(|(held, _)| distance < held) {
+                    best = Some((distance, at));
+                }
+            }
+        }
+    }
+    best.map(|(_, at)| at)
+}
+
+/// A pedestal click with the emitter in hand: link (or, for a source already
+/// linked, unlink) this pedestal on the nearest placed emitter in range —
+/// this port's server-side stand-in for upstream's client selection
+/// (`SulfuricFluxEmitterSelectionBehaviour`), recorded in `notes.md`. The
+/// click is swallowed either way, so the emitter item never inserts.
+fn link_pedestal(
+    host: &mut dyn ServerHost,
+    event: &mut UseItemOnEvent<'_>,
+    kind: PedestalKind,
+) -> Option<InteractionResult> {
+    let level = host.level(event.click.dimension.key().id())?;
+    let pos = event.click.pos;
+    let Some(at) = nearest_emitter(host, level, pos) else {
+        return Some(InteractionResult::Success);
+    };
+    let Some(entity) = host.block_entity(level, at) else {
+        return Some(InteractionResult::Success);
+    };
+    let mut links = read_links(&entity.data(&*host).unwrap_or_default());
+    match kind {
+        PedestalKind::Source => {
+            if let Some(index) = links.sources.iter().position(|&held| held == pos) {
+                links.sources.remove(index);
+            } else {
+                links.sources.push(pos);
+            }
+        }
+        PedestalKind::Target => links.target = Some(pos),
+        PedestalKind::Result => links.result = Some(pos),
+    }
+    let _ = entity.merge_data(host, links_patch(&links));
+    Some(InteractionResult::Success)
+}
+
+/// Whether the click's held stack is the sulfuric flux emitter (the link
+/// click's item, upstream's selection item).
+fn held_is_emitter(host: &dyn Host, event: &UseItemOnEvent<'_>) -> bool {
+    event
+        .click
+        .stack
+        .is_some_and(|stack| stack.count() > 0 && stack.item().id(host) == EMITTER)
 }
 
 /// One stack as the pure fermentation rules see it: `(item id, count)`.
@@ -1763,6 +2219,131 @@ pub fn sulfur_vessel_use_without_item(
     take_from(host, event.click, SULFUR_VESSEL, &BRAZIER_TAKE)
 }
 
+/// A source pedestal with an item in hand: the emitter item links it (see
+/// [`link_pedestal`]); any other item goes into its one slot, onto a stack
+/// of the same item. Upstream's slot also refuses items outside the
+/// sulfurs-and-niters tag; the port lets any item in and lets the tick
+/// decide, as the oven's input does (deviation 3 in `notes.md`).
+pub fn source_pedestal_use_item_on(
+    host: &mut dyn ServerHost,
+    event: &mut UseItemOnEvent<'_>,
+) -> Option<InteractionResult> {
+    if held_is_emitter(&*host, event) {
+        return link_pedestal(host, event, PedestalKind::Source);
+    }
+    insert_into_input(host, event, SOURCE_PEDESTAL)
+}
+
+pub fn target_pedestal_use_item_on(
+    host: &mut dyn ServerHost,
+    event: &mut UseItemOnEvent<'_>,
+) -> Option<InteractionResult> {
+    if held_is_emitter(&*host, event) {
+        return link_pedestal(host, event, PedestalKind::Target);
+    }
+    insert_into_input(host, event, TARGET_PEDESTAL)
+}
+
+/// The result pedestal with an item in hand: the emitter item links it;
+/// anything else refuses (upstream's take-only wrapper).
+pub fn result_pedestal_use_item_on(
+    host: &mut dyn ServerHost,
+    event: &mut UseItemOnEvent<'_>,
+) -> Option<InteractionResult> {
+    if held_is_emitter(&*host, event) {
+        return link_pedestal(host, event, PedestalKind::Result);
+    }
+    None
+}
+
+/// A pedestal on an empty hand: take its held item back.
+pub fn source_pedestal_use_without_item(
+    host: &mut dyn ServerHost,
+    event: &mut UseWithoutItemEvent<'_>,
+) -> Option<InteractionResult> {
+    take_from(host, event.click, SOURCE_PEDESTAL, &BRAZIER_TAKE)
+}
+
+pub fn target_pedestal_use_without_item(
+    host: &mut dyn ServerHost,
+    event: &mut UseWithoutItemEvent<'_>,
+) -> Option<InteractionResult> {
+    take_from(host, event.click, TARGET_PEDESTAL, &BRAZIER_TAKE)
+}
+
+pub fn result_pedestal_use_without_item(
+    host: &mut dyn ServerHost,
+    event: &mut UseWithoutItemEvent<'_>,
+) -> Option<InteractionResult> {
+    take_from(host, event.click, RESULT_PEDESTAL, &INCUBATOR_TAKE)
+}
+
+/// The emitter with an item in hand does nothing (upstream shows its status
+/// on a placed-emitter right-click; the link clicks live on the pedestals).
+pub fn emitter_use_item_on(
+    _host: &mut dyn ServerHost,
+    _event: &mut UseItemOnEvent<'_>,
+) -> Option<InteractionResult> {
+    None
+}
+
+/// The emitter on an empty hand: its link status, as text (upstream's
+/// outline popup has no port-side stand-in; `/theurgy info` reads more).
+pub fn emitter_use_without_item(
+    host: &mut dyn ServerHost,
+    event: &mut UseWithoutItemEvent<'_>,
+) -> Option<InteractionResult> {
+    if event.click.stack.is_some_and(|stack| stack.count() > 0) {
+        return None;
+    }
+    let level = host.level(event.click.dimension.key().id())?;
+    let pos = event.click.pos;
+    let entity = host.block_entity(level, pos)?;
+    if !is_kind(&*host, entity, EMITTER) {
+        return None;
+    }
+    let data = entity.data(&*host).unwrap_or_default();
+    let links = read_links(&data);
+    feedback(
+        host,
+        format!(
+            "Sulfuric Flux Emitter at {pos:?}: {} source pedestal(s), target {}, result {}, mercury flux {}, progress {}/{}",
+            links.sources.len(),
+            if links.target.is_some() {
+                "linked"
+            } else {
+                "none"
+            },
+            if links.result.is_some() {
+                "linked"
+            } else {
+                "none"
+            },
+            read_int(&data, KEY_FLUX).max(0),
+            read_int(&data, KEY_PROGRESS),
+            read_int(&data, KEY_TOTAL),
+        ),
+    );
+    Some(InteractionResult::Success)
+}
+
+/// The catalyst with an item in hand: into its one slot (a mercury shard or
+/// crystal converts; anything else waits, as the oven's input does).
+pub fn catalyst_use_item_on(
+    host: &mut dyn ServerHost,
+    event: &mut UseItemOnEvent<'_>,
+) -> Option<InteractionResult> {
+    insert_into_input(host, event, CATALYST)
+}
+
+/// The catalyst on an empty hand: take its held item back.
+pub fn catalyst_use_without_item(
+    host: &mut dyn ServerHost,
+    event: &mut UseWithoutItemEvent<'_>,
+) -> Option<InteractionResult> {
+    take_from(host, event.click, CATALYST, &BRAZIER_TAKE)
+}
+
 // ---------------------------------------------------------------------------
 // The readouts
 // ---------------------------------------------------------------------------
@@ -1841,6 +2422,11 @@ pub fn run_command(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>
                 let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
                 incubation::recipe_for_incubation_item(&item, &in_tag)
             };
+            let reformation = {
+                let host_ref: &dyn Host = &*host;
+                let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
+                reformation::recipe_for_reformation_item(&item, &in_tag)
+            };
             feedback(
                 host,
                 match recipe {
@@ -1906,9 +2492,35 @@ pub fn run_command(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>
                                             recipe.output_count,
                                             recipe.time
                                         ),
-                                        None => format!(
-                                            "{item} has no calcination, distillation, liquefaction, fermentation, digestion or incubation recipe."
-                                        ),
+                                        None => match reformation {
+                                            Some(recipe) => {
+                                                let sources = recipe
+                                                    .sources
+                                                    .iter()
+                                                    .map(|sized| {
+                                                        format!(
+                                                            "{}x {}",
+                                                            sized.count,
+                                                            reformation::ingredient_name(
+                                                                &sized.ingredient
+                                                            )
+                                                        )
+                                                    })
+                                                    .collect::<Vec<_>>()
+                                                    .join(", ");
+                                                format!(
+                                                    "{item} reforms {sources} in the presence of {} to {} x{} for {} mercury flux in {} ticks.",
+                                                    reformation::ingredient_name(&recipe.target),
+                                                    recipe.output,
+                                                    recipe.output_count,
+                                                    recipe.mercury_flux,
+                                                    recipe.time
+                                                )
+                                            }
+                                            None => format!(
+                                                "{item} has no calcination, distillation, liquefaction, fermentation, digestion, incubation or reformation recipe."
+                                            ),
+                                        },
                                     },
                                 },
                             },
@@ -1957,10 +2569,11 @@ pub fn run_command(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>
                 .iter()
                 .filter(|recipe| !recipe.output.is_empty())
                 .count();
+            let ref_total = reformation::REFORMATION_RECIPES.len();
             feedback(
                 host,
                 format!(
-                    "{total} calcination recipes loaded, {tags} of them by tag; {dist_total} distillation recipes loaded, {dist_tags} of them by tag; {liq_total} liquefaction recipes loaded, {liq_tags} of them by tag; {ferm_total} fermentation recipes loaded, {ferm_tags} of them by tag pair; {dig_total} digestion recipes loaded, {dig_tags} of them by tag; {inc_total} incubation recipes loaded, {inc_live} of them live."
+                    "{total} calcination recipes loaded, {tags} of them by tag; {dist_total} distillation recipes loaded, {dist_tags} of them by tag; {liq_total} liquefaction recipes loaded, {liq_tags} of them by tag; {ferm_total} fermentation recipes loaded, {ferm_tags} of them by tag pair; {dig_total} digestion recipes loaded, {dig_tags} of them by tag; {inc_total} incubation recipes loaded, {inc_live} of them live; {ref_total} reformation recipes loaded."
                 ),
             );
             Flow::Cancel
@@ -2140,6 +2753,63 @@ fn readout(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> String 
             format!(
                 "Incubator Sulfur Vessel at {pos:?}: input {}, t={}",
                 slot_text(&*host, input.as_ref()),
+                level.game_time(&*host).unwrap_or(0)
+            )
+        }
+        Some(EMITTER) => {
+            let links = read_links(&data);
+            let mut held = |at: Option<[i32; 3]>, kind: &str| match at {
+                Some(at) => match pedestal_view(host, level, at, kind) {
+                    Some(view) => match view.item {
+                        Some((id, count)) => format!("{id} x{count}"),
+                        None => "empty".to_owned(),
+                    },
+                    None => "none".to_owned(),
+                },
+                None => "none".to_owned(),
+            };
+            format!(
+                "Sulfuric Flux Emitter at {pos:?}: flux {}, sources {}, target {}, result {}, progress {}/{}, t={}",
+                read_int(&data, KEY_FLUX).max(0),
+                links.sources.len(),
+                held(links.target, TARGET_PEDESTAL),
+                held(links.result, RESULT_PEDESTAL),
+                read_int(&data, KEY_PROGRESS),
+                read_int(&data, KEY_TOTAL),
+                level.game_time(&*host).unwrap_or(0)
+            )
+        }
+        Some(CATALYST) => {
+            let input = entity.item_slot(&*host, 0).ok().flatten();
+            format!(
+                "Mercury Catalyst at {pos:?}: input {}, flux {}, converting {}, t={}",
+                slot_text(&*host, input.as_ref()),
+                read_int(&data, KEY_FLUX).max(0),
+                read_int(&data, KEY_TO_CONVERT).max(0),
+                level.game_time(&*host).unwrap_or(0)
+            )
+        }
+        Some(SOURCE_PEDESTAL) => {
+            let input = entity.item_slot(&*host, 0).ok().flatten();
+            format!(
+                "Reformation Source Pedestal at {pos:?}: input {}, t={}",
+                slot_text(&*host, input.as_ref()),
+                level.game_time(&*host).unwrap_or(0)
+            )
+        }
+        Some(TARGET_PEDESTAL) => {
+            let input = entity.item_slot(&*host, 0).ok().flatten();
+            format!(
+                "Reformation Target Pedestal at {pos:?}: input {}, t={}",
+                slot_text(&*host, input.as_ref()),
+                level.game_time(&*host).unwrap_or(0)
+            )
+        }
+        Some(RESULT_PEDESTAL) => {
+            let output = entity.item_slot(&*host, 0).ok().flatten();
+            format!(
+                "Reformation Result Pedestal at {pos:?}: output {}, t={}",
+                slot_text(&*host, output.as_ref()),
                 level.game_time(&*host).unwrap_or(0)
             )
         }
