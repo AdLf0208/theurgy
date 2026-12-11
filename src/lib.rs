@@ -18,6 +18,7 @@
 pub mod digestion;
 pub mod distillation;
 pub mod fermentation;
+pub mod incubation;
 pub mod liquefaction;
 pub mod runtime;
 pub mod support;
@@ -287,5 +288,134 @@ impl BlockEntityPart for DigestionVatPart {
 
     fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
         support::digestion_tick(host, event);
+    }
+}
+
+/// The incubator: its block entity (one output slot, no inputs of its own)
+/// and the empty-hand take of its result. The pure rule is
+/// [`incubation::Incubator`] over the jar's 287 incubation recipes; the
+/// mercury, salt and sulfur inputs live in the three vessel block entities
+/// beside it.
+pub(crate) struct IncubatorPart;
+
+#[mod_api::horizon_part]
+impl BlockPart for IncubatorPart {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::incubator_use_item_on(host, event)
+    }
+
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::incubator_use_without_item(host, event)
+    }
+}
+
+#[mod_api::horizon_part]
+impl BlockEntityPart for IncubatorPart {
+    fn block_entity(&self, _: LevelSide, _: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
+    }
+
+    fn block_entity_ticks(&self, _: &dyn Host, event: &mut BlockEntityTicksEvent<'_>) {
+        event.ticks = true;
+    }
+
+    fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+        support::incubator_tick(host, event);
+    }
+}
+
+/// The incubator's mercury vessel: one input slot, filled and emptied by
+/// click; the incubator's tick consumes from it. It does not tick itself.
+pub(crate) struct MercuryVesselPart;
+
+#[mod_api::horizon_part]
+impl BlockPart for MercuryVesselPart {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::mercury_vessel_use_item_on(host, event)
+    }
+
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::mercury_vessel_use_without_item(host, event)
+    }
+}
+
+#[mod_api::horizon_part]
+impl BlockEntityPart for MercuryVesselPart {
+    fn block_entity(&self, _: LevelSide, _: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
+    }
+}
+
+/// The incubator's salt vessel: one input slot, as the mercury vessel.
+pub(crate) struct SaltVesselPart;
+
+#[mod_api::horizon_part]
+impl BlockPart for SaltVesselPart {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::salt_vessel_use_item_on(host, event)
+    }
+
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::salt_vessel_use_without_item(host, event)
+    }
+}
+
+#[mod_api::horizon_part]
+impl BlockEntityPart for SaltVesselPart {
+    fn block_entity(&self, _: LevelSide, _: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
+    }
+}
+
+/// The incubator's sulfur vessel: one input slot, as the mercury vessel.
+pub(crate) struct SulfurVesselPart;
+
+#[mod_api::horizon_part]
+impl BlockPart for SulfurVesselPart {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::sulfur_vessel_use_item_on(host, event)
+    }
+
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::sulfur_vessel_use_without_item(host, event)
+    }
+}
+
+#[mod_api::horizon_part]
+impl BlockEntityPart for SulfurVesselPart {
+    fn block_entity(&self, _: LevelSide, _: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
     }
 }

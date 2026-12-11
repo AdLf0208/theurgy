@@ -137,6 +137,25 @@ def _jar_digestion_tags():
 REQUESTED += _jar_digestion_tags()
 
 
+def _jar_incubation_tags():
+    """Every tag the jar's 287 incubation recipes name as a *result* (188
+    distinct `c:` tags, each also its recipe's `neoforge:not` `tag_empty`
+    condition) — the tag results the generator resolves to their preferred
+    member, plus the two vessel tags the incubator's slots accept."""
+    tags = set()
+    with zipfile.ZipFile(JAR) as jar:
+        for name in jar.namelist():
+            if name.startswith("data/theurgy/recipe/incubation/") and name.endswith(".json"):
+                result = json.loads(jar.read(name)).get("result", {})
+                if result.get("type") == "theurgy:tag" and "tag" in result:
+                    tags.add(result["tag"])
+    return sorted(tags)
+
+
+REQUESTED += _jar_incubation_tags()
+REQUESTED += ["theurgy:alchemical_mercuries", "theurgy:alchemical_sulfurs"]
+
+
 def values_of(document):
     """The ids a tag file's ``values`` list names, in order (§ tags are kept)."""
     out = []

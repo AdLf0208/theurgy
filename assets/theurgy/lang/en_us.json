@@ -3,6 +3,10 @@
   "block.theurgy.digestion_vat": "Digestion Vat",
   "block.theurgy.distiller": "Mercury Distiller",
   "block.theurgy.fermentation_vat": "Fermentation Vat",
+  "block.theurgy.incubator": "Incubator",
+  "block.theurgy.incubator_mercury_vessel": "Incubator Mercury Vessel",
+  "block.theurgy.incubator_salt_vessel": "Incubator Salt Vessel",
+  "block.theurgy.incubator_sulfur_vessel": "Incubator Sulfur Vessel",
   "block.theurgy.liquefaction_cauldron": "Liquefaction Cauldron",
   "block.theurgy.pyromantic_brazier": "Pyromantic Brazier",
   "item.theurgy.alchemical_niter_animals_abundant": "Alchemical Niter Abundant Animal Parts",
@@ -321,6 +325,7 @@
   "item.theurgy.alchemical_sulfur_zinc": "Alchemical Sulfur Zinc",
   "item.theurgy.alchemical_sulfur_zucchini": "Alchemical Sulfur Zucchini",
   "item.theurgy.fermentation_starter": "Fermentation Starter",
+  "item.theurgy.mercury_crystal": "Mercury Crystal",
   "item.theurgy.mercury_shard": "Mercury Shard",
   "item.theurgy.purified_gold": "Purified Gold"
 }

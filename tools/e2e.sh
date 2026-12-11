@@ -63,12 +63,19 @@
 #     one `theurgy:alchemical_niter_metals_rare`, draining 15 mB
 #     (`digestion/alchemical_niter_metals_rare_from_common.json`), and
 #     the vat reopens itself with the output to take.
+#  M  INCUBATE: the incubator on a lit brazier with mercury, salt and
+#     sulfur vessels beside it — cold it never progresses (the cold
+#     control), heated but with no mercury vessel beside it still never
+#     progresses (the missing-vessel control), and with all three filled
+#     100 heated ticks turn a mercury shard + creature salt + slime sulfur
+#     into one `minecraft:slime_ball`, consuming one from each vessel
+#     (`incubation/slime_ball.json`), taken by empty hand.
 #
 # CONTROL_GAME: the same pin's unmodified game (the campaign's shared binary), for
 # the "the ids are not vanilla" leg — pass `CONTROL_GAME=` to skip it.
 # SELFTEST=1 flips E's nine to eight, H's one shard to two, J's one sulfur
-# to two, K's one niter to two and L's one rare to two (it must FAIL),
-# proving the scenario can fail.
+# to two, K's one niter to two, L's one rare to two and M's one slime ball
+# to two (it must FAIL), proving the scenario can fail.
 set -Eeuo pipefail
 export LC_ALL=C
 [ -z "${TH_DEBUG:-}" ] || set -x
@@ -98,6 +105,12 @@ CAULDRON=theurgy:liquefaction_cauldron
 BUCKET=theurgy:sal_ammoniac_bucket
 VAT=theurgy:fermentation_vat
 DIGESTION_VAT=theurgy:digestion_vat
+INCUBATOR=theurgy:incubator
+MERCURY_VESSEL=theurgy:incubator_mercury_vessel
+SALT_VESSEL=theurgy:incubator_salt_vessel
+SULFUR_VESSEL=theurgy:incubator_sulfur_vessel
+SULFUR_SLIME=theurgy:alchemical_sulfur_slime_ball
+SLIME_BALL=minecraft:slime_ball
 PURIFIED_GOLD=theurgy:purified_gold
 NITER_RARE=theurgy:alchemical_niter_metals_rare
 SULFUR_IRON=theurgy:alchemical_sulfur_iron
@@ -195,7 +208,7 @@ arena() {
 info() { # info X Y Z
     say "theurgy info $1 $2 $3"
     ctl wait 12 >/dev/null
-    INFO_LINE=$(ctl messages 12 | jq -r '.chat[]' | grep -m1 -E 'Calcination Oven at|Pyromantic Brazier at|Mercury Distiller at|Liquefaction Cauldron at|Fermentation Vat at|Digestion Vat at' || true)
+    INFO_LINE=$(ctl messages 12 | jq -r '.chat[]' | grep -m1 -E 'Calcination Oven at|Pyromantic Brazier at|Mercury Distiller at|Liquefaction Cauldron at|Fermentation Vat at|Digestion Vat at|Incubator at|Incubator Mercury Vessel at|Incubator Salt Vessel at|Incubator Sulfur Vessel at' || true)
     [ -n "$INFO_LINE" ] || fail "no /theurgy info reply for $1 $2 $3"
     eval "$(python3 "$PORT/tools/parse_info.py" <<<"$INFO_LINE")"
     [ "${ok:-0}" = 1 ] || fail "the info line did not parse: $INFO_LINE"
@@ -320,16 +333,25 @@ ctl give "$DIGESTION_VAT" 1 >/dev/null
 ctl give "$PURIFIED_GOLD" 1 >/dev/null
 ctl give "$SULFUR_IRON" 1 >/dev/null
 ctl give "$NITER_METALS" 1 >/dev/null
+ctl give "$INCUBATOR" 1 >/dev/null
+ctl give "$MERCURY_VESSEL" 1 >/dev/null
+ctl give "$SALT_VESSEL" 1 >/dev/null
+ctl give "$SULFUR_VESSEL" 1 >/dev/null
+ctl give "$SULFUR_SLIME" 1 >/dev/null
 ctl wait 6 >/dev/null
 ctl inventory | jq -e --arg a "$OVEN" --arg b "$BRAZIER" --arg c "$STRATA" \
     --arg d "$CAULDRON" --arg e "$BUCKET" --arg f "$SULFUR_APPLE" \
     --arg g "$VAT" --arg h "$SULFUR_IRON" --arg i "$NITER_METALS" \
     --arg j "$DIGESTION_VAT" --arg k "$PURIFIED_GOLD" \
+    --arg l "$INCUBATOR" --arg m "$MERCURY_VESSEL" --arg n "$SALT_VESSEL" \
+    --arg o "$SULFUR_VESSEL" --arg p "$SULFUR_SLIME" \
     '[.hotbar[], .main[] | .item] as $ids
      | ($ids | index($a)) != null and ($ids | index($b)) != null and ($ids | index($c)) != null
        and ($ids | index($d)) != null and ($ids | index($e)) != null and ($ids | index($f)) != null
        and ($ids | index($g)) != null and ($ids | index($h)) != null and ($ids | index($i)) != null
-       and ($ids | index($j)) != null and ($ids | index($k)) != null' >/dev/null \
+       and ($ids | index($j)) != null and ($ids | index($k)) != null
+       and ($ids | index($l)) != null and ($ids | index($m)) != null and ($ids | index($n)) != null
+       and ($ids | index($o)) != null and ($ids | index($p)) != null' >/dev/null \
     || fail "the theurgy ids did not register: $(ctl inventory | jq -c '[.hotbar[], .main[] | .item | select(. != null)]')"
 place_pair "$SX" 0
 info "$SX" 102 0
@@ -725,5 +747,129 @@ info "$SX" 101 -13
 [ -z "${output:-}" ] || fail "the digestion vat output slot still holds ${output:-}"
 echo "  the rare niter taken into the inventory, the output slot is empty"
 
-VERDICT="PASS: an unheated oven never progresses, one coal lights the brazier and the oven follows within its 20-tick heat sample, one blackstone becomes one strata salt in 100 heated ticks, an empty hand takes the output, one packed ice is nine strata salts, two plant salts make one creature salt, one stick heats for 100 ticks before both blocks go dark, one bread becomes one mercury shard in the distiller on heat (nothing cold), 25 dirt through the dirt tag becomes one mercury shard, and one apple in sal ammoniac becomes one alchemical sulfur apple in the cauldron (nothing cold or dry), one iron sulfur and one sugar in water become one common metals niter in the closed vat (nothing open or dry), and four common metals niters and one purified gold in sal ammoniac become one rare metals niter in the closed digestion vat (nothing open or dry)"
+echo "== M: INCUBATE — cold and vessel-less controls never progress; heated with all three vessels, shard + creature salt + slime sulfur is one slime ball =="
+say "theurgy recipe $SHARD"
+ctl wait 12 >/dev/null
+RECIPE_LINE=$(ctl messages 12 | jq -r '.chat[]' | grep -m1 'incubates' || true)
+[ -n "$RECIPE_LINE" ] || fail "no /theurgy recipe reply for a mercury shard"
+case "$RECIPE_LINE" in
+    *"theurgy:alchemical_sulfur_acacia_log"*"minecraft:acacia_log x1"*"100 ticks"*) echo "  $RECIPE_LINE" >&2 ;;
+    *) fail "the incubation recipe reply did not parse: $RECIPE_LINE" ;;
+esac
+place_block "$SX" 101 6 "$BRAZIER" 100
+place_block "$SX" 102 6 "$INCUBATOR" 101
+info "$SX" 102 6
+[ "$station" = incubator ] || fail "the incubator's info did not answer for the incubator"
+[ "$progress" = 0 ] && [ "$total" = 100 ] || fail "the fresh incubator reads progress $progress/$total, expected 0/100"
+[ -z "${output:-}" ] && [ -z "${mercury:-}" ] && [ -z "${salt:-}" ] && [ -z "${sulfur:-}" ] \
+    || fail "the fresh incubator has contents: mercury ${mercury:-} salt ${salt:-} sulfur ${sulfur:-} output ${output:-}"
+echo "  placed $BRAZIER at y=101 and $INCUBATOR at y=102, no vessels yet"
+# A vessel beside the incubator at its own level: a temporary stone under the
+# placement spot to aim at, removed once the vessel stands (it needs no support).
+place_vessel() { # place_vessel X Z BLOCK
+    ctl command "execute in minecraft:the_end run setblock $1 101 $2 minecraft:stone" >/dev/null
+    ctl wait 4 >/dev/null
+    place_block "$1" 102 "$2" "$3" 101
+    ctl command "execute in minecraft:the_end run setblock $1 101 $2 minecraft:air" >/dev/null
+    ctl wait 4 >/dev/null
+}
+place_vessel "$SX" 5 "$SALT_VESSEL"
+# The east vessel cannot be aimed at from the west (the incubator is in the
+# way), so it is placed standing two blocks south, aiming at its stone.
+place_vessel_south() { # place_vessel_south X Z BLOCK
+    ctl command "execute in minecraft:the_end run setblock $1 101 $2 minecraft:stone" >/dev/null
+    ctl wait 4 >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $1.5 102 $(($2 + 2)).5" >/dev/null
+    ctl wait 6 >/dev/null
+    hold "$3" 1
+    local aim reply name
+    aim=$(ctl look-at-block "$1" 101 "$2" up 2>&1) \
+        || fail "cannot aim at $1,101,$2 from the south: $aim"
+    reply=$(ctl place "$1" 102 "$2" --item "$3" 2>&1) \
+        || fail "ctl place at $1,102,$2 failed: $(tr -d '\n' <<<"$reply" | cut -c1-300)"
+    ctl wait 6 >/dev/null
+    name=$(block_name "$1" 102 "$2")
+    [ "$name" = "$3" ] || fail "$3 did not place at $1,102,$2 (got '$name')"
+    ctl command "execute in minecraft:the_end run setblock $1 101 $2 minecraft:air" >/dev/null
+    ctl wait 4 >/dev/null
+}
+place_vessel_south 203 6 "$SULFUR_VESSEL"
+hold "$CREATURE" 1
+click "$SX" 102 5
+hold "$SULFUR_SLIME" 1
+# From the south, like its placement: the incubator blocks the west view.
+ctl command "execute in minecraft:the_end run tp @s 203.5 101 8.5" >/dev/null
+ctl wait 4 >/dev/null
+ctl look-at-block 203 102 6 >/dev/null
+ctl interact 203 102 6 >/dev/null
+ctl wait 4 >/dev/null
+ctl wait 10 >/dev/null
+info "$SX" 102 5
+[ "$station" = salt_vessel ] || fail "the salt vessel's info did not answer for the salt vessel"
+[ "${input:-}" = "$CREATURE" ] && [ "$input_count" = 1 ] \
+    || fail "the salt vessel holds ${input:-none} x${input_count:-0}, expected one creature salt"
+info 203 102 6
+[ "$station" = sulfur_vessel ] || fail "the sulfur vessel's info did not answer for the sulfur vessel"
+[ "${input:-}" = "$SULFUR_SLIME" ] && [ "$input_count" = 1 ] \
+    || fail "the sulfur vessel holds ${input:-none} x${input_count:-0}, expected one slime sulfur"
+echo "  salt and sulfur vessels beside the incubator are filled; no mercury vessel yet"
+info "$SX" 102 6
+[ "${salt:-}" = "$CREATURE" ] && [ "${sulfur:-}" = "$SULFUR_SLIME" ] && [ -z "${mercury:-}" ] \
+    || fail "the incubator reads mercury ${mercury:-none}, salt ${salt:-none}, sulfur ${sulfur:-none}"
+ctl wait 250 >/dev/null
+info "$SX" 102 6
+[ -z "${output:-}" ] || fail "the cold incubator made ${output:-}"
+[ "$progress" = 0 ] || fail "the cold incubator progressed to $progress (cold control)"
+[ "$heat" = 0 ] || fail "the cold incubator reads heatCache $heat, expected 0"
+[ "${salt:-}" = "$CREATURE" ] && [ "${sulfur:-}" = "$SULFUR_SLIME" ] \
+    || fail "the cold incubator lost a vessel item: salt ${salt:-none}, sulfur ${sulfur:-none}"
+echo "  250 ticks cold: salt and sulfur kept, no slime ball, progress 0 (cold control)"
+fuel "$SX" 101 6 minecraft:coal
+ctl wait 180 >/dev/null
+info "$SX" 102 6
+[ "$heat" = 1 ] || fail "the incubator reads heatCache $heat, expected heated for the missing-vessel control"
+[ -z "${output:-}" ] || fail "the vessel-less incubator made ${output:-}"
+[ "$progress" = 0 ] || fail "the incubator progressed to $progress with no mercury vessel (missing-vessel control)"
+echo "  heated (heatCache 1) but no mercury vessel: inputs kept, progress 0 (missing-vessel control)"
+place_vessel 201 6 "$MERCURY_VESSEL"
+hold "$SHARD" 1
+click 201 102 6
+ctl wait 10 >/dev/null
+info 201 102 6
+[ "$station" = mercury_vessel ] || fail "the mercury vessel's info did not answer for the mercury vessel"
+[ "${input:-}" = "$SHARD" ] && [ "$input_count" = 1 ] \
+    || fail "the mercury vessel holds ${input:-none} x${input_count:-0}, expected one mercury shard"
+echo "  mercury vessel placed west and filled with one shard"
+ctl wait 180 >/dev/null
+info "$SX" 102 6
+EXPECTED_SLIME=1
+if [ "$SELFTEST" = 1 ]; then
+    echo "(selftest: asserting 2 slime balls)"
+    EXPECTED_SLIME=2
+fi
+[ "${output:-}" = "$SLIME_BALL" ] && [ "$output_count" = "$EXPECTED_SLIME" ] \
+    || fail "the incubator's output is ${output:-none} x${output_count:-0}, expected $EXPECTED_SLIME slime ball(s)"
+[ -z "${mercury:-}" ] && [ -z "${salt:-}" ] && [ -z "${sulfur:-}" ] \
+    || fail "a vessel kept its item: mercury ${mercury:-none}, salt ${salt:-none}, sulfur ${sulfur:-none}"
+[ "$progress" = 0 ] || fail "progress did not reset after the craft: $progress"
+echo "  100 heated ticks with all three vessels: output $output x$output_count, one taken from each vessel"
+empty_hand
+# From the south-east diagonal: the mercury vessel stands west of the
+# incubator (blocking the usual west click) and phase G's oven stands south
+# of it in the SX column (blocking a straight south click); the diagonal
+# sightline clears both that oven and the sulfur vessel.
+ctl command "execute in minecraft:the_end run tp @s $((SX + 2)).5 101 8.5" >/dev/null
+ctl wait 4 >/dev/null
+local_aim=$(ctl look-at-block "$SX" 102 6 2>&1) \
+    || fail "cannot aim at the incubator from the south for the take: $local_aim"
+local_take=$(ctl interact "$SX" 102 6 2>&1) \
+    || fail "the empty-hand take click on the incubator failed: $(tr -d '\n' <<<"$local_take" | cut -c1-300)"
+ctl wait 4 >/dev/null
+ctl inventory | jq -e --arg id "$SLIME_BALL" '[.main[], .hotbar[] | select(.item == $id) | .count] | add == 1' >/dev/null \
+    || fail "the slime ball did not reach the inventory: $(ctl inventory | jq -c '[.main[], .hotbar[] | select(.item != null) | "\(.item) x\(.count)"]')"
+info "$SX" 102 6
+[ -z "${output:-}" ] || fail "the incubator output slot still holds ${output:-}"
+echo "  the slime ball taken into the inventory, the output slot is empty"
+
+VERDICT="PASS: an unheated oven never progresses, one coal lights the brazier and the oven follows within its 20-tick heat sample, one blackstone becomes one strata salt in 100 heated ticks, an empty hand takes the output, one packed ice is nine strata salts, two plant salts make one creature salt, one stick heats for 100 ticks before both blocks go dark, one bread becomes one mercury shard in the distiller on heat (nothing cold), 25 dirt through the dirt tag becomes one mercury shard, and one apple in sal ammoniac becomes one alchemical sulfur apple in the cauldron (nothing cold or dry), one iron sulfur and one sugar in water become one common metals niter in the closed vat (nothing open or dry), four common metals niters and one purified gold in sal ammoniac become one rare metals niter in the closed digestion vat (nothing open or dry), and a mercury shard, a creature salt and a slime sulfur beside a heated incubator become one slime ball (nothing cold or without its mercury vessel)"
 echo "$VERDICT"

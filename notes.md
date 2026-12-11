@@ -22,9 +22,12 @@ and all 45 jar distillation recipes on the same heat pattern, liquefaction
 (0.2.6, below) adds the cauldron, all 358 jar recipes, the 284 sulfurs and the
 mod's first fluid (`theurgy:sal_ammoniac`), fermentation (0.2.7, below)
 adds the vat, all 286 jar recipes, the 23 niters and fermentation starters —
-with no heat at all: the vat processes only while closed — and digestion
+with no heat at all: the vat processes only while closed — digestion
 (0.2.8, below) adds the digestion vat (the same closed, heat-free shape,
-but with sized ingredients), all 31 jar recipes and `purified_gold`.
+but with sized ingredients), all 31 jar recipes and `purified_gold` — and
+incubation (0.2.9, below) adds the incubator and its three vessels on a lit
+brazier, all 287 jar recipes, recombining one mercury, one salt and one
+sulfur from the vessel beside it.
 The gap list below is the rest of the mod.
 
 ## Class + tier and the approach
@@ -166,14 +169,17 @@ The gap list below is the rest of the mod.
 ## Gaps (the rest of the mod)
 
 - **The other processes**:
-  incubation (287), reformation (631), accumulation (4), catalysation (2) —
+  reformation (631), accumulation (4), catalysation (2) —
   with their machines, fluids and menus. (Distillation shipped in 0.2.5,
-  liquefaction in 0.2.6, fermentation in 0.2.7 and digestion in 0.2.8, below.)
-- **The other items**: mercury crystal,
+  liquefaction in 0.2.6, fermentation in 0.2.7, digestion in 0.2.8 and
+  incubation in 0.2.9, below.)
+- **The other items**:
   jars, divination rods (4 tiers × 4 attunements), filters,
   ceramic jars, sal ammoniac crystal. (The 284 liquefaction sulfurs and the
-  generated sal ammoniac bucket shipped in 0.2.6, below; purified gold in 0.2.8.)
-- **The apparatus not carried**: incubator (+3 vessels), the three reformation pedestals,
+  generated sal ammoniac bucket shipped in 0.2.6, below; purified gold in 0.2.8;
+  mercury crystal registered in 0.2.9 so the mercuries tag holds only
+  registered members.)
+- **The apparatus not carried**: the three reformation pedestals,
   sal ammoniac accumulator/tank, mercury catalyst, caloric and sulfuric flux
   emitters, the six logistics nodes, copper wire, sal ammoniac ores, crystallized
   water/lava.
@@ -1118,22 +1124,169 @@ from the 1.78.0 jar in this port's style, and `runtime.rs` did not move.
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-port
 
+## Incubation (0.2.9, 2026-12-11)
+
+The incubator — upstream's shape is a heated multiblock, not a vat:
+`IncubatorBlockEntity.tickServer` processes only heated (a lit brazier
+directly below, sampled every 20 ticks by `HeatConsumerBehaviour`), with a
+valid multiblock (one mercury, one salt and one sulfur vessel adjacent
+horizontally, any sides) and all three vessel slots non-empty. A craft
+inserts the result into the incubator's one output slot and extracts one
+item from each vessel (`IncubatorCraftingBehaviour.craft`); the jar's own
+controls are therefore **cold** and **missing vessel**, and phase M below
+asserts both at progress 0.
+
+### Jar inventory (all 287, generated — nothing hand-typed)
+
+`tools/gen_recipes.py` generates the table from the jar
+(`tools/incubation_recipes.json`, `src/incubation.rs` between its markers;
+`--check` re-reads the jar
+`theurgy-1.21.1-neoforge-1.78.0.jar`, SHA-256 `2165c808…2bc7dd`;
+`evidence/theurgy/incubation/jar-inventory.log`): 287 files in
+`data/theurgy/recipe/incubation/*.json`, every one `time: 100`, `count: 1`,
+with **no fluid, heat or light field** — heat is apparatus-level (the
+brazier below). Mercury is always the item `theurgy:mercury_shard` (287);
+salt is always one of the four typed salts (plant 153, mineral 53,
+strata 42, creature 39); sulfur is always one of 287 distinct
+`theurgy:alchemical_sulfur_*` items. Results: 99 `theurgy:item`, 188
+`theurgy:tag`, each tag result shipped with a `neoforge:not` `tag_empty`
+condition on its result tag — a tag that resolves empty in 26.3 stays inert,
+exactly as upstream leaves it; a live tag resolves to its first resolved
+member. Upstream sources read (tag `release/v1.21.1-1.78.0`, commit
+`95c01bbb…`): the tick's `(heated, validMultiblock, all vessels filled)`,
+the craft's extract-one-per-vessel, `IncubationRecipe.matches`
+(`DEFAULT_TIME = 100`), each vessel's tag-gated input inventory
+(`alchemical_mercuries` / `alchemical_salts` / `alchemical_sulfurs`), and
+`TagRecipeResult.getStack` (preferred item else first tag member else
+empty).
+
+**Surface verdict (grepped first, at `11cd443`; `surface-grep.log`):
+present, not blocked — no part is `blocked(<symbol>)`.**
+`Registrar::block_entity_type`/`block_entity_part`/`block_container`,
+`BlockEntityRef::item_slot`/`set_item_slot` (neighbour consume, as the
+empowerer pattern), tag membership through `host.tags`, and the existing
+20-tick heat sample from the lit brazier below. No fluid tank is needed:
+the recipes name none.
+
+### Code shape
+
+`src/runtime.rs` is **byte-identical** to 0.1.0 (SHA-256 `0d88a37d…`), so
+incubation is a sixth pure module, `src/incubation.rs`, reusing
+`runtime`'s `Ingredient`/`InTag`/`SLOT_LIMIT`: `INCUBATION_RECIPES`
+(generated from the jar into `tools/incubation_recipes.json`),
+`VesselKind::accepts` (each vessel takes only its own tag),
+`matching_recipe`, `result_fits`, and `Incubator` (progress/total; `tick`
+requires heat, all three vessels present and filled, a matching recipe
+and room for the whole result). Glue in `src/support.rs`/`src/lib.rs`
+mirrors the earlier machines with the multiblock's twists: a declared
+block-entity type and Part each for the incubator and the three vessels,
+1-slot fill/drain containers for the vessels and a take-only output
+container for the incubator, the neighbour scan re-checked every tick
+(any horizontal side, upstream's `validateMultiblock`), consuming one
+from each vessel in a transaction on the craft, the vessel clicks
+(insert its tag's item, empty hand takes it back — gated as deviation 3,
+the tick decides), the incubator's empty-hand take, and `/theurgy info`
+(`Incubator at … mercury …, salt …, sulfur …, output …` plus one line per
+vessel) and `/theurgy recipe` answering `… incubates … with … and … to …`;
+reply precedence is now calcination → distillation → liquefaction →
+fermentation → digestion → incubation, so phase M asks for a mercury
+shard (answered by the first generated incubation recipe).
+
+Content (821 files): the incubator and its three vessels as blocks (no
+block-state properties; the incubator's jar model is particle-only and its
+body a GeckoLib renderer upstream, so the vanilla furnace placeholder as
+the distiller's), their crafting recipes and loot tables in the 26.3
+dialect, and `mercury_crystal` registered so
+`theurgy:alchemical_mercuries` holds only registered members (shard +
+crystal); `gen_tag_members.py` resolves `theurgy:alchemical_sulfurs` to
+its 287 jar members.
+
+Two harness defects were measured and fixed on the way (kept as
+`e2e-default-attempt*.txt`): the first legs ran an exported game built
+before this slice (the new ids unknown — the stale-export defect digestion
+recorded; a leg needs `--rebuild` after a new slice), and the take click
+could not aim at the incubator from due south because phase G's oven at
+`[202,102,8]` stands in that sightline (the player's eye was inside its
+cell); the take now clicks from the south-east diagonal, which clears
+both that oven and the sulfur vessel. The incubation craft itself —
+output and consumption read through parsed `/theurgy info` — passed in
+every attempt from the second on.
+
+### Coverage
+
+| Family | State | Proof |
+|---|---|---|
+| item-result recipes (99) | tested (slime ball in game; rest generator + table tests) | unit `slime_ball_incubates_in_100_ticks`; in game phase M (parsed info: `output minecraft:slime_ball x1`, all three vessels empty afterwards) |
+| tag-result recipes (188) | tested (iron ingot in unit; rest generator-carried) | unit `iron_ingot_tag_result_resolves`; live tags resolve to their first member, empty ones stay inert (`empty_tag_results_stay_inert`) |
+| cold control | tested | in game phase M: 250 ticks cold, salt+sulfur kept, no output, progress 0/100, heatCache 0 |
+| missing-vessel control | tested | in game phase M: heated (heatCache 1) with salt+sulfur but no mercury vessel, inputs kept, progress 0 |
+| mercury/salt/sulfur trio + consumption + take | tested | in game phase M: shard+creature salt+slime sulfur beside the heated incubator → one slime ball in 100 ticks, one taken from each vessel, taken by empty hand into the inventory |
+| vessel tag gates | unit-tested; fills tested in game | unit `vessels_accept_only_their_own_tag`; in game phase M (all three vessels filled by click) |
+| wrong salt / full output | unit-tested | `wrong_salt_and_full_output_never_match`, `cold_and_missing_vessels_never_progress` |
+| incubator + 3 vessels + crafting/loot, mercury crystal | tested | in game phase A/M (given, placed, filled); crafting/loot dialect-checked (20 files); crystal registered via content so the mercuries tag holds only registered members |
+
+Not ported (unchanged gaps): the incubator's GeckoLib rendering and
+tooltips (furnace placeholder, as the oven's), modded members of the
+result tags (a tag with only modded members resolves empty and its recipe
+stays inert, as upstream leaves it without that mod), AlmostUnified's
+preferred-member choice for tag results (the port takes the first resolved
+member).
+
+### Verification (0.2.9, pin `11cd443`)
+
+TDD red first: `cargo-test-red.log` — 65 passed, 5 incubation failures
+(empty table/stub tick). Green: **70 passed** (62 previous + 8
+incubation). Ladder ran in `build-slot.sh` leases with `BUILD_LOCAL=1`
+scoped to the unit/clippy/fmt/package steps (the steps prior slices
+scoped local); in-game legs via `ports/tools/launcher-game.sh run
+theurgy` (scoped launcher step, its own slot lease; `BUILD_LOCAL` unset
+there; the default leg ran `--rebuild` because the manifest prose was
+updated for this slice after the first green legs on the earlier bytes —
+that leg is kept as `e2e-default-premanifest.txt`).
+
+| Step | Result | Evidence |
+|---|---|---|
+| `cargo test --offline` | **70 passed; 0 failed**, `TEST_EXIT:0` | `evidence/theurgy/incubation/sdk-test3.log` |
+| `cargo clippy --all-targets --offline -- -D warnings` | `CLIPPY_EXIT:0` | `…/sdk-clippy2.log` |
+| `cargo fmt --check` | `FMT_EXIT:0`, `runtime.rs` sha unchanged (`0d88a37d…`) | `…/sdk-fmt2.log` |
+| generators | `gen_recipes.py --check` (86+45+358+286+31+287), `gen_tag_members.py --check` (alchemical_sulfurs 287, mercuries 2), `assemble_content.py --check` (821 files), `check_261_dialect.py` (20 files ok) | `…/gen-recipes-check3.log`, `…/gen-tag-members-check3.log`, `…/assemble-check3.log`, `…/dialect-check3.log` |
+| `cargo horizon-mod build` (twice) | byte-identical (`d9a1863e…` both, `cmp`), `PKG_EXIT:0` | `…/sdk-package3.log` |
+| `cargo horizon-mod check theurgy.hmod` | `theurgy 0.2.9 (native-mod, format native-1/11cd4438…/e59da909…, for 26.3)`, **318,178 B**, SHA-256 `d9a1863ea288be223e28dbff9bdf230c4a78b6b4af50e2c623616c38f24038c4`, exit 0 | same |
+| `cargo horizon-mod fits theurgy.hmod --build 11cd443` | `11cd443  made for`, exit 0 (`HORIZON_SDK_BASE` set) | same |
+| `verify-sdk-package.py theurgy` | **1/1**, exit 0 | `…/verify-sdk-package3.log` |
+| `tools/e2e.sh` (default) | **PASS** + `EXIT:0` — phases A–L unchanged (calcination rations/tags/counts, distillation cold→heat, liquefaction cold/dry controls, fermentation and digestion open/dry controls all green in the same run); M: `/theurgy recipe` reply parsed, 250 ticks cold at progress 0/100 with salt+sulfur kept, heated with no mercury vessel at progress 0, then parsed info reads `mercury empty, salt empty, sulfur empty, output minecraft:slime_ball x1` — one taken from each vessel — and the slime ball taken by empty hand | `…/e2e-default.log` (harness attempts kept as `e2e-default-attempt*.txt`, `e2e-default-premanifest.txt`) |
+| `tools/e2e.sh` `SELFTEST=1` | **FAIL** + `EXIT:1` (`one packed ice gave … x9, expected 8`; M's slime-ball expectation flips too) | `…/e2e-selftest.log` |
+| `python3 ports/tools/check-slice.py theurgy --strict` | exit 0 (`pin, ladder, both verdicts, notes`) | run in session |
+| `python3 ports/tools/check-e2e-logs.py theurgy --strict` | `logs=17 ok=17 missing-exit=0 bad-exit=0`, exit 0 | run in session |
+| `python3 ports/tools/check-skills.py --notes ports/theurgy --strict` | `SKILLS GATE: PASS`, exit 0 | run in session |
+
+Package 0.2.9: **318,178 B**, SHA-256
+`d9a1863ea288be223e28dbff9bdf230c4a78b6b4af50e2c623616c38f24038c4`
+(delivered at `ports/theurgy/theurgy.hmod`). Mininaut PR #1 was reference
+only; no code was copied — the table, tick, neighbour scan and content
+are generated from the 1.78.0 jar in this port's style, and `runtime.rs`
+did not move. No publishing here, per the brief: the orchestrator appends
+this green slice to retained PR #1922.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-port
+
 ## Next slice
 
-**Incubation** — the next family on the gap list above ("The other
-processes": incubation (287)): the incubator and its three vessels and
-287 jar recipes, fit as the same machines-shaped slice (one block entity,
-slots, a server tick, carried recipes) now that the tank/close surface
-is proved — so its first step is the jar inventory (vessel block/item
-ids, which fluid/heat/light the 287 recipes name, whether a vessel or
-incubation state is needed, cited from files) and a surface grep for
-every needed fluid/tank/heat surface, stopping `blocked(<symbol>)` per
-absent part. In-game assertion: place the incubator with one vessel in
-its documented setup, insert one recipe's inputs through its
+**Reformation** — the next family on the gap list above ("The other
+processes": reformation (631)): the three reformation pedestals and
+631 jar recipes, fit as the same machines-shaped slice (block entities,
+slots, a server tick, carried recipes) now that the incubator's
+neighbour-multiblock shape is proved — so its first step is the jar
+inventory (pedestal block/item ids, which fluid/heat/light the 631
+recipes name, whether pedestal state or a multiblock is needed, cited
+from files) and a surface grep for every needed surface, stopping
+`blocked(<symbol>)` per absent part. In-game assertion: build the
+documented pedestal setup, insert one recipe's inputs through its
 click/container paths, tick to completion, and read the output id/count
 back with `ctl chat "/theurgy info <pos>"` asserting the parsed slot —
 with the apparatus's own off-state controls (cold/dry/open, whichever
 its jar behaviour names) staying at progress 0,
 regressions for calcination/distillation/liquefaction/fermentation/
-digestion in the same run, and a `SELFTEST=1` leg ending `FAIL` +
-`EXIT:1`.
+digestion/incubation in the same run, and a `SELFTEST=1` leg ending
+`FAIL` + `EXIT:1`. (The rest of the old incubation proposal is superseded:
+incubation shipped in 0.2.9, above.)

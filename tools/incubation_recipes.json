@@ -1,0 +1,7177 @@
+[
+ {
+  "file": "acacia_log.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_acacia_log"
+   ]
+  },
+  "output": "minecraft:acacia_log",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "andesite.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_andesite"
+   ]
+  },
+  "output": "minecraft:andesite",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "apple.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_apple"
+   ]
+  },
+  "output": "minecraft:apple",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "armadillo_scute.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_armadillo_scute"
+   ]
+  },
+  "output": "minecraft:armadillo_scute",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "arrow.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_arrow"
+   ]
+  },
+  "output": "minecraft:arrow",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "basalt.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_basalt"
+   ]
+  },
+  "output": "minecraft:basalt",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "beef.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_beef"
+   ]
+  },
+  "output": "minecraft:beef",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "beetroot.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_beetroot"
+   ]
+  },
+  "output": "minecraft:beetroot",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "birch_log.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_birch_log"
+   ]
+  },
+  "output": "minecraft:birch_log",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "blackstone.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_blackstone"
+   ]
+  },
+  "output": "minecraft:blackstone",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "blaze_rod.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_blaze_rod"
+   ]
+  },
+  "output": "minecraft:blaze_rod",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "bone.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_bone"
+   ]
+  },
+  "output": "minecraft:bone",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "carrot.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_carrot"
+   ]
+  },
+  "output": "minecraft:carrot",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "cherry_log.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_cherry_log"
+   ]
+  },
+  "output": "minecraft:cherry_log",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "chicken.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_chicken"
+   ]
+  },
+  "output": "minecraft:chicken",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "clay_ball.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_clay_ball"
+   ]
+  },
+  "output": "minecraft:clay_ball",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "coal.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_coals"
+   ]
+  },
+  "output": "minecraft:coal",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "coarse_dirt.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_coarse_dirt"
+   ]
+  },
+  "output": "minecraft:coarse_dirt",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "cobbled_deepslate.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_cobbled_deepslate"
+   ]
+  },
+  "output": "minecraft:cobbled_deepslate",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "cobblestone.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_normal"
+   ]
+  },
+  "output": "minecraft:cobblestone",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "cocoa_beans.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_cocoa_beans"
+   ]
+  },
+  "output": "minecraft:cocoa_beans",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "cod.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_cod"
+   ]
+  },
+  "output": "minecraft:cod",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crimson_nylium.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_crimson_nylium"
+   ]
+  },
+  "output": "minecraft:crimson_nylium",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crimson_stem.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_crimson_stem"
+   ]
+  },
+  "output": "minecraft:crimson_stem",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_almond_from_alchemical_sulfur_almond.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_almond"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/almond",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_apricot_from_alchemical_sulfur_apricot.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_apricot"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/apricot",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_artichoke_from_alchemical_sulfur_artichoke.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_artichoke"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/artichoke",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_asparagus_from_alchemical_sulfur_asparagus.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_asparagus"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/asparagus",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_avocado_from_alchemical_sulfur_avocado.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_avocado"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/avocado",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_banana_from_alchemical_sulfur_banana.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_banana"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/banana",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_barley_from_alchemical_sulfur_barley.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_barley"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/barley",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_basil_from_alchemical_sulfur_basil.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_basil"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/basil",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_bellpepper_from_alchemical_sulfur_bellpepper.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_bellpepper"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/bellpepper",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_blackbean_from_alchemical_sulfur_blackbean.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_blackbean"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/blackbean",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_blackberry_from_alchemical_sulfur_blackberry.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_blackberry"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/blackberry",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_blueberry_from_alchemical_sulfur_blueberry.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_blueberry"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/blueberry",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_broccoli_from_alchemical_sulfur_broccoli.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_broccoli"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/broccoli",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_cabbage_from_alchemical_sulfur_cabbage.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_cabbage"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/cabbage",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_cantaloupe_from_alchemical_sulfur_cantaloupe.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_cantaloupe"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/cantaloupe",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_cashew_from_alchemical_sulfur_cashew.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_cashew"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/cashew",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_cauliflower_from_alchemical_sulfur_cauliflower.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_cauliflower"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/cauliflower",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_celery_from_alchemical_sulfur_celery.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_celery"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/celery",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_cherry_from_alchemical_sulfur_cherry.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_cherry"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/cherry",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_chile_pepper_from_alchemical_sulfur_chile_pepper.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_chile_pepper"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/chile_pepper",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_coconut_from_alchemical_sulfur_coconut.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_coconut"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/coconut",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_coffee_beans_from_alchemical_sulfur_coffee_beans.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_coffee_beans"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/coffee_beans",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_corn_from_alchemical_sulfur_corn.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_corn"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/corn",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_cranberry_from_alchemical_sulfur_cranberry.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_cranberry"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/cranberry",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_cucumber_from_alchemical_sulfur_cucumber.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_cucumber"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/cucumber",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_currant_from_alchemical_sulfur_currant.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_currant"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/currant",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_date_from_alchemical_sulfur_date.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_date"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/date",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_dragonfruit_from_alchemical_sulfur_dragonfruit.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_dragonfruit"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/dragonfruit",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_eggplant_from_alchemical_sulfur_eggplant.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_eggplant"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/eggplant",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_elderberry_from_alchemical_sulfur_elderberry.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_elderberry"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/elderberry",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_fig_from_alchemical_sulfur_crops_fig.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_crops_fig"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/fig",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_flax_from_alchemical_sulfur_flax.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_flax"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/flax",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_garlic_from_alchemical_sulfur_garlic.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_garlic"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/garlic",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_ginger_from_alchemical_sulfur_ginger.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_ginger"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/ginger",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_grape_from_alchemical_sulfur_grape.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_grape"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/grape",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_grapefruit_from_alchemical_sulfur_grapefruit.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_grapefruit"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/grapefruit",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_greenbean_from_alchemical_sulfur_greenbean.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_greenbean"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/greenbean",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_greenonion_from_alchemical_sulfur_greenonion.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_greenonion"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/greenonion",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_honeydew_from_alchemical_sulfur_honeydew.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_honeydew"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/honeydew",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_hops_from_alchemical_sulfur_hops.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_hops"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/hops",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_juniper_from_alchemical_sulfur_juniper.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_juniper"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/juniper",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_kale_from_alchemical_sulfur_kale.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_kale"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/kale",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_kiwi_from_alchemical_sulfur_kiwi.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_kiwi"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/kiwi",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_kumquat_from_alchemical_sulfur_kumquat.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_kumquat"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/kumquat",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_leek_from_alchemical_sulfur_leek.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_leek"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/leek",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_lemon_from_alchemical_sulfur_lemon.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_lemon"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/lemon",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_lettuce_from_alchemical_sulfur_lettuce.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_lettuce"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/lettuce",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_lime_from_alchemical_sulfur_lime.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_lime"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/lime",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_mandarin_from_alchemical_sulfur_mandarin.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_mandarin"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/mandarin",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_mango_from_alchemical_sulfur_mango.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_mango"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/mango",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_mustard_from_alchemical_sulfur_mustard.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_mustard"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/mustard",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_nectarine_from_alchemical_sulfur_nectarine.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_nectarine"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/nectarine",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_nutmeg_from_alchemical_sulfur_nutmeg.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_nutmeg"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/nutmeg",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_oat_from_alchemical_sulfur_oat.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_oat"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/oat",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_olive_from_alchemical_sulfur_olive.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_olive"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/olive",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_onion_from_alchemical_sulfur_onion.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_onion"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/onion",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_orange_from_alchemical_sulfur_orange.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_orange"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/orange",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_peach_from_alchemical_sulfur_peach.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_peach"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/peach",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_peanut_from_alchemical_sulfur_peanut.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_peanut"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/peanut",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_pear_from_alchemical_sulfur_pear.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_pear"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/pear",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_pecan_from_alchemical_sulfur_pecan.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_pecan"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/pecan",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_pepper_from_alchemical_sulfur_pepper.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_pepper"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/pepper",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_persimmon_from_alchemical_sulfur_persimmon.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_persimmon"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/persimmon",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_pineapple_from_alchemical_sulfur_pineapple.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_pineapple"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/pineapple",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_plum_from_alchemical_sulfur_plum.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_plum"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/plum",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_radish_from_alchemical_sulfur_radish.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_radish"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/radish",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_raspberry_from_alchemical_sulfur_raspberry.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_raspberry"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/raspberry",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_rhubarb_from_alchemical_sulfur_rhubarb.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_rhubarb"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/rhubarb",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_rice_from_alchemical_sulfur_rice.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_rice"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/rice",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_rutabaga_from_alchemical_sulfur_rutabaga.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_rutabaga"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/rutabaga",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_saguaro_from_alchemical_sulfur_saguaro.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_saguaro"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/saguaro",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_soybean_from_alchemical_sulfur_soybean.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_soybean"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/soybean",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_spinach_from_alchemical_sulfur_spinach.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_spinach"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/spinach",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_squash_from_alchemical_sulfur_squash.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_squash"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/squash",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_strawberry_from_alchemical_sulfur_strawberry.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_strawberry"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/strawberry",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_sweetpotato_from_alchemical_sulfur_sweetpotato.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_sweetpotato"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/sweetpotato",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_tea_leaves_from_alchemical_sulfur_tea_leaves.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_tea_leaves"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/tea_leaves",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_tomatillo_from_alchemical_sulfur_tomatillo.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_tomatillo"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/tomatillo",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_tomato_from_alchemical_sulfur_tomato.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_tomato"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/tomato",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_turmeric_from_alchemical_sulfur_turmeric.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_turmeric"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/turmeric",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_turnip_from_alchemical_sulfur_turnip.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_turnip"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/turnip",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_vanilla_from_alchemical_sulfur_vanilla.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_vanilla"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/vanilla",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_yam_from_alchemical_sulfur_yam.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_yam"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/yam",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crops_zucchini_from_alchemical_sulfur_zucchini.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_zucchini"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:crops/zucchini",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crying_obsidian.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_crying_obsidian"
+   ]
+  },
+  "output": "minecraft:crying_obsidian",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crystallized_lava.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_crystallized_lava"
+   ]
+  },
+  "output": "theurgy:crystallized_lava",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "crystallized_water.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_crystallized_water"
+   ]
+  },
+  "output": "theurgy:crystallized_water",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "dark_oak_log.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_dark_oak_log"
+   ]
+  },
+  "output": "minecraft:dark_oak_log",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "deepslate.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_deepslate"
+   ]
+  },
+  "output": "minecraft:deepslate",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "diorite.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_diorite"
+   ]
+  },
+  "output": "minecraft:diorite",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "dirt.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_dirt"
+   ]
+  },
+  "output": "minecraft:dirt",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "dragon_egg.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_dragon_egg"
+   ]
+  },
+  "output": "minecraft:dragon_egg",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "dusts_bauxite_from_alchemical_sulfur_bauxite.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_bauxite"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:dusts/bauxite",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "dusts_glowstone_from_alchemical_sulfur_glowstone.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_glowstone"
+   ]
+  },
+  "output": "minecraft:glowstone_dust",
+  "result_tag": "c:dusts/glowstone",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "dusts_monazite_from_alchemical_sulfur_monazite.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_monazite"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:dusts/monazite",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "dusts_redstone_from_alchemical_sulfur_redstone.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_redstone"
+   ]
+  },
+  "output": "minecraft:redstone",
+  "result_tag": "c:dusts/redstone",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "egg.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_egg"
+   ]
+  },
+  "output": "minecraft:egg",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "elytra.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_elytra"
+   ]
+  },
+  "output": "minecraft:elytra",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "end_stone.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_end_stone"
+   ]
+  },
+  "output": "minecraft:end_stone",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ender_pearl.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_ender_pearl"
+   ]
+  },
+  "output": "minecraft:ender_pearl",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "feather.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_feather"
+   ]
+  },
+  "output": "minecraft:feather",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "gems_amethyst_from_alchemical_sulfur_amethyst.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_amethyst"
+   ]
+  },
+  "output": "minecraft:amethyst_shard",
+  "result_tag": "c:gems/amethyst",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "gems_apatite_from_alchemical_sulfur_apatite.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_apatite"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:gems/apatite",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "gems_certus_quartz_from_alchemical_sulfur_certus_quartz.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_certus_quartz"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:gems/certus_quartz",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "gems_chimerite_from_alchemical_sulfur_chimerite.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_chimerite"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:gems/chimerite",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "gems_cinnabar_from_alchemical_sulfur_cinnabar.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_cinnabar"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:gems/cinnabar",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "gems_dark_from_alchemical_sulfur_dark.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_dark"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:gems/dark",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "gems_diamond_from_alchemical_sulfur_diamond.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_diamond"
+   ]
+  },
+  "output": "minecraft:diamond",
+  "result_tag": "c:gems/diamond",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "gems_emerald_from_alchemical_sulfur_emerald.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_emerald"
+   ]
+  },
+  "output": "minecraft:emerald",
+  "result_tag": "c:gems/emerald",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "gems_fluix_from_alchemical_sulfur_fluix.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_fluix"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:gems/fluix",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "gems_fluorite_from_alchemical_sulfur_fluorite.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_fluorite"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:gems/fluorite",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "gems_lapis_from_alchemical_sulfur_lapis.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_lapis"
+   ]
+  },
+  "output": "minecraft:lapis_lazuli",
+  "result_tag": "c:gems/lapis",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "gems_lignite_coal_from_alchemical_sulfur_lignite_coal.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_lignite_coal"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:gems/lignite_coal",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "gems_niter_from_alchemical_sulfur_niter.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_niter"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:gems/niter",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "gems_peridot_from_alchemical_sulfur_peridot.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_peridot"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:gems/peridot",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "gems_prismarine_from_alchemical_sulfur_prismarine.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_prismarine"
+   ]
+  },
+  "output": "minecraft:prismarine_crystals",
+  "result_tag": "c:gems/prismarine",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "gems_quartz_from_alchemical_sulfur_quartz.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_quartz"
+   ]
+  },
+  "output": "minecraft:quartz",
+  "result_tag": "c:gems/quartz",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "gems_ruby_from_alchemical_sulfur_ruby.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_ruby"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:gems/ruby",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "gems_sal_ammoniac_from_alchemical_sulfur_sal_ammoniac.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_sal_ammoniac"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:gems/sal_ammoniac",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "gems_sapphire_from_alchemical_sulfur_sapphire.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_sapphire"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:gems/sapphire",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "gems_sulfur_from_alchemical_sulfur_sulfur.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_sulfur"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:gems/sulfur",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ghast_tear.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_ghast_tear"
+   ]
+  },
+  "output": "minecraft:ghast_tear",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "glow_ink_sac.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_glow_ink_sac"
+   ]
+  },
+  "output": "minecraft:glow_ink_sac",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "granite.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_granite"
+   ]
+  },
+  "output": "minecraft:granite",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "grass_block.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_grass_block"
+   ]
+  },
+  "output": "minecraft:grass_block",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "gravel.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_gravel"
+   ]
+  },
+  "output": "minecraft:gravel",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "gunpowder.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_gunpowder"
+   ]
+  },
+  "output": "minecraft:gunpowder",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "heart_of_the_sea.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_heart_of_the_sea"
+   ]
+  },
+  "output": "minecraft:heart_of_the_sea",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ice.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_ice"
+   ]
+  },
+  "output": "minecraft:ice",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "infested_cobblestone.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_mossy"
+   ]
+  },
+  "output": "minecraft:infested_cobblestone",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "infested_stone.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_infested_stone"
+   ]
+  },
+  "output": "minecraft:infested_stone",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_allthemodium_from_alchemical_sulfur_allthemodium.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_allthemodium"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:ingots/allthemodium",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_aluminum_from_alchemical_sulfur_aluminum.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_aluminum"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:ingots/aluminum",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_antimony_from_alchemical_sulfur_antimony.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_antimony"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:ingots/antimony",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_azure_silver_from_alchemical_sulfur_azure_silver.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_azure_silver"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:ingots/azure_silver",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_calorite_from_alchemical_sulfur_calorite.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_calorite"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:ingots/calorite",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_copper_from_alchemical_sulfur_copper.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_copper"
+   ]
+  },
+  "output": "minecraft:copper_ingot",
+  "result_tag": "c:ingots/copper",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_crimson_iron_from_alchemical_sulfur_crimson_iron.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_crimson_iron"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:ingots/crimson_iron",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_demonite_from_alchemical_sulfur_demonite.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_demonite"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:ingots/demonite",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_desh_from_alchemical_sulfur_desh.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_desh"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:ingots/desh",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_gold_from_alchemical_sulfur_gold.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_gold"
+   ]
+  },
+  "output": "minecraft:gold_ingot",
+  "result_tag": "c:ingots/gold",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_iesnium_from_alchemical_sulfur_iesnium.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_iesnium"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:ingots/iesnium",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_iridium_from_alchemical_sulfur_iridium.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_iridium"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:ingots/iridium",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_iron_from_alchemical_sulfur_iron.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_iron"
+   ]
+  },
+  "output": "minecraft:iron_ingot",
+  "result_tag": "c:ingots/iron",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_lead_from_alchemical_sulfur_lead.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_lead"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:ingots/lead",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_netherite_from_alchemical_sulfur_netherite.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_netherite"
+   ]
+  },
+  "output": "minecraft:netherite_ingot",
+  "result_tag": "c:ingots/netherite",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_nickel_from_alchemical_sulfur_nickel.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_nickel"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:ingots/nickel",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_osmium_from_alchemical_sulfur_osmium.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_osmium"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:ingots/osmium",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_ostrum_from_alchemical_sulfur_ostrum.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_ostrum"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:ingots/ostrum",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_platinum_from_alchemical_sulfur_platinum.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_platinum"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:ingots/platinum",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_silver_from_alchemical_sulfur_silver.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_silver"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:ingots/silver",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_tin_from_alchemical_sulfur_tin.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_tin"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:ingots/tin",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_titanium_from_alchemical_sulfur_titanium.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_titanium"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:ingots/titanium",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_tungsten_from_alchemical_sulfur_tungsten.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_tungsten"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:ingots/tungsten",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_unobtainium_from_alchemical_sulfur_unobtainium.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_unobtainium"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:ingots/unobtainium",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_uraninite_from_alchemical_sulfur_uraninite.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_uraninite"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:ingots/uraninite",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_uranium_from_alchemical_sulfur_uranium.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_uranium"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:ingots/uranium",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_vibranium_from_alchemical_sulfur_vibranium.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_vibranium"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:ingots/vibranium",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ingots_zinc_from_alchemical_sulfur_zinc.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_mineral"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_zinc"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:ingots/zinc",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "ink_sac.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_ink_sac"
+   ]
+  },
+  "output": "minecraft:ink_sac",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "jungle_log.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_jungle_log"
+   ]
+  },
+  "output": "minecraft:jungle_log",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "leather.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_leather"
+   ]
+  },
+  "output": "minecraft:leather",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_archwood_from_alchemical_sulfur_archwood.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_archwood"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/archwood",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_ashen_from_alchemical_sulfur_ashen.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_ashen"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/ashen",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_aurum_from_alchemical_sulfur_aurum.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_aurum"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/aurum",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_azalea_from_alchemical_sulfur_azalea.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_azalea"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/azalea",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_bluebright_from_alchemical_sulfur_bluebright.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_bluebright"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/bluebright",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_canopy_tree_from_alchemical_sulfur_canopy_tree.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_canopy_tree"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/canopy_tree",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_cinnamon_from_alchemical_sulfur_cinnamon.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_cinnamon"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/cinnamon",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_comet_from_alchemical_sulfur_comet.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_comet"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/comet",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_crystallized_from_alchemical_sulfur_crystallized.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_crystallized"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/crystallized",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_darkwood_from_alchemical_sulfur_darkwood.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_darkwood"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/darkwood",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_dead_from_alchemical_sulfur_dead.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_dead"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/dead",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_dreamwood_from_alchemical_sulfur_dreamwood.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_dreamwood"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/dreamwood",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_dusk_from_alchemical_sulfur_dusk.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_dusk"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/dusk",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_echo_from_alchemical_sulfur_echo.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_echo"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/echo",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_fig_from_alchemical_sulfur_logs_fig.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_logs_fig"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/fig",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_fir_from_alchemical_sulfur_fir.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_fir"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/fir",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_frostbright_from_alchemical_sulfur_frostbright.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_frostbright"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/frostbright",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_glacian_from_alchemical_sulfur_glacian.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_glacian"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/glacian",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_glimmering_dreamwood_from_alchemical_sulfur_glimmering_dreamwood.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_glimmering_dreamwood"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/glimmering_dreamwood",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_glimmering_livingwood_from_alchemical_sulfur_glimmering_livingwood.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_glimmering_livingwood"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/glimmering_livingwood",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_golden_oak_from_alchemical_sulfur_golden_oak.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_golden_oak"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/golden_oak",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_grongle_from_alchemical_sulfur_grongle.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_grongle"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/grongle",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_hellbark_from_alchemical_sulfur_hellbark.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_hellbark"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/hellbark",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_illwood_from_alchemical_sulfur_illwood.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_illwood"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/illwood",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_jacaranda_from_alchemical_sulfur_jacaranda.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_jacaranda"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/jacaranda",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_livingwood_from_alchemical_sulfur_livingwood.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_livingwood"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/livingwood",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_lunar_from_alchemical_sulfur_lunar.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_lunar"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/lunar",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_magic_from_alchemical_sulfur_magic.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_magic"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/magic",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_mahogany_from_alchemical_sulfur_mahogany.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_mahogany"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/mahogany",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_maple_from_alchemical_sulfur_maple.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_maple"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/maple",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_menril_from_alchemical_sulfur_menril.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_menril"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/menril",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_minewood_from_alchemical_sulfur_minewood.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_minewood"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/minewood",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_netherwood_from_alchemical_sulfur_netherwood.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_netherwood"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/netherwood",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_otherworld_from_alchemical_sulfur_otherworld.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_otherworld"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/otherworld",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_palm_from_alchemical_sulfur_palm.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_palm"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/palm",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_redwood_from_alchemical_sulfur_redwood.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_redwood"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/redwood",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_rowan_from_alchemical_sulfur_rowan.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_rowan"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/rowan",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_rubberwood_from_alchemical_sulfur_rubberwood.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_rubberwood"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/rubberwood",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_skyroot_from_alchemical_sulfur_skyroot.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_skyroot"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/skyroot",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_smogstem_from_alchemical_sulfur_smogstem.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_smogstem"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/smogstem",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_sortingwood_from_alchemical_sulfur_sortingwood.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_sortingwood"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/sortingwood",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_starlit_from_alchemical_sulfur_starlit.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_starlit"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/starlit",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_timewood_from_alchemical_sulfur_timewood.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_timewood"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/timewood",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_transwood_from_alchemical_sulfur_transwood.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_transwood"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/transwood",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_trumpet_from_alchemical_sulfur_trumpet.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_trumpet"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/trumpet",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_twilight_oak_from_alchemical_sulfur_twilight_oak.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_twilight_oak"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/twilight_oak",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_umbran_from_alchemical_sulfur_umbran.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_umbran"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/umbran",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_undead_from_alchemical_sulfur_undead.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_undead"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/undead",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_walnut_from_alchemical_sulfur_walnut.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_walnut"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/walnut",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_wigglewood_from_alchemical_sulfur_wigglewood.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_wigglewood"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/wigglewood",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_willow_from_alchemical_sulfur_willow.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_willow"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/willow",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "logs_wolfberry_from_alchemical_sulfur_wolfberry.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_wolfberry"
+   ]
+  },
+  "output": "",
+  "result_tag": "c:logs/wolfberry",
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "magma_block.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_magma_block"
+   ]
+  },
+  "output": "minecraft:magma_block",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "magma_cream.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_magma_cream"
+   ]
+  },
+  "output": "minecraft:magma_cream",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "mangrove_log.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_mangrove_log"
+   ]
+  },
+  "output": "minecraft:mangrove_log",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "moss_block.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_moss_block"
+   ]
+  },
+  "output": "minecraft:moss_block",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "mossy_cobblestone.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_infested"
+   ]
+  },
+  "output": "minecraft:mossy_cobblestone",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "mud.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_mud"
+   ]
+  },
+  "output": "minecraft:mud",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "muddy_mangrove_roots.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_muddy_mangrove_roots"
+   ]
+  },
+  "output": "minecraft:muddy_mangrove_roots",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "mutton.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_mutton"
+   ]
+  },
+  "output": "minecraft:mutton",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "mycelium.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_mycelium"
+   ]
+  },
+  "output": "minecraft:mycelium",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "nether_star.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_nether_star"
+   ]
+  },
+  "output": "minecraft:nether_star",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "nether_wart.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_nether_wart"
+   ]
+  },
+  "output": "minecraft:nether_wart",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "netherrack.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_netherrack"
+   ]
+  },
+  "output": "minecraft:netherrack",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "oak_log.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_oak_log"
+   ]
+  },
+  "output": "minecraft:oak_log",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "obsidian.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_obsidian"
+   ]
+  },
+  "output": "minecraft:obsidian",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "phantom_membrane.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_phantom_membrane"
+   ]
+  },
+  "output": "minecraft:phantom_membrane",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "podzol.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_podzol"
+   ]
+  },
+  "output": "minecraft:podzol",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "porkchop.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_porkchop"
+   ]
+  },
+  "output": "minecraft:porkchop",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "potato.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_potato"
+   ]
+  },
+  "output": "minecraft:potato",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "prismarine_shard.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_prismarine_shard"
+   ]
+  },
+  "output": "minecraft:prismarine_shard",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "pufferfish.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_pufferfish"
+   ]
+  },
+  "output": "minecraft:pufferfish",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "purpur_block.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_purpur_block"
+   ]
+  },
+  "output": "minecraft:purpur_block",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "rabbit.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_rabbit"
+   ]
+  },
+  "output": "minecraft:rabbit",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "rabbit_foot.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_rabbit_foot"
+   ]
+  },
+  "output": "minecraft:rabbit_foot",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "rabbit_hide.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_rabbit_hide"
+   ]
+  },
+  "output": "minecraft:rabbit_hide",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "red_sand.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_red"
+   ]
+  },
+  "output": "minecraft:red_sand",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "red_sandstone.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_red_sandstone"
+   ]
+  },
+  "output": "minecraft:red_sandstone",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "rooted_dirt.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_rooted_dirt"
+   ]
+  },
+  "output": "minecraft:rooted_dirt",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "rotten_flesh.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_rotten_flesh"
+   ]
+  },
+  "output": "minecraft:rotten_flesh",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "salmon.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_salmon"
+   ]
+  },
+  "output": "minecraft:salmon",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "sand.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_colorless"
+   ]
+  },
+  "output": "minecraft:sand",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "sandstone.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_sandstone"
+   ]
+  },
+  "output": "minecraft:sandstone",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "shulker_shell.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_shulker_shell"
+   ]
+  },
+  "output": "minecraft:shulker_shell",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "skeleton_skull.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_skeleton_skull"
+   ]
+  },
+  "output": "minecraft:skeleton_skull",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "slime_ball.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_slime_ball"
+   ]
+  },
+  "output": "minecraft:slime_ball",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "snowball.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_snowball"
+   ]
+  },
+  "output": "minecraft:snowball",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "soul_sand.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_soul_sand"
+   ]
+  },
+  "output": "minecraft:soul_sand",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "soul_soil.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_soul_soil"
+   ]
+  },
+  "output": "minecraft:soul_soil",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "spider_eye.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_spider_eye"
+   ]
+  },
+  "output": "minecraft:spider_eye",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "spruce_log.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_spruce_log"
+   ]
+  },
+  "output": "minecraft:spruce_log",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "stone.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_stone"
+   ]
+  },
+  "output": "minecraft:stone",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "string.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_string"
+   ]
+  },
+  "output": "minecraft:string",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "terracotta.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_terracotta"
+   ]
+  },
+  "output": "minecraft:terracotta",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "tropical_fish.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_tropical_fish"
+   ]
+  },
+  "output": "minecraft:tropical_fish",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "turtle_scute.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_turtle_scute"
+   ]
+  },
+  "output": "minecraft:turtle_scute",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "warped_nylium.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_strata"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_warped_nylium"
+   ]
+  },
+  "output": "minecraft:warped_nylium",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "warped_stem.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_warped_stem"
+   ]
+  },
+  "output": "minecraft:warped_stem",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "wheat.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_plant"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_wheat"
+   ]
+  },
+  "output": "minecraft:wheat",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "white_wool.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_white_wool"
+   ]
+  },
+  "output": "minecraft:white_wool",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ },
+ {
+  "file": "wither_skeleton_skull.json",
+  "mercury": {
+   "kind": "item",
+   "items": [
+    "theurgy:mercury_shard"
+   ]
+  },
+  "salt": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_salt_creature"
+   ]
+  },
+  "sulfur": {
+   "kind": "item",
+   "items": [
+    "theurgy:alchemical_sulfur_wither_skeleton_skull"
+   ]
+  },
+  "output": "minecraft:wither_skeleton_skull",
+  "result_tag": null,
+  "output_count": 1,
+  "time": 100
+ }
+]

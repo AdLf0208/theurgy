@@ -35,8 +35,12 @@ CONTENT = ROOT
 SALTS = ["alchemical_salt", "alchemical_salt_creature", "alchemical_salt_mineral",
          "alchemical_salt_plant", "alchemical_salt_strata"]
 BLOCKS = ["calcination_oven", "pyromantic_brazier", "distiller", "liquefaction_cauldron",
-          "fermentation_vat", "digestion_vat"]
-MERCURY = ["mercury_shard"]
+          "fermentation_vat", "digestion_vat", "incubator", "incubator_mercury_vessel",
+          "incubator_salt_vessel", "incubator_sulfur_vessel"]
+# `mercury_crystal` is registered so the `theurgy:alchemical_mercuries` tag
+# (the mercury vessel's gate) holds only registered members here, like the
+# three extra category sulfurs above.
+MERCURY = ["mercury_shard", "mercury_crystal"]
 # The 284 distinct sulfurs liquefaction produces (from the generated table,
 # `tools/liquefaction_recipes.json`), in id order.
 SULFURS = sorted({entry["output"].removeprefix("theurgy:")
@@ -71,6 +75,13 @@ BLOCK_STATES = {
     # The vat has no heat: its lid `open` state (upstream defaults it open).
     "fermentation_vat": {"open": {"type": "boolean"}},
     "digestion_vat": {"open": {"type": "boolean"}},
+    # The incubator and its vessels declare no state of their own upstream
+    # (the incubator's `half`/`north`/`east`/`south`/`west` fold away with
+    # the single-block deviation; heat is read, not declared).
+    "incubator": {},
+    "incubator_mercury_vessel": {},
+    "incubator_salt_vessel": {},
+    "incubator_sulfur_vessel": {},
 }
 # Upstream: `Properties.of().mapColor(MapColor.METAL).noOcclusion()
 # .sound(SoundType.COPPER).strength(1.0f)`, and 14 light when the brazier is lit
@@ -94,6 +105,18 @@ BLOCK_PROPERTIES = {
     "digestion_vat": {"hardness": 1.0, "explosion_resistance": 1.0, "light": 0,
                       "requires_tool": False, "sounds": "minecraft:copper_block",
                       "occludes": False, "map_color": 6},
+    "incubator": {"hardness": 1.0, "explosion_resistance": 1.0, "light": 0,
+                  "requires_tool": False, "sounds": "minecraft:copper_block",
+                  "occludes": False, "map_color": 6},
+    "incubator_mercury_vessel": {"hardness": 1.0, "explosion_resistance": 1.0, "light": 0,
+                                 "requires_tool": False, "sounds": "minecraft:copper_block",
+                                 "occludes": False, "map_color": 6},
+    "incubator_salt_vessel": {"hardness": 1.0, "explosion_resistance": 1.0, "light": 0,
+                              "requires_tool": False, "sounds": "minecraft:copper_block",
+                              "occludes": False, "map_color": 6},
+    "incubator_sulfur_vessel": {"hardness": 1.0, "explosion_resistance": 1.0, "light": 0,
+                                "requires_tool": False, "sounds": "minecraft:copper_block",
+                                "occludes": False, "map_color": 6},
 }
 ITEM_TEMPLATE = "minecraft:gunpowder"
 
@@ -115,6 +138,8 @@ def carried_files():
         # item model and texture carry byte for byte.
         "assets/theurgy/models/item/mercury_shard.json",
         "assets/theurgy/textures/item/mercury_shard.png",
+        "assets/theurgy/models/item/mercury_crystal.json",
+        "assets/theurgy/textures/item/mercury_crystal.png",
         # The vat is a plain cube upstream (jar models/textures carry),
         # unlike the GeckoLib-rendered oven/distiller/cauldron bodies; its
         # open variant differs only in the top texture. The starter's flat
@@ -177,11 +202,13 @@ def content_files():
     for block in BLOCKS:
         block_doc = {
             "template": "minecraft:copper_block",
-            "state_properties": BLOCK_STATES[block],
-            # The vats default open (upstream's `OPEN` default); the rest lit=false.
-            "default_state": {"open": "true"} if "open" in BLOCK_STATES[block] else {"lit": "false"},
             "properties": dict(BLOCK_PROPERTIES[block]),
         }
+        if BLOCK_STATES[block]:
+            block_doc["state_properties"] = BLOCK_STATES[block]
+            # The vats default open (upstream's `OPEN` default); the rest lit=false.
+            block_doc["default_state"] = (
+                {"open": "true"} if "open" in BLOCK_STATES[block] else {"lit": "false"})
         if block == "pyromantic_brazier":
             # Per-state light at this pin: lit emits 14 (0.2.4), not a constant.
             block_doc["properties"].pop("light")
@@ -191,7 +218,9 @@ def content_files():
         # 26.3 item definitions. The oven and distiller bodies are GeckoLib
         # renderers upstream (their jar block models hold only a particle
         # texture), so they take the vanilla furnace placeholder like the oven.
-        model = ("minecraft:block/furnace" if block in ("calcination_oven", "distiller", "liquefaction_cauldron", "digestion_vat")
+        model = ("minecraft:block/furnace" if block in ("calcination_oven", "distiller", "liquefaction_cauldron", "digestion_vat",
+                                                       "incubator", "incubator_mercury_vessel",
+                                                       "incubator_salt_vessel", "incubator_sulfur_vessel")
                  else f"theurgy:block/{block}")
         # The vat's item model is upstream's own block model (its jar
         # `models/item/fermentation_vat.json` parent), carried above.
@@ -261,6 +290,17 @@ def content_files():
             "open=false": {"model": "minecraft:block/furnace_on"},
         }
     })
+    # The incubator and its vessels likewise take the vanilla placeholder:
+    # the incubator's jar model is a two-half Blockbench body folded to one
+    # block here, and the vessels' bodies are GeckoLib Geo renderers whose
+    # jar block model holds only a particle texture.
+    for block in ("incubator", "incubator_mercury_vessel",
+                  "incubator_salt_vessel", "incubator_sulfur_vessel"):
+        files[f"assets/theurgy/blockstates/{block}.json"] = written_json({
+            "variants": {
+                "": {"model": "minecraft:block/furnace"},
+            }
+        })
 
     for salt in SALTS:
         files[f"data/theurgy/horizon/item/{salt}.json"] = written_json({

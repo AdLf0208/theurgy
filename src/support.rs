@@ -23,6 +23,7 @@ use mod_api::{
 use crate::digestion::{self, DigestionBucketMove, DigestionStep, DigestionVat};
 use crate::distillation::{self, Distiller};
 use crate::fermentation::{self, Vat, VatBucketMove, VatStep};
+use crate::incubation::{self, IncubationStep, Incubator, VesselKind};
 use crate::liquefaction::{self, BucketMove, Cauldron, CauldronStep};
 use crate::runtime::{
     self, Brazier, Ingredient, LEVEL_ADMINS, Oven, Step, heat_sample_due, may_inspect,
@@ -42,6 +43,14 @@ pub const DISTILLER_TYPE: &str = "distiller";
 pub const CAULDRON_TYPE: &str = "liquefaction_cauldron";
 pub const VAT_TYPE: &str = "fermentation_vat";
 pub const DIGESTION_VAT_TYPE: &str = "digestion_vat";
+pub const INCUBATOR: &str = "theurgy:incubator";
+pub const MERCURY_VESSEL: &str = "theurgy:incubator_mercury_vessel";
+pub const SALT_VESSEL: &str = "theurgy:incubator_salt_vessel";
+pub const SULFUR_VESSEL: &str = "theurgy:incubator_sulfur_vessel";
+pub const INCUBATOR_TYPE: &str = "incubator";
+pub const MERCURY_VESSEL_TYPE: &str = "incubator_mercury_vessel";
+pub const SALT_VESSEL_TYPE: &str = "incubator_salt_vessel";
+pub const SULFUR_VESSEL_TYPE: &str = "incubator_sulfur_vessel";
 /// `TwoSlotItemHandlerBehaviour`: input 0, output 1.
 const INPUT: usize = 0;
 const OUTPUT: usize = 1;
@@ -62,6 +71,11 @@ const KEY_REMAINING: &str = "remainingLitTime";
 const KEY_HEAT: &str = "heatCache";
 /// The input slot's item the oven last started over on (`onContentTypeChanged`).
 const KEY_INPUT_ITEM: &str = "inputItem";
+/// The incubator's three vessel items at the last start-over
+/// (`onInputItemChanged` on any vessel's content change).
+const KEY_INCUBATOR_INPUT: &str = "incubatorInput";
+/// The incubator's one output slot is also its take slot.
+const INCUBATOR_TAKE: [usize; 1] = [0];
 
 /// The game tick an insertion last happened in, so the second use a programmatic click can
 /// deliver in that same tick does not take the item straight back out (`ctl interact`'s press
@@ -89,6 +103,10 @@ pub fn declare(r: &mut dyn Registrar) {
     let cauldron = r.block_key(CAULDRON);
     let vat = r.block_key(VAT);
     let digestion_vat = r.block_key(DIGESTION_VAT);
+    let incubator = r.block_key(INCUBATOR);
+    let mercury_vessel = r.block_key(MERCURY_VESSEL);
+    let salt_vessel = r.block_key(SALT_VESSEL);
+    let sulfur_vessel = r.block_key(SULFUR_VESSEL);
     let oven_type = r
         .block_entity_type(OVEN_TYPE)
         .blocks(&["calcination_oven"])
@@ -113,6 +131,22 @@ pub fn declare(r: &mut dyn Registrar) {
         .block_entity_type(DIGESTION_VAT_TYPE)
         .blocks(&["digestion_vat"])
         .build();
+    let incubator_type = r
+        .block_entity_type(INCUBATOR_TYPE)
+        .blocks(&["incubator"])
+        .build();
+    let mercury_vessel_type = r
+        .block_entity_type(MERCURY_VESSEL_TYPE)
+        .blocks(&["incubator_mercury_vessel"])
+        .build();
+    let salt_vessel_type = r
+        .block_entity_type(SALT_VESSEL_TYPE)
+        .blocks(&["incubator_salt_vessel"])
+        .build();
+    let sulfur_vessel_type = r
+        .block_entity_type(SULFUR_VESSEL_TYPE)
+        .blocks(&["incubator_sulfur_vessel"])
+        .build();
     // A block-entity Part is also the block's Part (the same type answers both),
     // so it is attached once, to the type; attaching it with `block_part` too
     // is refused as "attached twice" at this pin.
@@ -129,6 +163,14 @@ pub fn declare(r: &mut dyn Registrar) {
         .expect("the vat's Part attaches to the type this mod just declared");
     r.block_entity_part(&digestion_vat_type, crate::DigestionVatPart)
         .expect("the digestion vat's Part attaches to the type this mod just declared");
+    r.block_entity_part(&incubator_type, crate::IncubatorPart)
+        .expect("the incubator's Part attaches to the type this mod just declared");
+    r.block_entity_part(&mercury_vessel_type, crate::MercuryVesselPart)
+        .expect("the mercury vessel's Part attaches to the type this mod just declared");
+    r.block_entity_part(&salt_vessel_type, crate::SaltVesselPart)
+        .expect("the salt vessel's Part attaches to the type this mod just declared");
+    r.block_entity_part(&sulfur_vessel_type, crate::SulfurVesselPart)
+        .expect("the sulfur vessel's Part attaches to the type this mod just declared");
     r.block_container(&oven, oven_container());
     r.block_container(&brazier, brazier_container());
     // The distiller's combined wrapper is the oven's shape: fill the input,
@@ -149,6 +191,24 @@ pub fn declare(r: &mut dyn Registrar) {
     // same open/closed click enforcement below.
     r.block_container(&digestion_vat, vat_container());
     r.block_fluids(&digestion_vat, digestion_fluids());
+    // The incubator's own inventory is its one output slot, take-only
+    // (`PreventInsertWrapper` upstream); the inputs live in the vessels.
+    r.block_container(&incubator, incubator_container());
+    // Each vessel is a plain one-slot handler both ways, like the brazier's.
+    r.block_container(&mercury_vessel, brazier_container());
+    r.block_container(&salt_vessel, brazier_container());
+    r.block_container(&sulfur_vessel, brazier_container());
+}
+
+/// The incubator's output-only wrapper: one slot, drained but never filled.
+fn incubator_container() -> ModContainer {
+    ModContainer {
+        slots: 1,
+        faces: std::array::from_fn(|_| vec![0]),
+        inputs: vec![],
+        outputs: vec![0],
+        menu: None,
+    }
 }
 
 /// The digestion vat's tank: upstream's `WaterTank(BUCKET_VOLUME * 10)`,
@@ -677,6 +737,160 @@ pub fn digestion_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEven
             write_int(&mut event.entity.nbt, KEY_PROGRESS, 0);
         }
     }
+}
+
+/// One vessel beside an incubator, as its tick and readout see it.
+struct VesselView {
+    pos: [i32; 3],
+    item: Option<(String, u32)>,
+}
+
+/// The vessel (if any) of each kind standing horizontally beside `pos`,
+/// freshly read (`validateMultiblock` upstream re-checks its four horizontal
+/// neighbours; this port re-checks every tick instead of caching).
+fn scan_vessels(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    pos: [i32; 3],
+) -> [Option<VesselView>; 3] {
+    let mut found: [Option<VesselView>; 3] = [None, None, None];
+    for [dx, dz] in [[0, -1], [1, 0], [0, 1], [-1, 0]] {
+        let at = [pos[0] + dx, pos[1], pos[2] + dz];
+        let Some(entity) = host.block_entity(level, at) else {
+            continue;
+        };
+        let kind = match entity.kind(&*host).map(|kind| kind.id(&*host)).as_deref() {
+            Some(MERCURY_VESSEL) => VesselKind::Mercury,
+            Some(SALT_VESSEL) => VesselKind::Salt,
+            Some(SULFUR_VESSEL) => VesselKind::Sulfur,
+            _ => continue,
+        };
+        let item = entity
+            .item_slot(&*host, 0)
+            .ok()
+            .flatten()
+            .map(|stack| (stack.item().id(&*host), stack.count()));
+        let slot = match kind {
+            VesselKind::Mercury => 0,
+            VesselKind::Salt => 1,
+            VesselKind::Sulfur => 2,
+        };
+        if found[slot].is_none() {
+            found[slot] = Some(VesselView { pos: at, item });
+        }
+    }
+    found
+}
+
+/// A vessel's held stack as the pure incubation rules see it, when filled.
+fn vessel_item(view: &Option<VesselView>) -> Option<(&str, u32)> {
+    view.as_ref()
+        .and_then(|view| view.item.as_ref())
+        .filter(|(_, count)| *count > 0)
+        .map(|(id, count)| (id.as_str(), *count))
+}
+
+/// Take one item from the vessel at `at`, in its own transaction
+/// (`IncubatorCraftingBehaviour.craft` extracts one per vessel).
+fn consume_vessel(host: &mut dyn ServerHost, level: LevelRef, at: [i32; 3]) {
+    let Some(entity) = host.block_entity(level, at) else {
+        return;
+    };
+    let consumed = host.transaction(|host, tx| -> Result<(), ()> {
+        let entity = host.block_entity(level, at).ok_or(())?;
+        let stack = entity.item_slot(host, 0).map_err(|_| ())?.ok_or(())?;
+        let after = stack.shrink(1);
+        entity.set_item_slot(host, tx, 0, after).map_err(|_| ())?;
+        Ok(())
+    });
+    if consumed.is_ok() {
+        let _ = entity.set_changed(host);
+    }
+}
+
+/// `IncubatorBlockEntity.tickServer`: sample the heat below every 20 ticks,
+/// then advance only heated, with all three vessel kinds beside it filled —
+/// consuming one from each vessel on the craft.
+pub fn incubator_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+    let Some(level) = level_in_place(host) else {
+        return;
+    };
+    let pos = event.pos;
+    if event.entity.items.is_empty() {
+        event.entity.items.push(None);
+    }
+    let now = level.game_time(&*host).unwrap_or(0).max(0).unsigned_abs();
+    if heat_sample_due(now) {
+        let heated = heat_below(&*host, level, pos);
+        write_int(&mut event.entity.nbt, KEY_HEAT, i32::from(heated));
+        // `HeatConsumerBehaviour` writes `lit` only where the block has the
+        // property; the incubator declares none.
+        if level.block_property(&*host, pos, "lit").is_some() {
+            set_lit(host, level, pos, heated);
+        }
+    }
+    let heated = read_int(&event.entity.nbt, KEY_HEAT) != 0;
+    let mut incubator = Incubator {
+        progress: read_int(&event.entity.nbt, KEY_PROGRESS).clamp(0, i32::from(u16::MAX)) as u16,
+        total: read_int(&event.entity.nbt, KEY_TOTAL).clamp(0, i32::from(u16::MAX)) as u16,
+    };
+    if incubator.total == 0 {
+        incubator = Incubator::new();
+    }
+    let vessels = scan_vessels(host, level, pos);
+    let views: [&Option<VesselView>; 3] = [&vessels[0], &vessels[1], &vessels[2]];
+    // `onInputItemChanged` on any vessel: a changed trio starts over.
+    let signature = views
+        .iter()
+        .map(|view| {
+            view.as_ref()
+                .and_then(|view| view.item.as_ref())
+                .map_or("", |(id, _)| id.as_str())
+        })
+        .collect::<Vec<_>>()
+        .join("|");
+    if read_str(&event.entity.nbt, KEY_INCUBATOR_INPUT) != signature {
+        write_str(&mut event.entity.nbt, KEY_INCUBATOR_INPUT, &signature);
+        incubator.progress = 0;
+        incubator.total = incubation::INCUBATION_DEFAULT_TIME;
+    }
+    let output_id = event.entity.items[0]
+        .as_ref()
+        .map(|stack| stack.item().id(&*host));
+    let output_count = event.entity.items[0].as_ref().map_or(0, ItemStack::count);
+    let step = {
+        let host_ref: &dyn Host = &*host;
+        let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
+        incubator.tick(
+            heated,
+            vessel_item(views[0]),
+            vessel_item(views[1]),
+            vessel_item(views[2]),
+            output_id.as_deref().map(|id| (id, output_count)),
+            &in_tag,
+        )
+    };
+    if let IncubationStep::Craft(recipe) = step {
+        for view in views.iter().filter_map(|view| view.as_ref()) {
+            consume_vessel(host, level, view.pos);
+        }
+        match event.entity.items[0].as_mut() {
+            Some(stack) => {
+                let total = stack.count().saturating_add(recipe.output_count);
+                let _ = stack.set_count(total);
+            }
+            None => {
+                event.entity.items[0] = item_key(&*host, recipe.output)
+                    .and_then(|key| ItemStack::new(key, recipe.output_count));
+            }
+        }
+    }
+    write_int(
+        &mut event.entity.nbt,
+        KEY_PROGRESS,
+        i32::from(incubator.progress),
+    );
+    write_int(&mut event.entity.nbt, KEY_TOTAL, i32::from(incubator.total));
 }
 
 /// One stack as the pure fermentation rules see it: `(item id, count)`.
@@ -1482,6 +1696,73 @@ pub fn brazier_use_without_item(
     take_from(host, event.click, BRAZIER, &BRAZIER_TAKE)
 }
 
+/// The incubator with an item in hand: upstream's output is a take-only
+/// wrapper (`PreventInsertWrapper`), so nothing inserts — the click passes.
+pub fn incubator_use_item_on(
+    _host: &mut dyn ServerHost,
+    _event: &mut UseItemOnEvent<'_>,
+) -> Option<InteractionResult> {
+    None
+}
+
+/// The incubator on an empty hand: take the result
+/// (`OneSlotItemHandlerBehaviour` on the output inventory).
+pub fn incubator_use_without_item(
+    host: &mut dyn ServerHost,
+    event: &mut UseWithoutItemEvent<'_>,
+) -> Option<InteractionResult> {
+    take_from(host, event.click, INCUBATOR, &INCUBATOR_TAKE)
+}
+
+/// A vessel with an item in hand: into its one slot, onto a stack of the same
+/// item (`OneSlotItemHandlerBehaviour`). Upstream's slot also refuses items
+/// outside the vessel's tag; the port lets any item in and lets the tick
+/// decide, as the oven's input does (deviation 3 in `notes.md`): the click
+/// also runs where the engine's item tags do not answer, and a tag-gated
+/// insert would refuse every valid fill there.
+pub fn mercury_vessel_use_item_on(
+    host: &mut dyn ServerHost,
+    event: &mut UseItemOnEvent<'_>,
+) -> Option<InteractionResult> {
+    insert_into_input(host, event, MERCURY_VESSEL)
+}
+
+pub fn salt_vessel_use_item_on(
+    host: &mut dyn ServerHost,
+    event: &mut UseItemOnEvent<'_>,
+) -> Option<InteractionResult> {
+    insert_into_input(host, event, SALT_VESSEL)
+}
+
+pub fn sulfur_vessel_use_item_on(
+    host: &mut dyn ServerHost,
+    event: &mut UseItemOnEvent<'_>,
+) -> Option<InteractionResult> {
+    insert_into_input(host, event, SULFUR_VESSEL)
+}
+
+/// A vessel on an empty hand: take its held item back.
+pub fn mercury_vessel_use_without_item(
+    host: &mut dyn ServerHost,
+    event: &mut UseWithoutItemEvent<'_>,
+) -> Option<InteractionResult> {
+    take_from(host, event.click, MERCURY_VESSEL, &BRAZIER_TAKE)
+}
+
+pub fn salt_vessel_use_without_item(
+    host: &mut dyn ServerHost,
+    event: &mut UseWithoutItemEvent<'_>,
+) -> Option<InteractionResult> {
+    take_from(host, event.click, SALT_VESSEL, &BRAZIER_TAKE)
+}
+
+pub fn sulfur_vessel_use_without_item(
+    host: &mut dyn ServerHost,
+    event: &mut UseWithoutItemEvent<'_>,
+) -> Option<InteractionResult> {
+    take_from(host, event.click, SULFUR_VESSEL, &BRAZIER_TAKE)
+}
+
 // ---------------------------------------------------------------------------
 // The readouts
 // ---------------------------------------------------------------------------
@@ -1555,6 +1836,11 @@ pub fn run_command(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>
                 let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
                 digestion::recipe_for_digestion_item(&item, &in_tag)
             };
+            let incubation = {
+                let host_ref: &dyn Host = &*host;
+                let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
+                incubation::recipe_for_incubation_item(&item, &in_tag)
+            };
             feedback(
                 host,
                 match recipe {
@@ -1610,9 +1896,20 @@ pub fn run_command(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>
                                             recipe.time
                                         )
                                     }
-                                    None => format!(
-                                        "{item} has no calcination, distillation, liquefaction, fermentation or digestion recipe."
-                                    ),
+                                    None => match incubation {
+                                        Some(recipe) => format!(
+                                            "{item} incubates {} with {} and {} to {} x{} in {} ticks.",
+                                            incubation::ingredient_name(&recipe.mercury),
+                                            incubation::ingredient_name(&recipe.salt),
+                                            incubation::ingredient_name(&recipe.sulfur),
+                                            recipe.output,
+                                            recipe.output_count,
+                                            recipe.time
+                                        ),
+                                        None => format!(
+                                            "{item} has no calcination, distillation, liquefaction, fermentation, digestion or incubation recipe."
+                                        ),
+                                    },
                                 },
                             },
                         },
@@ -1655,10 +1952,15 @@ pub fn run_command(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>
                         .any(|sized| matches!(sized.ingredient, Ingredient::Tag(_)))
                 })
                 .count();
+            let inc_total = incubation::INCUBATION_RECIPES.len();
+            let inc_live = incubation::INCUBATION_RECIPES
+                .iter()
+                .filter(|recipe| !recipe.output.is_empty())
+                .count();
             feedback(
                 host,
                 format!(
-                    "{total} calcination recipes loaded, {tags} of them by tag; {dist_total} distillation recipes loaded, {dist_tags} of them by tag; {liq_total} liquefaction recipes loaded, {liq_tags} of them by tag; {ferm_total} fermentation recipes loaded, {ferm_tags} of them by tag pair; {dig_total} digestion recipes loaded, {dig_tags} of them by tag."
+                    "{total} calcination recipes loaded, {tags} of them by tag; {dist_total} distillation recipes loaded, {dist_tags} of them by tag; {liq_total} liquefaction recipes loaded, {liq_tags} of them by tag; {ferm_total} fermentation recipes loaded, {ferm_tags} of them by tag pair; {dig_total} digestion recipes loaded, {dig_tags} of them by tag; {inc_total} incubation recipes loaded, {inc_live} of them live."
                 ),
             );
             Flow::Cancel
@@ -1792,6 +2094,52 @@ fn readout(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> String 
                 solvent,
                 read_int(&data, KEY_PROGRESS),
                 read_int(&data, KEY_TOTAL),
+                level.game_time(&*host).unwrap_or(0)
+            )
+        }
+        Some(INCUBATOR) => {
+            let vessels = scan_vessels(host, level, pos);
+            let vessel_text = |view: &Option<VesselView>| match view {
+                Some(view) => match view.item.as_ref() {
+                    Some((id, count)) => format!("{id} x{count}"),
+                    None => "empty".to_owned(),
+                },
+                None => "none".to_owned(),
+            };
+            let output = entity.item_slot(&*host, 0).ok().flatten();
+            format!(
+                "Incubator at {pos:?}: mercury {}, salt {}, sulfur {}, output {}, progress {}/{}, heatCache {}, t={}",
+                vessel_text(&vessels[0]),
+                vessel_text(&vessels[1]),
+                vessel_text(&vessels[2]),
+                slot_text(&*host, output.as_ref()),
+                read_int(&data, KEY_PROGRESS),
+                read_int(&data, KEY_TOTAL),
+                read_int(&data, KEY_HEAT),
+                level.game_time(&*host).unwrap_or(0)
+            )
+        }
+        Some(MERCURY_VESSEL) => {
+            let input = entity.item_slot(&*host, 0).ok().flatten();
+            format!(
+                "Incubator Mercury Vessel at {pos:?}: input {}, t={}",
+                slot_text(&*host, input.as_ref()),
+                level.game_time(&*host).unwrap_or(0)
+            )
+        }
+        Some(SALT_VESSEL) => {
+            let input = entity.item_slot(&*host, 0).ok().flatten();
+            format!(
+                "Incubator Salt Vessel at {pos:?}: input {}, t={}",
+                slot_text(&*host, input.as_ref()),
+                level.game_time(&*host).unwrap_or(0)
+            )
+        }
+        Some(SULFUR_VESSEL) => {
+            let input = entity.item_slot(&*host, 0).ok().flatten();
+            format!(
+                "Incubator Sulfur Vessel at {pos:?}: input {}, t={}",
+                slot_text(&*host, input.as_ref()),
                 level.game_time(&*host).unwrap_or(0)
             )
         }

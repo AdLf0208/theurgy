@@ -25,6 +25,9 @@ PATTERNS = {
     "input3": r"input3 ([a-z0-9_:]+) x(\d+)",
     "output": r"output ([a-z0-9_:]+) x(\d+)",
     "solvent": r"solvent ([a-z0-9_:]+) x(\d+)",
+    "mercury": r"mercury ([a-z0-9_:]+) x(\d+)",
+    "salt": r"salt ([a-z0-9_:]+) x(\d+)",
+    "sulfur": r"sulfur ([a-z0-9_:]+) x(\d+)",
     "progress": r"progress (\d+)/(\d+)",
     "heat": r"heatCache (\d+)",
     "fuel": r"fuel ([a-z0-9_:]+) x(\d+)",
@@ -34,6 +37,8 @@ PATTERNS = {
 FIELDS = ["ok", "station", "lit", "open", "input", "input_count",
           "input2", "input2_count", "input3", "input3_count",
           "output", "output_count",
+          "mercury", "mercury_count", "salt", "salt_count",
+          "sulfur", "sulfur_count",
           "solvent", "solvent_mb",
           "progress", "total", "heat", "fuel", "fuel_count", "remaining", "t"]
 
@@ -52,6 +57,14 @@ def main():
         out["station"] = "vat"
     elif line.startswith("Digestion Vat at "):
         out["station"] = "digestion_vat"
+    elif line.startswith("Incubator at "):
+        out["station"] = "incubator"
+    elif line.startswith("Incubator Mercury Vessel at "):
+        out["station"] = "mercury_vessel"
+    elif line.startswith("Incubator Salt Vessel at "):
+        out["station"] = "salt_vessel"
+    elif line.startswith("Incubator Sulfur Vessel at "):
+        out["station"] = "sulfur_vessel"
     elif line.startswith("Pyromantic Brazier at "):
         out["station"] = "brazier"
     else:
@@ -66,7 +79,8 @@ def main():
         if name == "solvent":
             out["solvent"] = groups[0]
             out["solvent_mb"] = groups[1]
-        elif name in ("input", "input2", "input3", "output", "fuel"):
+        elif name in ("input", "input2", "input3", "output", "fuel",
+                      "mercury", "salt", "sulfur"):
             out[name] = groups[0]
             out[f"{name}_count"] = groups[1]
         elif name == "progress":
