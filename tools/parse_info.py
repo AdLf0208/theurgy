@@ -89,6 +89,8 @@ def main():
         out["station"] = "result_pedestal"
     elif line.startswith("Sal Ammoniac Accumulator at "):
         out["station"] = "accumulator"
+    elif line.startswith("Sal Ammoniac Tank at "):
+        out["station"] = "sal_ammoniac_tank"
     else:
         print("ok=0")
         return

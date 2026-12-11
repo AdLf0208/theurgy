@@ -31,7 +31,9 @@ sulfur from the vessel beside it — reformation (0.2.10, below) adds the
 reformation array: source/target/result pedestals linked to a sulfuric flux
 emitter fed by a mercury catalyst, all 631 jar recipes and the catalyst's
 2 catalysation recipes — and accumulation (0.2.11, below) adds the sal
-ammoniac accumulator and all 4 jar recipes, the last process family.
+ammoniac accumulator and all 4 jar recipes, the last process family —
+and the sal ammoniac tank (0.2.12, below) completes that family's
+topology: the tank below the accumulator, into which the result pushes.
 The gap list below is the rest of the mod.
 
 ## Class + tier and the approach
@@ -183,11 +185,12 @@ The gap list below is the rest of the mod.
   mercury crystal registered in 0.2.9 so the mercuries tag holds only
   registered members; sal ammoniac crystal, crystallized water and
   crystallized lava registered in 0.2.11 as accumulation's solutes.)
-- **The apparatus not carried**: sal ammoniac tank, caloric flux
-  emitter, the six logistics nodes, copper wire, sal ammoniac ores.
+- **The apparatus not carried**: caloric flux emitter, the six
+  logistics nodes, copper wire, sal ammoniac ores.
   (The three reformation pedestals, the sulfuric emitter and the
   mercury catalyst shipped in 0.2.10, below; the accumulator in 0.2.11,
-  below, with its own tank in place of the tank-below topology.)
+  below, and the sal ammoniac tank with the tank-below topology in
+  0.2.12, below — the 0.2.11 one-tank deviation is fixed there.)
 - **Heat beyond the brazier**: the Caloric Flux Emitter (remote heat over 8
   blocks, redstone-controlled) and the Capability-based heat receiver.
 - **Client half**: GeckoLib renderers (the oven's animated body, the lit rings),
@@ -1615,24 +1618,172 @@ appends this green slice to retained PR #1922.
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-port
 
+## Sal Ammoniac Tank + tank-below topology (0.2.12, 2026-12-11)
+
+The second tank, and the accumulator's real shape — upstream's, measured
+from the jar, replacing 0.2.11's recorded one-tank deviation:
+`SalAmmoniacTankBlockEntity` is `Tank(BUCKET_VOLUME * 2, e -> true)` —
+2,000 mB, **any** fluid, no tick, no item inventory, only its fluid
+handler registered (`CapabilityRegistry.registerSalAmmoniacTank`). The
+accumulator above it (`SalAmmoniacAccumulatorBlockEntity.tickServer`)
+returns before its crafting behaviour runs at all when the block below
+has no fluid handler (`hasOutputTank` asks `Capabilities.FluidHandler
+.BLOCK` below, validated on neighbour change): progress **freezes**, it
+does not reset. Each tick its `canCraft` SIMULATE-fills that output with
+the whole result and requires the entire amount accepted, else the base
+tick's `stopProcessing` resets progress. At completion `craft` fills the
+output whole, extracts one solute when the recipe names one, and drains
+the evaporant amount from its own 10-bucket tank, in that order. There
+are no per-tick pushes and no in-tank fallback: **measured jar behaviour
+wins over the 0.2.11 shape**, and the in-tank conversion is removed
+(deviation fix below). Bucket clicks on tank and accumulator share
+upstream's `OneTankFluidHandlerBehaviour`: container-to-tank then
+tank-to-container whole transfers, and sneak with an empty hand drains
+the whole tank. Evidence:
+`evidence/theurgy/saltank/jar-inventory.log` (jar
+`theurgy-1.21.1-neoforge-1.78.0.jar` `2165c808…2bc7dd`; upstream tag
+`release/v1.21.1-1.78.0`, commit `95c01bbb…`; tank shaped recipe
+`ICI/ICI/RCR` over `#c:ingots/copper`, `#c:ingots/iron`, `#c:rods/wooden`,
+loot, lang "Sal Ammoniac Tank", particle-only jar block model).
+
+**Surface verdict (grepped first, at `11cd443`; `surface-grep.log`):
+present, not blocked — no part is `blocked(<symbol>)`.**
+`Registrar::block_fluids` with `ModFluidTanks` (the vat/accumulator
+precedent), `level.capability(host, &FLUIDS, below, Some(Direction::Up))`
+(the rangedpumps neighbour-push precedent; the pin's
+`native_fluids.rs` honours the declaration's per-face inputs and accepts
+empty-or-same-fluid up to capacity in a transaction), `ResourceHandler::
+{amount,resource,capacity,insert,extract}`, a no-tick block-entity Part
+(the vessels' shape), and the parsed `/theurgy info` readout on the tank.
+
+### Code shape
+
+`src/runtime.rs` is **byte-identical** to 0.1.0 (SHA-256 `0d88a37d…`).
+The pure rules grow in `src/accumulation.rs`: `SAL_AMMONIAC_TANK_
+CAPACITY_MB` (2,000), `OutputTank::{Missing,Present}` with `accepts`
+(the whole-result `canCraft` test), `pushed_tank`, `drained_evaporant`
+(the accumulator's own tank after a craft: evaporant drained, nothing
+added), `tank_click_move` (whole-bucket fill of any fluid, drain, and
+the sneak-empty-hand `VoidAll`), `AccStep::Frozen` (no output below:
+progress kept), and the tick's new output parameter. `matching_recipe`
+drops 0.2.11's result-fits-this-tank condition — upstream's `matches`
+is evaporant+solute only, fit being the output's question — and
+`result_tank` is gone. Glue in `src/support.rs`/`src/lib.rs`: the tank
+block-entity type and `SalAmmoniacTankPart` (fluid clicks only, no
+container, no tick) with its 2,000 mB `block_fluids`; the accumulator
+tick reads the handler below each tick (contents and the capacity for
+the matched result fluid), freezes without one, stops when it refuses
+the whole result, and on the craft pushes in one transaction before
+spending solute or evaporant; sneak-empty-hand void on tank and
+accumulator alike, through the same pure rule; `/theurgy info`
+(`Sal Ammoniac Tank at … fluid …`). Content (897 files): the tank block
+(furnace placeholder, as the accumulator's), its shaped crafting recipe
+and loot table in the 26.3 dialect, its lang name. Manifest 0.2.12
+(seventeen blocks, 329 items, seventeen block-entity types).
+
+Deviations and absent parts, recorded not faked:
+
+- **Deviation fix (the 0.2.11 one-tank shape).** Upstream never
+  converts in the accumulator's own tank. This port now matches: no
+  fluid handler below freezes the tick (progress kept, crystal and
+  evaporant untouched), a full or foreign output resets progress
+  (`stopProcessing`), and the result lands below whole. A user-visible
+  consequence: an accumulator placed alone (0.2.11's working shape) now
+  does nothing until a tank stands under it, and an empty bucket draws
+  the result out of the **tank**, not the accumulator — upstream's
+  behaviour in both cases.
+- **First tank only.** The output below is read at its first tank
+  (index 0): every tank this port declares, and the Sal Ammoniac Tank,
+  has exactly one; upstream asks the whole handler. A multi-tank
+  handler below would be read at its first tank here.
+- **Atomic push.** The craft's fill runs in one transaction and a
+  short push spends nothing; upstream fills EXECUTE after simulating
+  the same handler in the same tick, so a short push cannot be
+  observed there either.
+- The tank's and accumulator's GeckoLib bodies/renderers, bubble
+  particles and tooltips are not ported (furnace placeholder, as the
+  other GeckoLib bodies').
+
+### Coverage
+
+| Family | State | Proof |
+|---|---|---|
+| water + crystal → sal ammoniac 1000 mB **in the tank below** | tested | unit `the_evaporant_drains_and_the_result_pushes_below`, `no_output_tank_freezes_progress`; in game phase O (parsed info on the tank: `Sal Ammoniac Tank at [202, 101, 10]: fluid theurgy:sal_ammoniac x1000`; accumulator solute empty, fluid empty — evaporant drained, crystal spent) |
+| water alone → sal ammoniac 100 mB below | tested | unit `water_alone_makes_100_mb_of_sal_ammoniac`; in game phase O second rig (parsed tank info `x100`, accumulator drained) |
+| crystallized water/lava → water/lava 1000 mB below | unit-tested, generator-carried | `crystallized_solutes_make_their_fluid_with_no_evaporant`, `the_evaporant_drains_and_the_result_pushes_below` (no evaporant: own tank untouched) |
+| no tank below (upstream gate) | tested | unit `no_output_tank_freezes_progress` (progress frozen at 50 across 120 tankless ticks, resumes after); in game phase O third rig on stone: crystal + water kept, progress 0 after 180 ticks |
+| full/foreign output backpressure | unit-tested | `a_full_or_foreign_output_tank_stops_progress` (500 mB room and lava below both reset progress to 0; exact-fit 1000+1000 accepts) |
+| dry control (crystal, no evaporant, tank present) | tested | in game phase O: 180 ticks, crystal kept, both tanks empty, progress 0; unit `dry_and_wrong_contents_never_match` |
+| tank bucket drain / fill | tested (drain in game; fill unit) | in game phase O: one empty bucket on the tank draws `theurgy:sal_ammoniac_bucket` (inventory 0 -> 1), tank empty; unit `the_tank_takes_whole_buckets_of_any_fluid` (any-fluid fill incl. lava, foreign/top-up refusals) |
+| sneak-empty-hand void (tank and accumulator) | unit-tested pure rule | `the_tank_takes_whole_buckets_of_any_fluid` (`VoidAll`); glue not exercised in the e2e leg |
+| tank block + crafting recipe + loot | tested | in game phase A/O (given, placed under/over the accumulator, read back); crafting/loot dialect-checked (37 files) |
+| eight-process regressions | tested | in game phases A–N unchanged in the same run (calcination, distillation, liquefaction, fermentation, digestion, incubation, reformation, accumulation) |
+
+Not ported (unchanged gaps): the tank's GeckoLib rendering, the
+accumulator's bubble particles and tooltips, multi-tank handlers below
+(first-tank read, above), the remaining apparatus in the gap list.
+
+### Verification (0.2.12, pin `11cd443`)
+
+TDD red first: `cargo-test-red.log` — 9 passed, 4 failures
+(`no_output_tank_freezes_progress`, `a_full_or_foreign_output_tank_
+stops_progress`, `the_evaporant_drains_and_the_result_pushes_below`,
+`the_tank_takes_whole_buckets_of_any_fluid` against the stubs; a first
+red attempt died on a stub signature typo, kept as
+`cargo-test-red-compile.log`). Green: **94 passed** (91 previous + 3 new
+gate/tank tests; the 0.2.11 `result_tank` test replaced by the
+drain/push test). Ladder ran in `build-slot.sh` leases with
+`BUILD_LOCAL=1` scoped to the unit/clippy/fmt/package steps (the steps
+prior slices scoped local; the package step also set
+`HORIZON_SDK_BASE`); in-game legs via `ports/tools/launcher-game.sh run
+theurgy` (scoped launcher step, its own slot lease; `BUILD_LOCAL` unset
+there; the default leg ran `--rebuild`).
+
+| Step | Result | Evidence |
+|---|---|---|
+| `cargo test --offline` | **94 passed; 0 failed**, `TEST_EXIT:0` (re-run on final code `TEST2_EXIT:0`) | `evidence/theurgy/saltank/sdk-test-final.log`, `sdk-test-final2.log` |
+| `cargo clippy --all-targets --offline -- -D warnings` | `CLIPPY_EXIT:0` (first pass: 2 lints fixed — `question_mark`, `unnecessary_map_or`) | `…/sdk-clippy-final.log` |
+| `cargo fmt --check` | `FMT_EXIT:0`, `runtime.rs` sha unchanged (`0d88a37d…`) | same lease |
+| generators | `gen_recipes.py --check` (86+45+358+286+31+287+631+4 match the jar), `gen_tag_members.py --check`, `assemble_content.py --check` (897 files) — all exit 0; `check_261_dialect.py` on the tree and the delivered package (37 files ok) | `…/gen-checks.log`, `…/dialect-check.log`, `…/dialect-package.log` |
+| `cargo horizon-mod build` (twice) | byte-identical (`cmp` against the delivered bytes) | `…/sdk-package.log` |
+| `cargo horizon-mod check theurgy.hmod` | `theurgy 0.2.12 (native-mod, format native-1/11cd4438…/e59da909…, for 26.3)`, **384,184 B**, SHA-256 `53f33a8b0e13f9c47bcff8fe9956ddc118413d3d0a01fc75ab29521f2aaddd00`, exit 0 | same |
+| `cargo horizon-mod fits theurgy.hmod --build 11cd443` | `11cd443  made for`, `FITS_EXIT:0` (`HORIZON_SDK_BASE` set) | same |
+| `verify-sdk-package.py theurgy` | **1/1**, exit 0 (915 entries, runtime byte-identical) | `…/verify-sdk-package.log` |
+| `tools/e2e.sh` (default) | **PASS** + `EXIT:0` — phases A–N unchanged (calcination, distillation, liquefaction, fermentation, digestion, incubation and reformation regressions all green in the same run); O: tank+accumulator rig — dry control 180 ticks at progress 0 with both tanks empty, water bucket fills the accumulator to `minecraft:water x1000`, then parsed info on the **tank below** reads `fluid theurgy:sal_ammoniac x1000` with the accumulator's evaporant drained and the crystal spent; one empty bucket on the tank draws the bucket back out (inventory 0 -> 1); water alone at a second rig reads `x100` in its tank below; a tankless accumulator on stone keeps crystal+water at progress 0 for 180 ticks (upstream gate) | `…/e2e-default.log` (one phase-O echo line reads `tank below  x` — the script echoed fields the accumulator info had just overwritten; the parsed tank lines above it are the assertion evidence, and the echo is fixed in the script) |
+| `tools/e2e.sh` `SELFTEST=1` | **FAIL** + `EXIT:1` (fails at E's flipped count, `expected 8` got 9; O's tank expectations flip in the script too) | `…/e2e-selftest.log` |
+| `python3 ports/tools/check-slice.py theurgy --strict` | exit 0 | run in session |
+| `python3 ports/tools/check-e2e-logs.py theurgy --strict` | exit 0 | run in session |
+| `python3 ports/tools/check-skills.py --notes ports/theurgy --strict` | `SKILLS GATE: PASS`, exit 0 | run in session |
+
+Package 0.2.12: **384,184 B**, SHA-256
+`53f33a8b0e13f9c47bcff8fe9956ddc118413d3d0a01fc75ab29521f2aaddd00`
+(delivered at `ports/theurgy/theurgy.hmod`; the in-game legs ran on
+these exact bytes via the `--rebuild` export). Mininaut PR #1 was
+reference only; no code was copied — the gate, push and tank are
+derived from the 1.78.0 jar in this port's style, and `runtime.rs`
+did not move. No publishing here, per the brief: the orchestrator
+appends this green slice to retained PR #1922.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-port
+
 ## Next slice
 
-**Sal Ammoniac Tank + the tank-below topology** — gap lines ("The
-apparatus not carried": sal ammoniac tank; the 0.2.11 one-tank deviation
-above): ship `theurgy:sal_ammoniac_tank` (2 buckets upstream,
-`SalAmmoniacTankBlockEntity`'s `Tank(BUCKET_VOLUME * 2)`, any fluid) as a
-bucket-clicked fluid block with `/theurgy info`, and when an accumulator
-stands on one, push the craft result into the tank below through the
-`horizon:fluids` capability (`level.capability(host, &FLUIDS, below, …)`
-insert in the craft transaction — the surface the bucket clicks already
-prove, grepped first; stopping `blocked(<symbol>)` if a neighbour insert
-does not persist), keeping the evaporant in the accumulator's own tank
-and the no-tank behaviour of 0.2.11 as the fallback. Tier fit: the same
-machines-shaped slice as the vats, closing the last recorded topology
-deviation of the process set. In-game assertion: accumulator on the new
-tank, water + crystal in, tick to completion, and parsed
-`/theurgy info` on the tank below reads `theurgy:sal_ammoniac x1000`
-with the accumulator's evaporant drained and the crystal spent — with
-the no-tank control (0.2.11 behaviour at a second accumulator) and
-regressions for all eight processes in the same run, and a `SELFTEST=1`
-leg ending `FAIL` + `EXIT:1`.
+**Caloric Flux Emitter — remote heat** — gap line ("Heat beyond the
+brazier": the Caloric Flux Emitter, remote heat over 8 blocks,
+redstone-controlled, and the Capability-based heat receiver): re-derive
+the emitter from the jar first (block/item ids, its flux store and
+capacity, push range/rate, its redstone gate, and how a heat consumer
+recognises it), then ship `theurgy:caloric_flux_emitter` as a declared
+block entity whose heat the oven/distiller/cauldron/incubator already
+sample — the port's `heat_below` reads only a lit brazier directly
+below, so the slice replaces that single-source read with the jar's
+provider check (surfaced first; `blocked(<symbol>)` per absent part).
+Tier fit: the same machines-shaped slice as the brazier/oven pair,
+closing the last heat-source gap of the shipped processes. In-game
+assertion: a lit-feed emitter 8 blocks from (not under) an oven with
+blackstone in, tick to completion, and parsed `/theurgy info` on the
+oven reads the strata salt output with `heatCache 1` and progress
+reset — with the cold control (emitter unfed/redstone-off: progress
+stays 0, input kept), a brazier-below regression, the eight process
+regressions in the same run, and a `SELFTEST=1` leg ending
+`FAIL` + `EXIT:1`.

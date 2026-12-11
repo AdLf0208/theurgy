@@ -65,6 +65,8 @@ pub const EMITTER_TYPE: &str = "sulfuric_flux_emitter";
 pub const CATALYST_TYPE: &str = "mercury_catalyst";
 pub const ACCUMULATOR: &str = "theurgy:sal_ammoniac_accumulator";
 pub const ACCUMULATOR_TYPE: &str = "sal_ammoniac_accumulator";
+pub const SAL_TANK: &str = "theurgy:sal_ammoniac_tank";
+pub const SAL_TANK_TYPE: &str = "sal_ammoniac_tank";
 /// `TwoSlotItemHandlerBehaviour`: input 0, output 1.
 const INPUT: usize = 0;
 const OUTPUT: usize = 1;
@@ -206,6 +208,11 @@ pub fn declare(r: &mut dyn Registrar) {
         .block_entity_type(ACCUMULATOR_TYPE)
         .blocks(&["sal_ammoniac_accumulator"])
         .build();
+    let sal_tank = r.block_key(SAL_TANK);
+    let sal_tank_type = r
+        .block_entity_type(SAL_TANK_TYPE)
+        .blocks(&["sal_ammoniac_tank"])
+        .build();
     // A block-entity Part is also the block's Part (the same type answers both),
     // so it is attached once, to the type; attaching it with `block_part` too
     // is refused as "attached twice" at this pin.
@@ -242,6 +249,8 @@ pub fn declare(r: &mut dyn Registrar) {
         .expect("the catalyst's Part attaches to the type this mod just declared");
     r.block_entity_part(&accumulator_type, crate::AccumulatorPart)
         .expect("the accumulator's Part attaches to the type this mod just declared");
+    r.block_entity_part(&sal_tank_type, crate::SalAmmoniacTankPart)
+        .expect("the tank's Part attaches to the type this mod just declared");
     r.block_container(&oven, oven_container());
     r.block_container(&brazier, brazier_container());
     // The distiller's combined wrapper is the oven's shape: fill the input,
@@ -283,10 +292,27 @@ pub fn declare(r: &mut dyn Registrar) {
     // own 10-bucket evaporant tank.
     r.block_container(&accumulator, brazier_container());
     r.block_fluids(&accumulator, accumulator_fluids());
+    // The tank: no item container upstream (only its fluid handler is
+    // registered); its 2-bucket tank takes any fluid.
+    r.block_fluids(&sal_tank, tank_fluids());
+}
+
+/// The tank below the accumulator: upstream's `Tank(BUCKET_VOLUME * 2)`
+/// with a validator that accepts any fluid, one fluid at a time.
+fn tank_fluids() -> ModFluidTanks {
+    let mut tanks = ModFluidTanks::default();
+    tanks.tanks = vec![
+        i32::try_from(accumulation::SAL_AMMONIAC_TANK_CAPACITY_MB)
+            .expect("the tank capacity fits an i32"),
+    ];
+    tanks.faces = std::array::from_fn(|_| vec![0]);
+    tanks.inputs = vec![0];
+    tanks.outputs = vec![0];
+    tanks
 }
 
 /// The accumulator's tank: upstream's `WaterTank(BUCKET_VOLUME * 10)`, one
-/// fluid at a time (the evaporant, or the result it becomes here).
+/// fluid at a time (the evaporant the tank validates).
 fn accumulator_fluids() -> ModFluidTanks {
     let mut tanks = ModFluidTanks::default();
     tanks.tanks = vec![
@@ -838,13 +864,18 @@ pub fn digestion_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEven
     }
 }
 
-/// `SalAmmoniacAccumulatorBlockEntity.tickServer`: no heat — the
-/// accumulator processes whenever its tank and solute match a recipe
-/// (upstream also requires the output tank below; this port's one tank
-/// replaces the evaporant with the result, a recorded deviation). A craft
-/// consumes one solute when the recipe names one and drains the
-/// evaporant, as `SalAmmoniacAccumulatorCraftingBehaviour.craft` does.
+/// `SalAmmoniacAccumulatorBlockEntity.tickServer`: no heat, but no tick
+/// at all without a fluid handler below (`getOutputTank` asks the block
+/// below; upstream's null context). The result pushes whole into that
+/// output (`canCraft` simulates the fill every tick; `craft` fills,
+/// extracts one solute when named, drains the evaporant, in that order).
+/// The output is read at its first tank, the only tank every tank this
+/// port declares (and the Sal Ammoniac Tank upstream) has.
 pub fn accumulator_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+    let Some(level) = level_in_place(host) else {
+        return;
+    };
+    let pos = event.pos;
     if event.entity.items.is_empty() {
         event.entity.items.resize(1, None);
     }
@@ -859,6 +890,47 @@ pub fn accumulator_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEv
     let solute_id = event.entity.items[0]
         .as_ref()
         .map(|stack| stack.item().id(&*host));
+    // The output tank below, as the pure tick sees it. Its capacity is
+    // asked for the matched recipe's result fluid (a handler may refuse
+    // fluids outright); with no recipe there is nothing to accept.
+    let below = [pos[0], pos[1] - 1, pos[2]];
+    let probe_result = {
+        let host_ref: &dyn Host = &*host;
+        let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
+        accumulation::matching_recipe(
+            fluid.as_ref().map(|(fluid, mb)| (fluid.as_str(), *mb)),
+            solute_id.as_deref(),
+            &in_tag,
+        )
+        .map(|recipe| recipe.result)
+    };
+    let mut contents: Option<(String, u32)> = None;
+    let output = match level.capability(host, &FLUIDS, below, Some(Direction::Up)) {
+        None => accumulation::OutputTank::Missing,
+        Some(handler) => {
+            let amount = handler.amount(host, 0);
+            if amount > 0
+                && let Some(resource) = handler.resource(host, 0)
+            {
+                let held = match resource.fluid() {
+                    FluidIdentity::Resolved(key) => Some(key.id(&*host)),
+                    FluidIdentity::Unresolved(fluid) => Some(fluid.id(&*host)),
+                    _ => None,
+                };
+                contents = held.map(|held| (held, amount));
+            }
+            let capacity_mb = probe_result
+                .and_then(|result| host.fluid_key(result))
+                .map_or(0, |key| {
+                    let resource = FluidResource::of(&FluidStack::new(key, 1));
+                    handler.capacity(host, 0, &resource)
+                });
+            accumulation::OutputTank::Present {
+                contents: contents.as_ref().map(|(fluid, mb)| (fluid.as_str(), *mb)),
+                capacity_mb,
+            }
+        }
+    };
     let step = {
         let host_ref: &dyn Host = &*host;
         let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
@@ -866,19 +938,36 @@ pub fn accumulator_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEv
             fluid.as_ref().map(|(fluid, mb)| (fluid.as_str(), *mb)),
             solute_id.as_deref(),
             &in_tag,
+            output,
         )
     };
     if let AccStep::Craft { recipe } = step {
-        if recipe.solute.is_some() {
-            decrement_slot(&mut event.entity.items[0]);
+        // `craft`, upstream's order: fill the output whole, then the
+        // solute, then the evaporant. A short push rolls back in its
+        // transaction and nothing is spent (upstream fills EXECUTE
+        // after simulating the same tank this tick; the transaction is
+        // this port's way of keeping that atomic).
+        let pushed = host.transaction(|host, tx| {
+            let handler = level
+                .capability(host, &FLUIDS, below, Some(Direction::Up))
+                .ok_or(())?;
+            let key = host.fluid_key(recipe.result).ok_or(())?;
+            let resource = FluidResource::of(&FluidStack::new(key, 1));
+            if handler.insert(host, tx, 0, &resource, recipe.result_mb) < recipe.result_mb {
+                return Err(());
+            }
+            Ok::<(), ()>(())
+        });
+        if pushed.is_ok() {
+            if recipe.solute.is_some() {
+                decrement_slot(&mut event.entity.items[0]);
+            }
+            let drained = accumulation::drained_evaporant(
+                recipe,
+                fluid.as_ref().map(|(fluid, mb)| (fluid.as_str(), *mb)),
+            );
+            write_solvent(&mut event.entity.nbt, drained);
         }
-        // `craft`: the evaporant drains and the result fluid takes its
-        // place in this tank (upstream fills the tank below instead).
-        let drained = accumulation::result_tank(
-            recipe,
-            fluid.as_ref().map(|(fluid, mb)| (fluid.as_str(), *mb)),
-        );
-        write_solvent(&mut event.entity.nbt, drained);
     }
     write_int(&mut event.entity.nbt, KEY_PROGRESS, i32::from(acc.progress));
     write_int(&mut event.entity.nbt, KEY_TOTAL, i32::from(acc.total));
@@ -2341,13 +2430,211 @@ fn accumulator_bucket_click(
     Some(swapped.is_ok())
 }
 
-/// The accumulator on an empty hand: take the solute back
+/// The accumulator on an empty hand: sneak voids its evaporant tank
+/// (upstream's shared `OneTankFluidHandlerBehaviour` runs before the item
+/// handler), otherwise take the solute back
 /// (`OneSlotItemHandlerBehaviour`).
 pub fn accumulator_use_without_item(
     host: &mut dyn ServerHost,
     event: &mut UseWithoutItemEvent<'_>,
 ) -> Option<InteractionResult> {
+    if !event.click.stack.is_some_and(|stack| stack.count() > 0)
+        && tank_void_claimed(host, event, ACCUMULATOR)
+    {
+        return Some(InteractionResult::Success);
+    }
     take_from(host, event.click, ACCUMULATOR, &ACC_TAKE)
+}
+
+/// `SalAmmoniacTankBlock.useItemOn` with an item, through upstream's
+/// fluid-only handler: a bucket goes into the tank (any fluid, whole
+/// buckets), any other fluid container through the engine's `FluidUtil`
+/// interaction, and anything else passes (the tank has no item handler).
+pub fn tank_use_item_on(
+    host: &mut dyn ServerHost,
+    event: &mut UseItemOnEvent<'_>,
+) -> Option<InteractionResult> {
+    let level = host.level(event.click.dimension.key().id())?;
+    let pos = event.click.pos;
+    let entity = host.block_entity(level, pos)?;
+    if !is_kind(&*host, entity, SAL_TANK) {
+        return None;
+    }
+    if let Some(done) = tank_bucket_click(host, event, level, pos) {
+        if done {
+            remember_insert(host, level);
+        }
+        return Some(InteractionResult::Success);
+    }
+    if let Some(player) = host.player(event.click.player) {
+        let side = Direction::ALL
+            .into_iter()
+            .find(|direction| direction.normal() == event.click.hit.face);
+        if fluid_util::interact_with_fluid_handler(host, player, event.click.hand, level, pos, side)
+        {
+            remember_insert(host, level);
+            return Some(InteractionResult::Success);
+        }
+    }
+    None
+}
+
+/// A bucket click on the tank: `Some(moved)` when the held stack is a
+/// bucket (the click is the tank's), `None` for any other held item.
+fn tank_bucket_click(
+    host: &mut dyn ServerHost,
+    event: &mut UseItemOnEvent<'_>,
+    level: LevelRef,
+    pos: [i32; 3],
+) -> Option<bool> {
+    let stack = event.click.stack?;
+    let held = stack.item().id(&*host);
+    if held != accumulation::WATER_BUCKET
+        && held != accumulation::LAVA_BUCKET
+        && held != accumulation::SAL_BUCKET
+        && held != accumulation::EMPTY_BUCKET
+    {
+        return None;
+    }
+    let side = Direction::ALL
+        .into_iter()
+        .find(|direction| direction.normal() == event.click.hit.face);
+    let tanks = level.capability(host, &FLUIDS, pos, side)?;
+    let amount = tanks.amount(host, 0);
+    let tank = if amount == 0 {
+        None
+    } else {
+        let resource = tanks.resource(host, 0)?;
+        let fluid = match resource.fluid() {
+            FluidIdentity::Resolved(key) => key.id(&*host),
+            FluidIdentity::Unresolved(fluid) => fluid.id(&*host),
+            _ => return Some(false),
+        };
+        Some((fluid, amount))
+    };
+    let mov = accumulation::tank_click_move(
+        Some(&held),
+        false,
+        tank.as_ref().map(|(fluid, mb)| (fluid.as_str(), *mb)),
+    );
+    let (fluid, fill, to) = match mov {
+        accumulation::TankBucketMove::Fill(fluid) => (fluid, true, accumulation::EMPTY_BUCKET),
+        accumulation::TankBucketMove::Drain(fluid) => (
+            fluid,
+            false,
+            if fluid == accumulation::WATER {
+                accumulation::WATER_BUCKET
+            } else if fluid == accumulation::LAVA {
+                accumulation::LAVA_BUCKET
+            } else {
+                accumulation::SAL_BUCKET
+            },
+        ),
+        accumulation::TankBucketMove::VoidAll | accumulation::TankBucketMove::Refused => {
+            return Some(false);
+        }
+    };
+    let hand = ItemPlace::PlayerHand {
+        player: event.click.player,
+        hand: event.click.hand,
+    };
+    let swapped = host.transaction(|host, tx| {
+        let key = host.fluid_key(fluid).ok_or(())?;
+        let resource = FluidResource::of(&FluidStack::new(key, 1));
+        let moved = if fill {
+            tanks.insert(host, tx, 0, &resource, accumulation::BUCKET_MB)
+        } else {
+            tanks.extract(host, tx, 0, &resource, accumulation::BUCKET_MB)
+        };
+        if moved < accumulation::BUCKET_MB {
+            return Err(());
+        }
+        let to_key = item_key(host, to).ok_or(())?;
+        let to_stack = ItemStack::new(to_key, 1).ok_or(())?;
+        if hand.exchange(host, tx, &ItemResource::of(&to_stack), 1) < 1 {
+            return Err(());
+        }
+        Ok::<(), ()>(())
+    });
+    Some(swapped.is_ok())
+}
+
+/// The tank on an empty hand: sneak voids the tank (`OneTankFluidHandler
+/// Behaviour`); a plain empty hand does nothing — the tank holds no items
+/// to take back.
+pub fn tank_use_without_item(
+    host: &mut dyn ServerHost,
+    event: &mut UseWithoutItemEvent<'_>,
+) -> Option<InteractionResult> {
+    if event.click.stack.is_some_and(|stack| stack.count() > 0) {
+        return None;
+    }
+    if tank_void_claimed(host, event, SAL_TANK) {
+        return Some(InteractionResult::Success);
+    }
+    None
+}
+
+/// Whether this empty-hand sneak click voids the tank at the click's
+/// block: the block is `id`, the player is sneaking, and the shared pure
+/// rule (`tank_click_move` on an empty hand) says void. On a claim the
+/// tank drains whole in one transaction and the tick is remembered, so
+/// a programmatic click's second use in the same tick does not void
+/// again (the vat toggle's guard).
+fn tank_void_claimed(
+    host: &mut dyn ServerHost,
+    event: &mut UseWithoutItemEvent<'_>,
+    id: &str,
+) -> bool {
+    let Some(level) = host.level(event.click.dimension.key().id()) else {
+        return false;
+    };
+    let pos = event.click.pos;
+    let Some(entity) = host.block_entity(level, pos) else {
+        return false;
+    };
+    if !is_kind(&*host, entity, id) {
+        return false;
+    }
+    if LAST_INSERT_TICK.load(Ordering::Relaxed) == level.game_time(&*host).unwrap_or(0) {
+        return false;
+    }
+    let sneaking = host
+        .player(event.click.player)
+        .and_then(|player| player.is_secondary_use_active(&*host))
+        .unwrap_or(false);
+    if !sneaking {
+        return false;
+    }
+    let data = entity.data(&*host).unwrap_or_else(Compound::new);
+    let tank = read_solvent(&data);
+    if accumulation::tank_click_move(
+        None,
+        true,
+        tank.as_ref().map(|(fluid, mb)| (fluid.as_str(), *mb)),
+    ) != accumulation::TankBucketMove::VoidAll
+    {
+        return false;
+    }
+    remember_insert(host, level);
+    void_tank(host, level, pos)
+}
+
+/// Drain the whole first tank at `pos` (`drain(Integer.MAX_VALUE)`
+/// upstream): whatever it holds goes, in one transaction.
+fn void_tank(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> bool {
+    let Some(tanks) = level.capability(host, &FLUIDS, pos, None) else {
+        return false;
+    };
+    let Some(resource) = tanks.resource(host, 0) else {
+        return false;
+    };
+    let amount = tanks.amount(host, 0);
+    if amount == 0 {
+        return false;
+    }
+    host.transaction(|host, tx| Ok::<u32, ()>(tanks.extract(host, tx, 0, &resource, amount)))
+        .is_ok_and(|moved| moved > 0)
 }
 
 /// The incubator with an item in hand: upstream's output is a take-only
@@ -3047,6 +3334,17 @@ fn readout(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> String 
                 fluid,
                 read_int(&data, KEY_PROGRESS),
                 read_int(&data, KEY_TOTAL),
+                level.game_time(&*host).unwrap_or(0)
+            )
+        }
+        Some(SAL_TANK) => {
+            let fluid = match read_solvent(&data) {
+                Some((fluid, mb)) => format!("{fluid} x{mb}"),
+                None => "empty".to_owned(),
+            };
+            format!(
+                "Sal Ammoniac Tank at {pos:?}: fluid {}, t={}",
+                fluid,
                 level.game_time(&*host).unwrap_or(0)
             )
         }

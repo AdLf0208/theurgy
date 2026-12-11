@@ -39,7 +39,7 @@ BLOCKS = ["calcination_oven", "pyromantic_brazier", "distiller", "liquefaction_c
           "incubator_salt_vessel", "incubator_sulfur_vessel",
           "reformation_source_pedestal", "reformation_target_pedestal",
           "reformation_result_pedestal", "sulfuric_flux_emitter", "mercury_catalyst",
-          "sal_ammoniac_accumulator"]
+          "sal_ammoniac_accumulator", "sal_ammoniac_tank"]
 # Accumulation's solute items (jar `ItemRegistry`: sal_ammoniac_crystal,
 # crystallized_water, crystallized_lava), registered so the accumulation
 # recipes' solutes exist and the `c:gems/sal_ammoniac` tag holds its member.
@@ -99,6 +99,8 @@ BLOCK_STATES = {
     # The accumulator declares no state of its own upstream (its jar
     # blockstate is the single variant).
     "sal_ammoniac_accumulator": {},
+    # The tank likewise: one variant, no state, only its fluid contents.
+    "sal_ammoniac_tank": {},
 }
 # Upstream: `Properties.of().mapColor(MapColor.METAL).noOcclusion()
 # .sound(SoundType.COPPER).strength(1.0f)`, and 14 light when the brazier is lit
@@ -152,6 +154,9 @@ BLOCK_PROPERTIES = {
     "sal_ammoniac_accumulator": {"hardness": 1.0, "explosion_resistance": 1.0, "light": 0,
                                  "requires_tool": False, "sounds": "minecraft:copper_block",
                                  "occludes": False, "map_color": 6},
+    "sal_ammoniac_tank": {"hardness": 1.0, "explosion_resistance": 1.0, "light": 0,
+                          "requires_tool": False, "sounds": "minecraft:copper_block",
+                          "occludes": False, "map_color": 6},
 }
 ITEM_TEMPLATE = "minecraft:gunpowder"
 
@@ -298,7 +303,7 @@ def content_files():
         model = ("minecraft:block/furnace" if block in ("calcination_oven", "distiller", "liquefaction_cauldron", "digestion_vat",
                                                        "incubator", "incubator_mercury_vessel",
                                                        "incubator_salt_vessel", "incubator_sulfur_vessel",
-                                                       "sal_ammoniac_accumulator")
+                                                       "sal_ammoniac_accumulator", "sal_ammoniac_tank")
                  else f"theurgy:block/{block}")
         # The vat's item model is upstream's own block model (its jar
         # `models/item/fermentation_vat.json` parent), carried above.
@@ -374,7 +379,7 @@ def content_files():
     # jar block model holds only a particle texture.
     for block in ("incubator", "incubator_mercury_vessel",
                   "incubator_salt_vessel", "incubator_sulfur_vessel",
-                  "sal_ammoniac_accumulator"):
+                  "sal_ammoniac_accumulator", "sal_ammoniac_tank"):
         files[f"assets/theurgy/blockstates/{block}.json"] = written_json({
             "variants": {
                 "": {"model": "minecraft:block/furnace"},

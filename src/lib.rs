@@ -553,8 +553,9 @@ impl BlockEntityPart for EmitterPart {
 }
 
 /// The sal ammoniac accumulator: one solute slot and one 10-bucket fluid
-/// tank; its tick evaporates the tank's fluid into the result fluid. The
-/// pure rule is [`accumulation::Accumulator`] over the jar's 4 accumulation
+/// tank; its tick evaporates the tank's fluid and pushes the result into
+/// the tank below (with no fluid handler below it never ticks). The pure
+/// rule is [`accumulation::Accumulator`] over the jar's 4 accumulation
 /// recipes.
 pub(crate) struct AccumulatorPart;
 
@@ -589,6 +590,38 @@ impl BlockEntityPart for AccumulatorPart {
 
     fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
         support::accumulator_tick(host, event);
+    }
+}
+
+/// The sal ammoniac tank: no slots and no tick (upstream registers only
+/// its fluid handler); its click is the shared fluid-handler behaviour,
+/// and the accumulator above pushes into it. The pure rules are
+/// [`accumulation::tank_click_move`] and the accumulator's output gate.
+pub(crate) struct SalAmmoniacTankPart;
+
+#[mod_api::horizon_part]
+impl BlockPart for SalAmmoniacTankPart {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::tank_use_item_on(host, event)
+    }
+
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::tank_use_without_item(host, event)
+    }
+}
+
+#[mod_api::horizon_part]
+impl BlockEntityPart for SalAmmoniacTankPart {
+    fn block_entity(&self, _: LevelSide, _: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
     }
 }
 
