@@ -33,7 +33,10 @@ emitter fed by a mercury catalyst, all 631 jar recipes and the catalyst's
 2 catalysation recipes — and accumulation (0.2.11, below) adds the sal
 ammoniac accumulator and all 4 jar recipes, the last process family —
 and the sal ammoniac tank (0.2.12, below) completes that family's
-topology: the tank below the accumulator, into which the result pushes.
+topology: the tank below the accumulator, into which the result pushes —
+and the caloric flux emitter (0.2.13, below) closes the heat-source gap:
+a catalyst-fed emitter keeps a linked oven/distiller/cauldron/incubator
+hot within 8 blocks, redstone-gated.
 The gap list below is the rest of the mod.
 
 ## Class + tier and the approach
@@ -185,14 +188,16 @@ The gap list below is the rest of the mod.
   mercury crystal registered in 0.2.9 so the mercuries tag holds only
   registered members; sal ammoniac crystal, crystallized water and
   crystallized lava registered in 0.2.11 as accumulation's solutes.)
-- **The apparatus not carried**: caloric flux emitter, the six
-  logistics nodes, copper wire, sal ammoniac ores.
+- **The apparatus not carried**: the six
+  logistics nodes, copper wire, sal ammoniac ores. (The caloric flux
+  emitter shipped in 0.2.13, below.)
   (The three reformation pedestals, the sulfuric emitter and the
   mercury catalyst shipped in 0.2.10, below; the accumulator in 0.2.11,
   below, and the sal ammoniac tank with the tank-below topology in
   0.2.12, below — the 0.2.11 one-tank deviation is fixed there.)
-- **Heat beyond the brazier**: the Caloric Flux Emitter (remote heat over 8
-  blocks, redstone-controlled) and the Capability-based heat receiver.
+- **Heat beyond the brazier**: the Capability-based heat receiver for
+  foreign providers (upstream's `HEAT_PROVIDER` capability; the brazier
+  below and the caloric emitter within 8 blocks are the shipped sources).
 - **Client half**: GeckoLib renderers (the oven's animated body, the lit rings),
   sounds, particles, the JEI/EMI category pages, Jade, the Hermetica book (100
   Modonomicon pages).
@@ -1766,24 +1771,133 @@ appends this green slice to retained PR #1922.
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-port
 
+## Caloric Flux Emitter — remote heat (0.2.13, 2026-12-11)
+
+Remote heat, at last: `theurgy:caloric_flux_emitter` is a mercury-flux
+store (capacity 1,000, `CaloricFluxEmitterBlockEntity.CAPACITY`) fed by
+an adjacent mercury catalyst's pushes (either neighbour direction, as
+the sulfuric emitter), which every 20 ticks — while enabled (no active
+neighbour redstone signal) and while its one linked target could craft
+(`CraftingHeatReceiver.readyToReceive`) — spends 100 stored flux to set
+that target's saved `hotUntil` to now + 120 ticks. The heat consumers
+(oven, distiller, cauldron, incubator) already sample every 20 ticks:
+heated is now a lit brazier below **or** `hotUntil > now`, so a linked
+consumer on plain stone crafts with no brazier at all. Linking is the
+port's emitter-click shape (as reformation's): click a heat consumer
+with the emitter in hand to attach it to the nearest placed emitter
+within range 8, replacing its previous target; the reformation-style
+client selection/highlighting is not ported. Two shaped crafting
+recipes (campfire and lava bucket over gold, a mercury and stones) and
+the loot table are carried in the 26.3 dialect; the jar's plain
+Blockbench body models/textures carry over. Evidence:
+`evidence/theurgy/fluxemitter/jar-inventory.log`.
+
+**Surface verdict (grepped first, at `11cd443`): present, not blocked —
+no part is `blocked(<symbol>)`.** `LevelRef::has_neighbor_signal` (the
+redstone gate), `BlockEntityRef::{data,merge_data}` (the target's
+`hotUntil` write and the link's saved target, the catalyst-push
+precedent), a declared block-entity type and Part, and walkable
+neighbour scans within 8 blocks from the consumer/emitter ticks
+(`evidence/theurgy/fluxemitter/surface-grep.log`).
+
+Deviations and recorded choices:
+
+- **Range is inclusive.** Upstream keeps a selected point only while
+  `closerThan(emitter, 8)` — squared distance *under* 64 — which drops
+  a target exactly 8 blocks away although the Hermetica book promises
+  "maximum range is 8 blocks". The port follows the book (≤ 64),
+  pinned by `caloric::tests::fed_at_eight_blocks_heats` /
+  `nine_blocks_is_out_of_range`.
+- **One linked target max** (upstream's `selectedPoints` holds one for
+  this emitter); a consumer can be heated by a linked emitter, a lit
+  brazier below, or both — brazier heat is checked first and spends no
+  flux.
+- **The emitter holds flux, not items:** no container, no item clicks
+  (an empty hand prints its status as text, as the sulfuric emitter's
+  does); `facing`/`enabled` block-state variants fold to one state,
+  the readout carrying `enabled`.
+- **Ready means could-craft-now**, recomputed from the live slots
+  (`consumer_ready`): upstream samples `couldCraftLastTick`. A consumer
+  that cannot craft is never pushed, so no flux is spent heating idle
+  apparatus.
+
+### Coverage
+
+| Family | State | Proof |
+|---|---|---|
+| fed emitter, exactly 8 blocks, not under (oven) | tested | in game phase P (parsed info: progress 79/100 at `heatCache 1`, then `output theurgy:alchemical_salt_strata x1`); unit `fed_at_eight_blocks_heats`, `push_lands_every_twenty_ticks` |
+| distance 9 / diagonal overflow | unit-tested | `nine_blocks_is_out_of_range` (9, (8,1), (5,5,4) all out) |
+| unfed emitter (flux < 100) | tested + unit | in game phase P cold control (240 ticks: blackstone kept, progress 0, `heatCache 0`, emitter `flux 0`); unit `unfed_emitter_never_pushes` |
+| redstone gate | tested + unit | in game phase P (redstone block beside the emitter: `enabled false`, oven `heatCache 0`/progress 0 with blackstone kept after the residual hot window expires, craft resumes once removed); unit `redstone_off_never_pushes` |
+| second consumer kind (distiller) | tested | in game phase P (retargeted fed emitter: distiller `heatCache 1` at progress 87/100, bread → one mercury shard) |
+| not-ready / still-hot consumer spends nothing | unit-tested | `not_ready_consumer_is_not_heated`, `still_hot_consumer_is_not_reheated`, `hot_until_gates_the_consumer_sample`, `the_jar_store_numbers` |
+| emitter block + crafting recipes + loot | tested | in game phase A/P (given, placed, linked, read back); crafting/loot dialect-checked (40 files with the package) |
+| brazier-below regressions + eight processes | tested | in game phases A–O unchanged in the same run |
+
+Not ported (unchanged gaps): the Capability-based foreign heat
+receiver (`HEAT_PROVIDER`), the emitter's client selection UI,
+highlights, projectile/particle visuals and tooltips.
+
+### Verification (0.2.13, pin `11cd443`)
+
+TDD red first (predecessor, adopted): `cargo-test-red.log` /
+`cargo-test-red2.log` / `cargo-test-red3.log` in
+`evidence/theurgy/fluxemitter/` (stub failures before the caloric
+rules). Green: **104 passed** (94 previous at 0.2.12 + 10 caloric;
+`runtime.rs` byte-identical `0d88a37d…`). The in-game leg needed three
+harness fixes after the predecessor's nine attempts, kept as
+`e2e-default-attempt*.txt`: phase P builds its rig on a fresh column
+(PX=240 — the A–O rigs at x=198..204 block its sightlines) with a
+loaded-chunk floor fill; `parse_info.py` accepts the readout's
+`enabled true` spelling; and the redstone leg powers the emitter off
+*before* reloading the blackstone and waits out the residual 120-tick
+hot window (it outlasts a 100-tick craft — attempt 12 crafted from the
+residual window). Ladder ran in `build-slot.sh` leases with
+`BUILD_LOCAL=1` scoped only to the unit/clippy/fmt/package/check steps
+(the steps prior slices scoped local; the package/check steps also set
+`HORIZON_SDK_BASE`); in-game legs via `ports/tools/launcher-game.sh
+run theurgy` (its own slot lease; `BUILD_LOCAL` unset there).
+
+| Step | Result | Evidence |
+|---|---|---|
+| `cargo test --offline` | **104 passed; 0 failed**, `TEST_EXIT:0` | `evidence/theurgy/fluxemitter/sdk-test-final.log` |
+| `cargo clippy --all-targets --offline -- -D warnings` | `CLIPPY_EXIT:0` | `…/sdk-clippy-final.log` |
+| `cargo fmt --check` | `FMT_EXIT:0`, `runtime.rs` sha unchanged (`0d88a37d…`) | `…/sdk-fmt-final.log` |
+| generators | `gen_recipes.py --check` (86+45+358+286+31+287+631+4 match the jar), `gen_tag_members.py --check`, `assemble_content.py --check` (907 files) — all exit 0; `check_261_dialect.py` on the tree and the delivered package (40 files ok) | `…/gen-checks-final.log` |
+| `cargo horizon-mod build` (twice) | byte-identical to the delivered bytes (`694b7f01…` both, `cmp`-equal sha) | `…/sdk-package2.log`; re-run in session |
+| `cargo horizon-mod check theurgy.hmod` | `theurgy 0.2.13 (native-mod, format native-1/11cd4438…/e59da909…, for 26.3)`, **393,166 B**, SHA-256 `694b7f01688aabd26a0f873e24eb80be595677fdedd3f4b61ae64b670de55474`, `CHECK_EXIT:0` | `…/sdk-check-final.log` |
+| `cargo horizon-mod fits theurgy.hmod --build 11cd443` | `11cd443  made for`, `FITS_EXIT:0` (`HORIZON_SDK_BASE` set) | same |
+| `verify-sdk-package.py theurgy` | **1/1**, exit 0 | `…/verify-sdk-package-final.log` |
+| `tools/e2e.sh` (default) | **PASS** + `EXIT:0` — phases A–O unchanged (all eight process regressions green in the same run); P: fed emitter 8 blocks from a stone-backed oven reads `heatCache 1` (progress 79/100) and crafts one strata salt, redstone gates it off and depowering resumes the craft, an unfed emitter never heats its oven (cold control), and the fed emitter retargeted heats a distiller into one mercury shard | `…/e2e-default.log` (attempts kept) |
+| `tools/e2e.sh` `SELFTEST=1` | **FAIL** + `EXIT:1` (`one packed ice gave … x9, expected 8`) | `…/e2e-selftest.log` |
+| `python3 ports/tools/check-slice.py theurgy --strict` | exit 0 | run in session |
+| `python3 ports/tools/check-e2e-logs.py theurgy --strict` | exit 0 | run in session |
+| `python3 ports/tools/check-skills.py --notes ports/theurgy --strict` | `SKILLS GATE: PASS`, exit 0 | run in session |
+
+Package 0.2.13: **393,166 B**, SHA-256
+`694b7f01688aabd26a0f873e24eb80be595677fdedd3f4b61ae64b670de55474`
+(926 entries; delivered at `ports/theurgy/theurgy.hmod`; the in-game
+legs ran on these exact bytes). Mininaut PR #1 was reference only; no
+code was copied — the store, push and sampling are derived from the
+1.78.0 jar in this port's style, and `runtime.rs` did not move. No
+publishing here, per the brief: the orchestrator appends this green
+slice to retained PR #1922.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-port
+
 ## Next slice
 
-**Caloric Flux Emitter — remote heat** — gap line ("Heat beyond the
-brazier": the Caloric Flux Emitter, remote heat over 8 blocks,
-redstone-controlled, and the Capability-based heat receiver): re-derive
-the emitter from the jar first (block/item ids, its flux store and
-capacity, push range/rate, its redstone gate, and how a heat consumer
-recognises it), then ship `theurgy:caloric_flux_emitter` as a declared
-block entity whose heat the oven/distiller/cauldron/incubator already
-sample — the port's `heat_below` reads only a lit brazier directly
-below, so the slice replaces that single-source read with the jar's
-provider check (surfaced first; `blocked(<symbol>)` per absent part).
-Tier fit: the same machines-shaped slice as the brazier/oven pair,
-closing the last heat-source gap of the shipped processes. In-game
-assertion: a lit-feed emitter 8 blocks from (not under) an oven with
-blackstone in, tick to completion, and parsed `/theurgy info` on the
-oven reads the strata salt output with `heatCache 1` and progress
-reset — with the cold control (emitter unfed/redstone-off: progress
-stays 0, input kept), a brazier-below regression, the eight process
-regressions in the same run, and a `SELFTEST=1` leg ending
-`FAIL` + `EXIT:1`.
+**Logistics nodes + copper wire** — gap line ("The apparatus not
+carried: the six logistics nodes, copper wire, sal ammoniac ores"):
+re-derive the six node ids, copper wire's rules and the fluid/item
+transfer semantics from the jar first (per-part surface verdicts,
+`blocked(<symbol>)` per absent part), then ship the node(s) and wire
+as declared block entities whose transfers the shipped tanks/vats can
+already take part in. Tier fit: the same machines tier as the tank
+slice, extending the shipped fluid topology beyond adjacency.
+In-game assertion: fill a sal ammoniac tank by bucket, connect it
+through copper wire to a logistics node beside a second tank,
+tick, and parsed `/theurgy info` on the far tank reads the moved
+fluid whole (with a disconnected control staying empty), the nine
+process regressions green in the same run, and a `SELFTEST=1` leg
+ending `FAIL` + `EXIT:1`.

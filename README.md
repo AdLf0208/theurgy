@@ -43,7 +43,7 @@ against its own pinned game build.
 ## Layout
 
 ```
-horizon-mod.toml            the only manifest: id, version 0.2.12, api 0.2, [native] pins
+horizon-mod.toml            the only manifest: id, version 0.2.13, api 0.2, [native] pins
 Cargo.toml                  one crate; the only dependency is horizon-mod-api from .horizon/sdk/
 src/lib.rs                  the one `impl Hooks` and the two block-entity Parts
 src/runtime.rs              the pure engine: 86 recipes, the oven, the brazier (17 tests)

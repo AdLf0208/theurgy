@@ -93,13 +93,21 @@
 #     bucket on the tank draws the sal ammoniac back out whole. Water
 #     alone at a second rig makes 100 mB in its tank below
 #     (`sal_ammoniac_from_water.json`).
+#  P  CALORIC: remote heat — a caloric flux emitter fed by an adjacent
+#     mercury catalyst, linked to (and exactly 8 blocks from, not under) an
+#     oven, heats it: parsed info reads heatCache 1 while progress advances
+#     and one blackstone becomes one strata salt; a redstone block beside
+#     the emitter gates it off (progress 0) until removed; an unfed emitter
+#     8 blocks from a second oven never heats it (the cold control); and a
+#     fed emitter likewise heats a distiller (bread -> one mercury shard).
 #
 # CONTROL_GAME: the same pin's unmodified game (the campaign's shared binary), for
 # the "the ids are not vanilla" leg — pass `CONTROL_GAME=` to skip it.
 # SELFTEST=1 flips E's nine to eight, H's one shard to two, J's one sulfur
 # to two, K's one niter to two, L's one rare to two, M's one slime ball
-# to two, N's one quartz sulfur to two and O's 1000 mB of sal ammoniac in
-# the tank below to 100 (it must FAIL), proving the scenario can fail.
+# to two, N's one quartz sulfur to two, O's 1000 mB of sal ammoniac in
+# the tank below to 100 and P's one strata salt to two (it must FAIL),
+# proving the scenario can fail.
 set -Eeuo pipefail
 export LC_ALL=C
 [ -z "${TH_DEBUG:-}" ] || set -x
@@ -139,6 +147,7 @@ SOURCE_PED=theurgy:reformation_source_pedestal
 TARGET_PED=theurgy:reformation_target_pedestal
 RESULT_PED=theurgy:reformation_result_pedestal
 EMITTER=theurgy:sulfuric_flux_emitter
+CALORIC=theurgy:caloric_flux_emitter
 CATALYST=theurgy:mercury_catalyst
 QUARTZ_SULFUR=theurgy:alchemical_sulfur_quartz
 ACCUMULATOR=theurgy:sal_ammoniac_accumulator
@@ -245,7 +254,7 @@ arena() {
 info() { # info X Y Z
     say "theurgy info $1 $2 $3"
     ctl wait 12 >/dev/null
-    INFO_LINE=$(ctl messages 12 | jq -r '.chat[]' | grep -m1 -E 'Calcination Oven at|Pyromantic Brazier at|Mercury Distiller at|Liquefaction Cauldron at|Fermentation Vat at|Digestion Vat at|Incubator at|Incubator Mercury Vessel at|Incubator Salt Vessel at|Incubator Sulfur Vessel at|Sulfuric Flux Emitter at|Mercury Catalyst at|Reformation Source Pedestal at|Reformation Target Pedestal at|Reformation Result Pedestal at|Sal Ammoniac Accumulator at|Sal Ammoniac Tank at' || true)
+    INFO_LINE=$(ctl messages 12 | jq -r '.chat[]' | grep -m1 -E 'Calcination Oven at|Pyromantic Brazier at|Mercury Distiller at|Liquefaction Cauldron at|Fermentation Vat at|Digestion Vat at|Incubator at|Incubator Mercury Vessel at|Incubator Salt Vessel at|Incubator Sulfur Vessel at|Sulfuric Flux Emitter at|Caloric Flux Emitter at|Mercury Catalyst at|Reformation Source Pedestal at|Reformation Target Pedestal at|Reformation Result Pedestal at|Sal Ammoniac Accumulator at|Sal Ammoniac Tank at' || true)
     [ -n "$INFO_LINE" ] || fail "no /theurgy info reply for $1 $2 $3"
     eval "$(python3 "$PORT/tools/parse_info.py" <<<"$INFO_LINE")"
     [ "${ok:-0}" = 1 ] || fail "the info line did not parse: $INFO_LINE"
@@ -379,6 +388,7 @@ ctl give "$SOURCE_PED" 1 >/dev/null
 ctl give "$TARGET_PED" 1 >/dev/null
 ctl give "$RESULT_PED" 1 >/dev/null
 ctl give "$EMITTER" 1 >/dev/null
+ctl give "$CALORIC" 1 >/dev/null
 ctl give "$CATALYST" 1 >/dev/null
 ctl give "$QUARTZ_SULFUR" 1 >/dev/null
 ctl give "$GEMS_COMMON_NITER" 1 >/dev/null
@@ -396,7 +406,7 @@ ctl inventory | jq -e --arg a "$OVEN" --arg b "$BRAZIER" --arg c "$STRATA" \
     --arg q "$SOURCE_PED" --arg r "$TARGET_PED" --arg s "$RESULT_PED" \
     --arg t "$EMITTER" --arg u "$CATALYST" --arg v "$QUARTZ_SULFUR" \
     --arg w "$GEMS_COMMON_NITER" --arg x "$ACCUMULATOR" --arg aa "$SAL_TANK" \
-    --arg y "$CRYSTAL" --arg z "$CRYSTALLIZED_WATER" \
+    --arg y "$CRYSTAL" --arg z "$CRYSTALLIZED_WATER" --arg ab "$CALORIC" \
     '[.hotbar[], .main[] | .item] as $ids
      | ($ids | index($a)) != null and ($ids | index($b)) != null and ($ids | index($c)) != null
        and ($ids | index($d)) != null and ($ids | index($e)) != null and ($ids | index($f)) != null
@@ -408,7 +418,7 @@ ctl inventory | jq -e --arg a "$OVEN" --arg b "$BRAZIER" --arg c "$STRATA" \
        and ($ids | index($t)) != null and ($ids | index($u)) != null and ($ids | index($v)) != null
        and ($ids | index($w)) != null and ($ids | index($x)) != null
        and ($ids | index($y)) != null and ($ids | index($z)) != null
-       and ($ids | index($aa)) != null' >/dev/null \
+       and ($ids | index($aa)) != null and ($ids | index($ab)) != null' >/dev/null \
     || fail "the theurgy ids did not register: $(ctl inventory | jq -c '[.hotbar[], .main[] | .item | select(. != null)]')"
 place_pair "$SX" 0
 info "$SX" 102 0
@@ -949,9 +959,18 @@ for z in -5 -6 -7 -9 -10 -11 -12; do
     ctl command "execute in minecraft:the_end run setblock $SX 100 $z minecraft:stone" >/dev/null
 done
 ctl wait 6 >/dev/null
-place_block "$SX" 101 -9 "$SOURCE_PED" 100
-place_block "$SX" 101 -10 "$TARGET_PED" 100
-place_block "$SX" 101 -11 "$RESULT_PED" 100
+# Re-clear each cell right before its placement: the sal ammoniac front
+# from phase L creeps back within seconds (measured in this slice's
+# attempt 7: `sal_ammoniac[level=3]` refused the result pedestal).
+for z in -9 -10 -11; do
+    ctl command "execute in minecraft:the_end run setblock $SX 101 $z minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run setblock $SX 100 $z minecraft:stone" >/dev/null
+    case $z in
+        -9) place_block "$SX" 101 -9 "$SOURCE_PED" 100 ;;
+        -10) place_block "$SX" 101 -10 "$TARGET_PED" 100 ;;
+        -11) place_block "$SX" 101 -11 "$RESULT_PED" 100 ;;
+    esac
+done
 place_block "$SX" 101 -7 "$EMITTER" 100
 hold "$EMITTER" 1
 click "$SX" 101 -9
@@ -1173,5 +1192,221 @@ info "$SX" 101 12
     || fail "the tankless accumulator converted its water to ${fluid:-none} x${fluid_mb:-0} (no tank below, no tick)"
 echo "  180 ticks tankless (crystal + water on stone): crystal and water kept, progress frozen at 0 (upstream gate)"
 
-VERDICT="PASS: an unheated oven never progresses, one coal lights the brazier and the oven follows within its 20-tick heat sample, one blackstone becomes one strata salt in 100 heated ticks, an empty hand takes the output, one packed ice is nine strata salts, two plant salts make one creature salt, one stick heats for 100 ticks before both blocks go dark, one bread becomes one mercury shard in the distiller on heat (nothing cold), 25 dirt through the dirt tag becomes one mercury shard, and one apple in sal ammoniac becomes one alchemical sulfur apple in the cauldron (nothing cold or dry), one iron sulfur and one sugar in water become one common metals niter in the closed vat (nothing open or dry), four common metals niters and one purified gold in sal ammoniac become one rare metals niter in the closed digestion vat (nothing open or dry), and a mercury shard, a creature salt and a slime sulfur beside a heated incubator become one slime ball (nothing cold or without its mercury vessel), and one gems-common niter beside a quartz target becomes one quartz sulfur in the result pedestal once a mercury catalyst has pushed flux to the linked emitter (nothing dry, source consumed, target kept), and water plus a sal ammoniac crystal in the accumulator on a sal ammoniac tank becomes 1000 mB of sal ammoniac in the tank below with the crystal spent and the evaporant drained, one empty bucket draws it back out of the tank, water alone makes 100 mB in its tank below, and with no tank below the accumulator never ticks at all"
+PX=240
+echo "== P: CALORIC — a fed emitter exactly 8 blocks away (not under) heats the oven; redstone gates it off; an unfed emitter never heats; a fed emitter heats a distiller =="
+# Attempts 1-2 fell here: during phase O's long waits an ambient mob pushed
+# the idle player off the platform's west edge (measured position
+# [195.5, -233, 13.4]), and by P's first placement the execute-in rescue
+# teleport no longer landed. Ground the player first (kill ambient mobs,
+# native tp + execute-in tp, verify by parsed state, retry), and re-ground
+# before each click group below; a probe proved the rescue lands from a
+# shallow fall (`fluxemitter/probe2.sh`).
+p_rescue() {
+    # A void fall ends on the dead screen (measured attempt 4: grounded by
+    # tp, then `ctl place` refused with "the dead screen is open"); respawn
+    # and close it before grounding.
+    ctl respawn >/dev/null 2>&1 || true
+    ctl close >/dev/null 2>&1 || true
+    ctl wait 10 >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null 2>&1 || true
+    local i pos dim
+    for i in 1 2 3 4 5 6; do
+        ctl tp $((PX - 2)).5 101 9.5 >/dev/null 2>&1 || true
+        ctl command "execute in minecraft:the_end run tp @s $((PX - 2)).5 101 9.5" >/dev/null 2>&1 || true
+        ctl wait 10 >/dev/null
+        pos=$(ctl state 2>/dev/null | jq -rc '.player.position // empty')
+        dim=$(ctl state 2>/dev/null | jq -r '.dimension // empty')
+        # Grounded = standing on the stand cell's floor (y=101, x/z within
+        # a block of the tp point; the exact point drifts after a respawn).
+        if [ "$(ctl state 2>/dev/null | jq -rc --argjson lo $((PX - 3)) --argjson hi $PX '(.player.position // []) as $p | if ($p | length) == 3 and $p[0] >= $lo and $p[0] <= $hi and $p[1] >= 100.5 and $p[1] <= 101.5 and $p[2] >= 8 and $p[2] <= 11 then "yes" else "no" end')" = yes ]; then
+            echo "  P rescue: player grounded at $pos ($dim) after $i tries" >&2
+            return 0
+        fi
+    done
+    fail "P rescue could not ground the player (last pos=$pos dim=$dim)"
+}
+# Fresh column east of the A-O rigs: phases A-O crowd x=198..204 with
+# sightline blockers (measured: phase G's oven at [202,102,8] blocks the
+# aim at the P catalyst's support from the west stand), so P builds its
+# own floor at PX and stands on it. Same relative geometry as planned.
+ctl command "execute in minecraft:the_end run tp @s $((PX - 2)).5 104 4.5" >/dev/null
+ctl wait 20 >/dev/null
+# The fills only land once the chunk is loaded (the arena() polling shape):
+# filling an unloaded chunk silently no-ops and the rescue then falls.
+for _ in $(seq 1 120); do
+    ctl wait 5 >/dev/null
+    [ "$(ctl block "$PX" 100 9 | jq -r '.loaded // false')" = true ] && break
+done
+ctl command "execute in minecraft:the_end run fill $((PX - 4)) 100 -4 $((PX + 4)) 100 14 minecraft:stone" >/dev/null
+ctl command "execute in minecraft:the_end run fill $((PX - 4)) 101 -4 $((PX + 4)) 108 14 minecraft:air" >/dev/null
+ctl wait 12 >/dev/null
+p_rescue
+# The fed rig along z=1..9 in the PX column, all on the arena floor:
+# oven on plain stone (no brazier below), the caloric emitter exactly 8
+# blocks north with its mercury catalyst beside it (the catalyst pushes
+# into any neighbouring flux store; stacking the emitter ON the catalyst
+# is refused here — measured in `fluxemitter/probe4.sh`: nothing places
+# on top of the catalyst). Clear the cells first (earlier phases' rows
+# end at z=0 and z=10).
+for z in 1 7 9; do
+    ctl command "execute in minecraft:the_end run setblock $PX 101 $z minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run setblock $PX 100 $z minecraft:stone" >/dev/null
+done
+ctl command "execute in minecraft:the_end run setblock $((PX + 1)) 101 9 minecraft:air" >/dev/null
+ctl command "execute in minecraft:the_end run setblock $((PX + 1)) 100 9 minecraft:stone" >/dev/null
+ctl wait 6 >/dev/null
+place_block "$PX" 101 1 "$OVEN" 100
+# Catalyst before emitter: placed after, the emitter blocks the aim at the
+# catalyst's support cell from the west stand (`probe4`-style sightline).
+place_block "$((PX + 1))" 101 9 "$CATALYST" 100
+place_block "$PX" 101 9 "$CALORIC" 100
+hold "$CALORIC" 1
+click "$PX" 101 1
+ctl wait 10 >/dev/null
+info "$PX" 101 9
+[ "$station" = caloric_emitter ] || fail "the caloric emitter's info did not answer for the caloric emitter"
+[ "$flux" = 0 ] || fail "the fresh caloric emitter holds flux $flux, expected 0"
+[ "$caloric_target" = "[$PX, 101, 1]" ] || fail "the caloric emitter targets $caloric_target after the link click, expected [$PX, 101, 1]: $INFO_LINE"
+[ "$enabled" = true ] || fail "the unpowered caloric emitter reads enabled=$enabled, expected true"
+echo "  caloric emitter placed at $PX,101,9 beside its catalyst, linked to the stone-backed oven 8 blocks away at $PX,101,1, flux 0"
+hold minecraft:blackstone 1
+click "$PX" 101 1
+ctl wait 10 >/dev/null
+info "$PX" 101 1
+[ "${input:-}" = "minecraft:blackstone" ] && [ "$input_count" = 1 ] \
+    || fail "the remote oven holds ${input:-none} x${input_count:-0}, expected one blackstone"
+[ "$heat" = 0 ] || fail "the unfed remote oven reads heatCache $heat before any flux, expected 0"
+[ "$progress" = 0 ] || fail "the unfed remote oven progressed to $progress before any flux"
+echo "  one blackstone clicked into the remote oven; still cold at heatCache 0"
+hold "$SHARD" 1
+click "$((PX + 1))" 101 9
+ctl wait 12 >/dev/null
+EXPECTED_STRATA=1
+if [ "$SELFTEST" = 1 ]; then
+    echo "(selftest: asserting 2 strata salts from the remote heat)"
+    EXPECTED_STRATA=2
+fi
+# Poll for the craft: the catalyst converts (40 ticks), pushes every 20,
+# the emitter needs 100 stored, spends it for 120 hot ticks, and the oven
+# samples heat every 20 and crafts in 100 heated ticks. Record heatCache 1
+# on the way: the assertion is the parsed readout, not the output alone.
+HEAT_SEEN=""
+REMOTE_CRAFTED=""
+for _ in $(seq 1 18); do
+    ctl wait 50 >/dev/null
+    info "$PX" 101 1
+    [ "$heat" = 1 ] && HEAT_SEEN=1
+    if [ -n "${output:-}" ]; then REMOTE_CRAFTED=1; break; fi
+done
+[ -n "$REMOTE_CRAFTED" ] || fail "the fed remote oven made no output in 900 ticks"
+[ -n "$HEAT_SEEN" ] || fail "the remote oven never read heatCache 1 while crafting: $INFO_LINE"
+[ "${output:-}" = "$STRATA" ] && [ "$output_count" = "$EXPECTED_STRATA" ] \
+    || fail "the remote oven's output is ${output:-none} x${output_count:-0}, expected $EXPECTED_STRATA strata salt(s)"
+echo "  fed emitter 8 blocks away: parsed info read heatCache 1 and the blackstone became $output x$output_count"
+# The redstone differential on the same rig: take the salt, power the
+# emitter off with a redstone block beside it, let the last push's 120-tick
+# hot window expire (it outlasts a 100-tick craft, so inserting first races
+# it — measured attempt 12: the gated oven crafted from the residual window),
+# reload the blackstone, and prove nothing progresses until the block is gone.
+p_rescue
+ctl wait 200 >/dev/null
+empty_hand
+click "$PX" 101 1
+ctl wait 6 >/dev/null
+info "$PX" 101 1
+[ -z "${output:-}" ] || fail "the take left ${output:-none} in the remote oven"
+ctl command "execute in minecraft:the_end run setblock $((PX - 1)) 101 9 minecraft:redstone_block" >/dev/null
+ctl wait 240 >/dev/null
+info "$PX" 101 1
+[ "$heat" = 0 ] || fail "the remote oven still reads heatCache $heat after the hot window expired (redstone control)"
+hold minecraft:blackstone 1
+click "$PX" 101 1
+ctl wait 300 >/dev/null
+info "$PX" 101 9
+[ "$enabled" = false ] || fail "the redstone-powered caloric emitter reads enabled=$enabled, expected false"
+info "$PX" 101 1
+[ "$progress" = 0 ] || fail "the redstone-gated oven progressed to $progress (redstone control)"
+[ "$heat" = 0 ] || fail "the redstone-gated oven reads heatCache $heat, expected 0 (redstone control)"
+[ "${input:-}" = "minecraft:blackstone" ] \
+    || fail "the redstone-gated oven lost its blackstone: ${input:-none} (redstone control)"
+echo "  redstone block beside the emitter: enabled false, oven progress 0 at heatCache 0, blackstone kept (redstone control)"
+ctl command "execute in minecraft:the_end run setblock $((PX - 1)) 101 9 minecraft:air" >/dev/null
+ctl wait 10 >/dev/null
+info "$PX" 101 9
+[ "$enabled" = true ] || fail "the depowered caloric emitter reads enabled=$enabled, expected true"
+REMOTE_CRAFTED=""
+for _ in $(seq 1 18); do
+    ctl wait 50 >/dev/null
+    info "$PX" 101 1
+    if [ -n "${output:-}" ]; then REMOTE_CRAFTED=1; break; fi
+done
+[ -n "$REMOTE_CRAFTED" ] || fail "the depowered remote oven made no output in 900 ticks after the redstone gate lifted"
+[ "${output:-}" = "$STRATA" ] && [ "$output_count" = 1 ] \
+    || fail "the depowered remote oven's output is ${output:-none} x${output_count:-0}, expected one strata salt"
+echo "  redstone block removed: emitter enabled again and the second blackstone became one strata salt"
+p_rescue
+# The cold control: a second oven 8 blocks from an emitter with no catalyst
+# beside it (and therefore no flux) never heats. Its emitter stands at
+# $PX,101,7, clear of the fed rig's catalyst at $((PX + 1)),101,9.
+ctl command "execute in minecraft:the_end run setblock $PX 101 -1 minecraft:air" >/dev/null
+ctl command "execute in minecraft:the_end run setblock $PX 100 -1 minecraft:stone" >/dev/null
+ctl wait 6 >/dev/null
+place_block "$PX" 101 -1 "$OVEN" 100
+place_block "$PX" 101 7 "$CALORIC" 100
+hold "$CALORIC" 1
+click "$PX" 101 -1
+ctl wait 10 >/dev/null
+info "$PX" 101 7
+[ "$station" = caloric_emitter ] || fail "the cold caloric emitter's info did not answer"
+[ "$caloric_target" = "[$PX, 101, -1]" ] || fail "the cold caloric emitter targets $caloric_target after the link click, expected [$PX, 101, -1]"
+[ "$flux" = 0 ] || fail "the cold caloric emitter holds flux $flux, expected 0"
+hold minecraft:blackstone 1
+click "$PX" 101 -1
+ctl wait 240 >/dev/null
+info "$PX" 101 -1
+[ "$progress" = 0 ] || fail "the cold-control oven progressed to $progress (cold control)"
+[ "$heat" = 0 ] || fail "the cold-control oven reads heatCache $heat, expected 0 (cold control)"
+[ "${input:-}" = "minecraft:blackstone" ] && [ -z "${output:-}" ] \
+    || fail "the cold-control oven lost its blackstone or made ${output:-none} (cold control)"
+echo "  240 ticks with an unfed emitter 8 blocks away: blackstone kept, progress 0, heatCache 0 (cold control)"
+p_rescue
+# A second consumer kind: feed the cold emitter from a catalyst beside it
+# and retarget it to a distiller on the floor at $PX,101,5.
+ctl command "execute in minecraft:the_end run setblock $PX 101 5 minecraft:air" >/dev/null
+ctl command "execute in minecraft:the_end run setblock $PX 100 5 minecraft:stone" >/dev/null
+# The second catalyst stands WEST of its emitter: from the west stand its
+# support is visible (the emitter east of it does not block the aim).
+ctl command "execute in minecraft:the_end run setblock $((PX - 1)) 101 7 minecraft:air" >/dev/null
+ctl command "execute in minecraft:the_end run setblock $((PX - 1)) 100 7 minecraft:stone" >/dev/null
+ctl wait 6 >/dev/null
+place_block "$PX" 101 5 "$DISTILLER" 100
+place_block "$((PX - 1))" 101 7 "$CATALYST" 100
+hold minecraft:bread 1
+click "$PX" 101 5
+ctl wait 10 >/dev/null
+info "$PX" 101 5
+[ "${input:-}" = "minecraft:bread" ] || fail "the remote distiller holds ${input:-none}, expected one bread"
+hold "$SHARD" 1
+click "$((PX - 1))" 101 7
+ctl wait 10 >/dev/null
+hold "$CALORIC" 1
+click "$PX" 101 5
+ctl wait 10 >/dev/null
+info "$PX" 101 7
+[ "$caloric_target" = "[$PX, 101, 5]" ] || fail "the fed caloric emitter targets $caloric_target after retargeting, expected [$PX, 101, 5]"
+HEAT_SEEN=""
+DISTILLED=""
+for _ in $(seq 1 18); do
+    ctl wait 50 >/dev/null
+    info "$PX" 101 5
+    [ "$heat" = 1 ] && HEAT_SEEN=1
+    if [ -n "${output:-}" ]; then DISTILLED=1; break; fi
+done
+[ -n "$DISTILLED" ] || fail "the remote distiller made no shard in 900 ticks"
+[ -n "$HEAT_SEEN" ] || fail "the remote distiller never read heatCache 1 while distilling: $INFO_LINE"
+[ "${output:-}" = "$SHARD" ] && [ "$output_count" = 1 ] \
+    || fail "the remote distiller's output is ${output:-none} x${output_count:-0}, expected one mercury shard"
+echo "  fed emitter retargeted to the distiller: parsed info read heatCache 1 and the bread became one mercury shard"
+
+VERDICT="PASS: an unheated oven never progresses, one coal lights the brazier and the oven follows within its 20-tick heat sample, one blackstone becomes one strata salt in 100 heated ticks, an empty hand takes the output, one packed ice is nine strata salts, two plant salts make one creature salt, one stick heats for 100 ticks before both blocks go dark, one bread becomes one mercury shard in the distiller on heat (nothing cold), 25 dirt through the dirt tag becomes one mercury shard, and one apple in sal ammoniac becomes one alchemical sulfur apple in the cauldron (nothing cold or dry), one iron sulfur and one sugar in water become one common metals niter in the closed vat (nothing open or dry), four common metals niters and one purified gold in sal ammoniac become one rare metals niter in the closed digestion vat (nothing open or dry), and a mercury shard, a creature salt and a slime sulfur beside a heated incubator become one slime ball (nothing cold or without its mercury vessel), and one gems-common niter beside a quartz target becomes one quartz sulfur in the result pedestal once a mercury catalyst has pushed flux to the linked emitter (nothing dry, source consumed, target kept), and water plus a sal ammoniac crystal in the accumulator on a sal ammoniac tank becomes 1000 mB of sal ammoniac in the tank below with the crystal spent and the evaporant drained, one empty bucket draws it back out of the tank, water alone makes 100 mB in its tank below, and with no tank below the accumulator never ticks at all, and a fed caloric flux emitter heats an oven 8 blocks away that stands on stone (parsed heatCache 1, the blackstone becomes a strata salt; a redstone block beside the emitter gates it off until removed, an unfed emitter 8 blocks away never heats its oven, and a fed emitter likewise heats a distiller into one mercury shard)"
 echo "$VERDICT"

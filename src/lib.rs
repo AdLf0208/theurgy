@@ -16,6 +16,7 @@
 //! live in [`runtime`], which holds no `mod_api` type and is unit-tested by `cargo test` alone.
 
 pub mod accumulation;
+pub mod caloric;
 pub mod digestion;
 pub mod distillation;
 pub mod fermentation;
@@ -622,6 +623,45 @@ impl BlockPart for SalAmmoniacTankPart {
 impl BlockEntityPart for SalAmmoniacTankPart {
     fn block_entity(&self, _: LevelSide, _: &mut BlockEntityEvent<'_>) -> Option<Compound> {
         Some(Compound::new())
+    }
+}
+
+/// The caloric flux emitter: no slots of its own; its tick spends stored
+/// mercury flux to keep a linked heat consumer hot within 8 blocks. The
+/// pure rules are [`caloric`]'s.
+pub(crate) struct CaloricEmitterPart;
+
+#[mod_api::horizon_part]
+impl BlockPart for CaloricEmitterPart {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::caloric_use_item_on(host, event)
+    }
+
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::caloric_use_without_item(host, event)
+    }
+}
+
+#[mod_api::horizon_part]
+impl BlockEntityPart for CaloricEmitterPart {
+    fn block_entity(&self, _: LevelSide, _: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
+    }
+
+    fn block_entity_ticks(&self, _: &dyn Host, event: &mut BlockEntityTicksEvent<'_>) {
+        event.ticks = true;
+    }
+
+    fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+        support::caloric_tick(host, event);
     }
 }
 

@@ -33,6 +33,8 @@ PATTERNS = {
     "target": r"target ([a-z0-9_:]+) x(\d+)",
     "result": r"result ([a-z0-9_:]+) x(\d+)",
     "sources": r"sources (\d+)",
+    "enabled": r"enabled[= ](\w+)",
+    "caloric_target": r"target (\[[^\]]+\]|empty)",
     "flux": r"flux (\d+)",
     "converting": r"converting (\d+)",
     "progress": r"progress (\d+)/(\d+)",
@@ -47,6 +49,7 @@ FIELDS = ["ok", "station", "lit", "open", "input", "input_count",
           "mercury", "mercury_count", "salt", "salt_count",
           "sulfur", "sulfur_count",
           "target", "target_count", "result", "result_count", "sources",
+          "enabled", "caloric_target",
           "flux", "converting",
           "solvent", "solvent_mb",
           "solute", "solute_count", "fluid", "fluid_mb",
@@ -79,6 +82,8 @@ def main():
         out["station"] = "brazier"
     elif line.startswith("Sulfuric Flux Emitter at "):
         out["station"] = "emitter"
+    elif line.startswith("Caloric Flux Emitter at "):
+        out["station"] = "caloric_emitter"
     elif line.startswith("Mercury Catalyst at "):
         out["station"] = "catalyst"
     elif line.startswith("Reformation Source Pedestal at "):

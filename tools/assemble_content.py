@@ -39,7 +39,7 @@ BLOCKS = ["calcination_oven", "pyromantic_brazier", "distiller", "liquefaction_c
           "incubator_salt_vessel", "incubator_sulfur_vessel",
           "reformation_source_pedestal", "reformation_target_pedestal",
           "reformation_result_pedestal", "sulfuric_flux_emitter", "mercury_catalyst",
-          "sal_ammoniac_accumulator", "sal_ammoniac_tank"]
+          "sal_ammoniac_accumulator", "sal_ammoniac_tank", "caloric_flux_emitter"]
 # Accumulation's solute items (jar `ItemRegistry`: sal_ammoniac_crystal,
 # crystallized_water, crystallized_lava), registered so the accumulation
 # recipes' solutes exist and the `c:gems/sal_ammoniac` tag holds its member.
@@ -101,6 +101,9 @@ BLOCK_STATES = {
     "sal_ammoniac_accumulator": {},
     # The tank likewise: one variant, no state, only its fluid contents.
     "sal_ammoniac_tank": {},
+    # The caloric emitter likewise folds its `facing`/`enabled` variants to
+    # one state here; the redstone gate is read live in its tick.
+    "caloric_flux_emitter": {},
 }
 # Upstream: `Properties.of().mapColor(MapColor.METAL).noOcclusion()
 # .sound(SoundType.COPPER).strength(1.0f)`, and 14 light when the brazier is lit
@@ -157,6 +160,9 @@ BLOCK_PROPERTIES = {
     "sal_ammoniac_tank": {"hardness": 1.0, "explosion_resistance": 1.0, "light": 0,
                           "requires_tool": False, "sounds": "minecraft:copper_block",
                           "occludes": False, "map_color": 6},
+    "caloric_flux_emitter": {"hardness": 1.0, "explosion_resistance": 1.0, "light": 0,
+                             "requires_tool": False, "sounds": "minecraft:copper_block",
+                             "occludes": False, "map_color": 6},
 }
 ITEM_TEMPLATE = "minecraft:gunpowder"
 
@@ -237,6 +243,13 @@ def carried_files():
         "assets/theurgy/textures/item/crystallized_water.png",
         "assets/theurgy/models/item/crystallized_lava.json",
         "assets/theurgy/textures/item/crystallized_lava.png",
+        # The caloric flux emitter is a plain Blockbench body upstream (no
+        # GeckoLib renderer), so its jar models, template and textures carry
+        # like the sulfuric emitter's.
+        "assets/theurgy/models/block/caloric_flux_emitter.json",
+        "assets/theurgy/models/block/caloric_flux_emitter_template.json",
+        "assets/theurgy/models/item/caloric_flux_emitter.json",
+        "assets/theurgy/textures/block/caloric_flux_emitter.png",
     ]
     return files
 
@@ -268,8 +281,15 @@ def content_files():
         for name in carried_files():
             files[name] = jar.read(name)
         lang = json.loads(jar.read("assets/theurgy/lang/en_us.json"))
+        # The caloric emitter ships two shaped variants (campfire and lava
+        # bucket), read below; every other block has its `{block}.json`.
         recipes = {name: json.loads(jar.read(f"data/theurgy/recipe/crafting/shaped/{name}.json"))
-                   for name in BLOCKS}
+                   for name in BLOCKS if name != "caloric_flux_emitter"}
+        caloric_recipes = {
+            name: json.loads(jar.read(
+                f"data/theurgy/recipe/crafting/shaped/caloric_flux_emitter_from_{name}.json"))
+            for name in ("campfire", "lava_bucket")
+        }
         loot = {name: json.loads(jar.read(f"data/theurgy/loot_table/blocks/{name}.json"))
                 for name in BLOCKS}
         solute_recipes = {
@@ -324,7 +344,12 @@ def content_files():
         # The crafting recipes in the 26.3 dialect: a jar `{"tag": "c:..."}` or
         # `{"item": "..."}` ingredient becomes the plain string form. Their
         # `c:` tags are declared below, since 26.3 ships no convention tags.
-        files[f"data/theurgy/recipe/{block}.json"] = written_json(dialect_recipe(recipes[block]))
+        if block == "caloric_flux_emitter":
+            for variant, document in caloric_recipes.items():
+                files[f"data/theurgy/recipe/caloric_flux_emitter_from_{variant}.json"] = \
+                    written_json(dialect_recipe(document))
+        else:
+            files[f"data/theurgy/recipe/{block}.json"] = written_json(dialect_recipe(recipes[block]))
 
     files["assets/theurgy/blockstates/calcination_oven.json"] = written_json({
         "variants": {
@@ -389,7 +414,7 @@ def content_files():
     # emitter's `facing` variants fold to the one state (no facing written).
     for block in ("reformation_source_pedestal", "reformation_target_pedestal",
                   "reformation_result_pedestal", "sulfuric_flux_emitter",
-                  "mercury_catalyst"):
+                  "mercury_catalyst", "caloric_flux_emitter"):
         files[f"assets/theurgy/blockstates/{block}.json"] = written_json({
             "variants": {
                 "": {"model": f"theurgy:block/{block}"},

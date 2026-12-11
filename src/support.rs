@@ -21,6 +21,7 @@ use mod_api::{
 };
 
 use crate::accumulation::{self, AccBucketMove, AccStep, Accumulator};
+use crate::caloric;
 use crate::digestion::{self, DigestionBucketMove, DigestionStep, DigestionVat};
 use crate::distillation::{self, Distiller};
 use crate::fermentation::{self, Vat, VatBucketMove, VatStep};
@@ -67,6 +68,8 @@ pub const ACCUMULATOR: &str = "theurgy:sal_ammoniac_accumulator";
 pub const ACCUMULATOR_TYPE: &str = "sal_ammoniac_accumulator";
 pub const SAL_TANK: &str = "theurgy:sal_ammoniac_tank";
 pub const SAL_TANK_TYPE: &str = "sal_ammoniac_tank";
+pub const CALORIC_EMITTER: &str = "theurgy:caloric_flux_emitter";
+pub const CALORIC_TYPE: &str = "caloric_flux_emitter";
 /// `TwoSlotItemHandlerBehaviour`: input 0, output 1.
 const INPUT: usize = 0;
 const OUTPUT: usize = 1;
@@ -107,6 +110,12 @@ const KEY_ARRAY_INPUT: &str = "arrayInput";
 /// The emitter's linked pedestal positions: `targetX/Y/Z`, `resultX/Y/Z`,
 /// `hasTarget`/`hasResult` flags, `sourceCount` and `source{i}X/Y/Z`.
 const KEY_LINK_COUNT: &str = "sourceCount";
+/// A heat consumer's emitter-set hot-until game tick
+/// (`DefaultHeatReceiver.isHotUntil`, a long tag upstream).
+const KEY_HOT_UNTIL: &str = "hotUntil";
+/// The caloric emitter's one linked target (`selectedPoints`, max one
+/// upstream): `hasCaloricTarget` plus `caloricTargetX/Y/Z`.
+const KEY_HAS_CALORIC_TARGET: &str = "hasCaloricTarget";
 
 /// The game tick an insertion last happened in, so the second use a programmatic click can
 /// deliver in that same tick does not take the item straight back out (`ctl interact`'s press
@@ -213,6 +222,11 @@ pub fn declare(r: &mut dyn Registrar) {
         .block_entity_type(SAL_TANK_TYPE)
         .blocks(&["sal_ammoniac_tank"])
         .build();
+    let caloric_emitter = r.block_key(CALORIC_EMITTER);
+    let caloric_type = r
+        .block_entity_type(CALORIC_TYPE)
+        .blocks(&["caloric_flux_emitter"])
+        .build();
     // A block-entity Part is also the block's Part (the same type answers both),
     // so it is attached once, to the type; attaching it with `block_part` too
     // is refused as "attached twice" at this pin.
@@ -251,6 +265,9 @@ pub fn declare(r: &mut dyn Registrar) {
         .expect("the accumulator's Part attaches to the type this mod just declared");
     r.block_entity_part(&sal_tank_type, crate::SalAmmoniacTankPart)
         .expect("the tank's Part attaches to the type this mod just declared");
+    r.block_entity_part(&caloric_type, crate::CaloricEmitterPart)
+        .expect("the caloric emitter's Part attaches to the type this mod just declared");
+    let _ = caloric_emitter;
     r.block_container(&oven, oven_container());
     r.block_container(&brazier, brazier_container());
     // The distiller's combined wrapper is the oven's shape: fill the input,
@@ -434,7 +451,14 @@ pub fn oven_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>
     }
     let now = level.game_time(&*host).unwrap_or(0).max(0).unsigned_abs();
     if heat_sample_due(now) {
-        let heated = heat_below(&*host, level, pos);
+        // `HeatConsumerBehaviour.isHeated`: the lit provider below first,
+        // else this consumer's own receiver hot-until (the caloric
+        // emitter's push, `caloric::is_hot`).
+        let heated = heat_below(&*host, level, pos)
+            || caloric::is_hot(
+                read_long(&event.entity.nbt, KEY_HOT_UNTIL),
+                i64::try_from(now).unwrap_or(i64::MAX),
+            );
         write_int(&mut event.entity.nbt, KEY_HEAT, i32::from(heated));
         set_lit(host, level, pos, heated);
     }
@@ -523,7 +547,14 @@ pub fn distiller_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEven
     }
     let now = level.game_time(&*host).unwrap_or(0).max(0).unsigned_abs();
     if heat_sample_due(now) {
-        let heated = heat_below(&*host, level, pos);
+        // `HeatConsumerBehaviour.isHeated`: the lit provider below first,
+        // else this consumer's own receiver hot-until (the caloric
+        // emitter's push, `caloric::is_hot`).
+        let heated = heat_below(&*host, level, pos)
+            || caloric::is_hot(
+                read_long(&event.entity.nbt, KEY_HOT_UNTIL),
+                i64::try_from(now).unwrap_or(i64::MAX),
+            );
         write_int(&mut event.entity.nbt, KEY_HEAT, i32::from(heated));
         set_lit(host, level, pos, heated);
     }
@@ -610,7 +641,14 @@ pub fn cauldron_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent
     }
     let now = level.game_time(&*host).unwrap_or(0).max(0).unsigned_abs();
     if heat_sample_due(now) {
-        let heated = heat_below(&*host, level, pos);
+        // `HeatConsumerBehaviour.isHeated`: the lit provider below first,
+        // else this consumer's own receiver hot-until (the caloric
+        // emitter's push, `caloric::is_hot`).
+        let heated = heat_below(&*host, level, pos)
+            || caloric::is_hot(
+                read_long(&event.entity.nbt, KEY_HOT_UNTIL),
+                i64::try_from(now).unwrap_or(i64::MAX),
+            );
         write_int(&mut event.entity.nbt, KEY_HEAT, i32::from(heated));
         set_lit(host, level, pos, heated);
     }
@@ -1055,7 +1093,14 @@ pub fn incubator_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEven
     }
     let now = level.game_time(&*host).unwrap_or(0).max(0).unsigned_abs();
     if heat_sample_due(now) {
-        let heated = heat_below(&*host, level, pos);
+        // `HeatConsumerBehaviour.isHeated`: the lit provider below first,
+        // else this consumer's own receiver hot-until (the caloric
+        // emitter's push, `caloric::is_hot`).
+        let heated = heat_below(&*host, level, pos)
+            || caloric::is_hot(
+                read_long(&event.entity.nbt, KEY_HOT_UNTIL),
+                i64::try_from(now).unwrap_or(i64::MAX),
+            );
         write_int(&mut event.entity.nbt, KEY_HEAT, i32::from(heated));
         // `HeatConsumerBehaviour` writes `lit` only where the block has the
         // property; the incubator declares none.
@@ -1401,18 +1446,23 @@ pub fn catalyst_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent
             let Some(entity) = host.block_entity(level, at) else {
                 continue;
             };
-            if !is_kind(&*host, entity, EMITTER) {
+            // Upstream pushes into any `MERCURY_FLUX_HANDLER` neighbour:
+            // the sulfuric emitter here, and the caloric emitter (both
+            // 1000-capacity stores).
+            let capacity = if is_kind(&*host, entity, EMITTER) {
+                reformation::EMITTER_CAPACITY
+            } else if is_kind(&*host, entity, CALORIC_EMITTER) {
+                caloric::FLUX_CAPACITY
+            } else {
                 continue;
-            }
+            };
             let Some(saved) = entity.data(&*host) else {
                 continue;
             };
-            let held = read_int(&saved, KEY_FLUX).clamp(
-                0,
-                i32::try_from(reformation::EMITTER_CAPACITY).unwrap_or(i32::MAX),
-            ) as u32;
-            let amount =
-                reformation::push_amount(catalyst.stored, held, reformation::EMITTER_CAPACITY);
+            let held = read_int(&saved, KEY_FLUX)
+                .clamp(0, i32::try_from(capacity).unwrap_or(i32::MAX))
+                as u32;
+            let amount = reformation::push_amount(catalyst.stored, held, capacity);
             if amount == 0 {
                 continue;
             }
@@ -1442,6 +1492,274 @@ pub fn catalyst_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent
         KEY_PER_TICK,
         i32::try_from(catalyst.per_tick).unwrap_or(i32::MAX),
     );
+}
+
+/// The caloric emitter's linked target from its saved compound, or `None`
+/// (`selectedPoints` upstream, written by this port's link clicks).
+fn read_caloric_target(data: &Compound) -> Option<[i32; 3]> {
+    (read_int(data, KEY_HAS_CALORIC_TARGET) != 0).then(|| {
+        [
+            read_int(data, "caloricTargetX"),
+            read_int(data, "caloricTargetY"),
+            read_int(data, "caloricTargetZ"),
+        ]
+    })
+}
+
+/// `CaloricFluxEmitterBlockEntity.tickServer`: every 20 ticks, while
+/// enabled (no neighbour redstone signal), spend 100 stored flux to keep
+/// the linked consumer hot for 120 ticks — only when that consumer could
+/// craft and is not already hot past the next slow tick. The spend lands
+/// in the consumer's saved `hotUntil` (`setHotUntil` upstream), which its
+/// 20-tick heat sample then reads.
+pub fn caloric_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+    let Some(level) = level_in_place(host) else {
+        return;
+    };
+    let pos = event.pos;
+    let now_u64 = level.game_time(&*host).unwrap_or(0).max(0).unsigned_abs();
+    if !caloric::heat_due(now_u64) {
+        return;
+    }
+    let now = i64::try_from(now_u64).unwrap_or(i64::MAX);
+    let enabled = !level.has_neighbor_signal(&*host, pos);
+    let mut flux = read_int(&event.entity.nbt, KEY_FLUX)
+        .clamp(0, i32::try_from(caloric::FLUX_CAPACITY).unwrap_or(i32::MAX))
+        as u32;
+    let Some(target) =
+        read_caloric_target(&event.entity.nbt).filter(|at| caloric::in_range(pos, *at))
+    else {
+        return;
+    };
+    let Some(entity) = host.block_entity(level, target) else {
+        return;
+    };
+    let Some(kind) = entity.kind(&*host).map(|kind| kind.id(&*host)) else {
+        return;
+    };
+    if !matches!(kind.as_str(), OVEN | DISTILLER | CAULDRON | INCUBATOR) {
+        return;
+    }
+    if !consumer_ready(host, level, target, &kind) {
+        return;
+    }
+    let saved = entity.data(&*host).unwrap_or_default();
+    let hot_until = read_long(&saved, KEY_HOT_UNTIL);
+    let Some((left, until)) = caloric::push(now, enabled, flux, true, hot_until) else {
+        return;
+    };
+    let mut patch = Compound::new();
+    write_long(&mut patch, KEY_HOT_UNTIL, until);
+    if entity.merge_data(host, patch).is_ok() {
+        flux = left;
+        write_int(
+            &mut event.entity.nbt,
+            KEY_FLUX,
+            i32::try_from(flux).unwrap_or(i32::MAX),
+        );
+    }
+}
+
+/// Whether the heat consumer at `pos` (of block id `kind`) could craft
+/// right now — upstream's `CraftingHeatReceiver.readyToReceive`
+/// (`couldCraftLastTick`): a matching recipe with its sized input, covering
+/// solvent where the cauldron needs it, the incubator's three vessels
+/// filled, and room for the whole result. Recomputed here from the live
+/// slots, as the consumer's own tick decides it each tick.
+fn consumer_ready(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], kind: &str) -> bool {
+    let Some(entity) = host.block_entity(level, pos) else {
+        return false;
+    };
+    if !is_kind(&*host, entity, kind) {
+        return false;
+    }
+    let slot = |index: u32| {
+        entity
+            .item_slot(&*host, index)
+            .ok()
+            .flatten()
+            .map(|stack| (stack.item().id(&*host), stack.count()))
+            .filter(|(_, count)| *count > 0)
+    };
+    match kind {
+        OVEN => {
+            let Some((item, held)) = slot(INPUT as u32) else {
+                return false;
+            };
+            let host_ref: &dyn Host = &*host;
+            let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
+            let Some(recipe) = runtime::recipe_for(&item, &in_tag) else {
+                return false;
+            };
+            held >= recipe.count
+                && runtime::output_fits(
+                    recipe,
+                    slot(OUTPUT as u32)
+                        .as_ref()
+                        .map(|(id, n)| (id.as_str(), *n)),
+                )
+        }
+        DISTILLER => {
+            let Some((item, held)) = slot(INPUT as u32) else {
+                return false;
+            };
+            let host_ref: &dyn Host = &*host;
+            let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
+            let Some(recipe) = distillation::recipe_for_distillation(&item, &in_tag) else {
+                return false;
+            };
+            held >= recipe.count
+                && runtime::output_fits(
+                    recipe,
+                    slot(OUTPUT as u32)
+                        .as_ref()
+                        .map(|(id, n)| (id.as_str(), *n)),
+                )
+        }
+        CAULDRON => {
+            let Some((item, _)) = slot(INPUT as u32) else {
+                return false;
+            };
+            let host_ref: &dyn Host = &*host;
+            let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
+            let Some(recipe) = liquefaction::recipe_for_liquefaction(&item, &in_tag) else {
+                return false;
+            };
+            let solvent = read_solvent(&entity.data(&*host).unwrap_or_default());
+            liquefaction::solvent_covers(
+                recipe,
+                solvent.as_ref().map(|(fluid, mb)| (fluid.as_str(), *mb)),
+            ) && liquefaction::result_fits(
+                recipe,
+                slot(OUTPUT as u32)
+                    .as_ref()
+                    .map(|(id, n)| (id.as_str(), *n)),
+            )
+        }
+        INCUBATOR => {
+            let output = slot(0);
+            let vessels = scan_vessels(host, level, pos);
+            let host_ref: &dyn Host = &*host;
+            let in_tag = |item: &str, tag: &str| in_item_tag(host_ref, item, tag);
+            incubation::matching_recipe(
+                vessel_item(&vessels[0]),
+                vessel_item(&vessels[1]),
+                vessel_item(&vessels[2]),
+                output.as_ref().map(|(id, n)| (id.as_str(), *n)),
+                &in_tag,
+            )
+            .is_some()
+        }
+        _ => false,
+    }
+}
+
+/// The nearest placed caloric emitter within [`caloric::RANGE`] of `pos`,
+/// by squared distance (this port's server-side stand-in for upstream's
+/// client selection, as the sulfuric emitter's link clicks are).
+fn nearest_caloric_emitter(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    pos: [i32; 3],
+) -> Option<[i32; 3]> {
+    let range = caloric::RANGE;
+    let mut best: Option<(i64, [i32; 3])> = None;
+    for dx in -range..=range {
+        for dy in -range..=range {
+            for dz in -range..=range {
+                let at = [pos[0] + dx, pos[1] + dy, pos[2] + dz];
+                if !caloric::in_range(pos, at) {
+                    continue;
+                }
+                let Some(entity) = host.block_entity(level, at) else {
+                    continue;
+                };
+                if !is_kind(&*host, entity, CALORIC_EMITTER) {
+                    continue;
+                }
+                let distance = i64::from(dx) * i64::from(dx)
+                    + i64::from(dy) * i64::from(dy)
+                    + i64::from(dz) * i64::from(dz);
+                if best.is_none_or(|(held, _)| distance < held) {
+                    best = Some((distance, at));
+                }
+            }
+        }
+    }
+    best.map(|(_, at)| at)
+}
+
+/// A heat consumer clicked with the caloric emitter in hand: link it as
+/// the target of the nearest placed caloric emitter in range (replacing
+/// any previous target — upstream keeps one selected point), and swallow
+/// the click so the emitter item never inserts.
+fn link_caloric(
+    host: &mut dyn ServerHost,
+    event: &mut UseItemOnEvent<'_>,
+) -> Option<InteractionResult> {
+    let level = host.level(event.click.dimension.key().id())?;
+    let pos = event.click.pos;
+    if let Some(at) = nearest_caloric_emitter(host, level, pos)
+        && let Some(entity) = host.block_entity(level, at)
+    {
+        let mut patch = Compound::new();
+        write_int(&mut patch, KEY_HAS_CALORIC_TARGET, 1);
+        write_int(&mut patch, "caloricTargetX", pos[0]);
+        write_int(&mut patch, "caloricTargetY", pos[1]);
+        write_int(&mut patch, "caloricTargetZ", pos[2]);
+        let _ = entity.merge_data(host, patch);
+    }
+    Some(InteractionResult::Success)
+}
+
+/// Whether the click's held stack is the caloric flux emitter (the link
+/// click's item, upstream's selection item).
+fn held_is_caloric(host: &dyn Host, event: &UseItemOnEvent<'_>) -> bool {
+    event
+        .click
+        .stack
+        .is_some_and(|stack| stack.count() > 0 && stack.item().id(host) == CALORIC_EMITTER)
+}
+
+/// The caloric emitter with an item in hand does nothing here (upstream
+/// shows its status on a placed-emitter right-click; the link clicks live
+/// on the heat consumers).
+pub fn caloric_use_item_on(
+    _host: &mut dyn ServerHost,
+    _event: &mut UseItemOnEvent<'_>,
+) -> Option<InteractionResult> {
+    None
+}
+
+/// The caloric emitter on an empty hand: its status, as text (upstream's
+/// outline popup has no port-side stand-in; `/theurgy info` reads more).
+pub fn caloric_use_without_item(
+    host: &mut dyn ServerHost,
+    event: &mut UseWithoutItemEvent<'_>,
+) -> Option<InteractionResult> {
+    if event.click.stack.is_some_and(|stack| stack.count() > 0) {
+        return None;
+    }
+    let level = host.level(event.click.dimension.key().id())?;
+    let pos = event.click.pos;
+    let entity = host.block_entity(level, pos)?;
+    if !is_kind(&*host, entity, CALORIC_EMITTER) {
+        return None;
+    }
+    let data = entity.data(&*host).unwrap_or_default();
+    let target = match read_caloric_target(&data) {
+        Some(at) => format!("{at:?}"),
+        None => "none".to_owned(),
+    };
+    let enabled = !level.has_neighbor_signal(&*host, pos);
+    feedback(
+        host,
+        format!(
+            "Caloric Flux Emitter at {pos:?}: flux {}, target {target}, enabled {enabled}",
+            read_int(&data, KEY_FLUX).max(0),
+        ),
+    );
+    Some(InteractionResult::Success)
 }
 
 /// The nearest placed emitter within `LINK_RANGE` of `pos`, by squared
@@ -1616,6 +1934,9 @@ pub fn oven_use_item_on(
     host: &mut dyn ServerHost,
     event: &mut UseItemOnEvent<'_>,
 ) -> Option<InteractionResult> {
+    if held_is_caloric(&*host, event) {
+        return link_caloric(host, event);
+    }
     insert_into_input(host, event, OVEN)
 }
 
@@ -1624,6 +1945,9 @@ pub fn distiller_use_item_on(
     host: &mut dyn ServerHost,
     event: &mut UseItemOnEvent<'_>,
 ) -> Option<InteractionResult> {
+    if held_is_caloric(&*host, event) {
+        return link_caloric(host, event);
+    }
     insert_into_input(host, event, DISTILLER)
 }
 
@@ -1725,6 +2049,9 @@ pub fn cauldron_use_item_on(
     let entity = host.block_entity(level, pos)?;
     if !is_kind(&*host, entity, CAULDRON) {
         return None;
+    }
+    if held_is_caloric(&*host, event) {
+        return link_caloric(host, event);
     }
     if let Some(done) = cauldron_bucket_click(host, event, level, pos) {
         if done {
@@ -2640,9 +2967,12 @@ fn void_tank(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> bool 
 /// The incubator with an item in hand: upstream's output is a take-only
 /// wrapper (`PreventInsertWrapper`), so nothing inserts — the click passes.
 pub fn incubator_use_item_on(
-    _host: &mut dyn ServerHost,
-    _event: &mut UseItemOnEvent<'_>,
+    host: &mut dyn ServerHost,
+    event: &mut UseItemOnEvent<'_>,
 ) -> Option<InteractionResult> {
+    if held_is_caloric(&*host, event) {
+        return link_caloric(host, event);
+    }
     None
 }
 
@@ -3288,6 +3618,18 @@ fn readout(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> String 
                 level.game_time(&*host).unwrap_or(0)
             )
         }
+        Some(CALORIC_EMITTER) => {
+            let target = match read_caloric_target(&data) {
+                Some(at) => format!("{at:?}"),
+                None => "empty".to_owned(),
+            };
+            format!(
+                "Caloric Flux Emitter at {pos:?}: flux {}, target {target}, enabled {}, t={}",
+                read_int(&data, KEY_FLUX).max(0),
+                !level.has_neighbor_signal(&*host, pos),
+                level.game_time(&*host).unwrap_or(0)
+            )
+        }
         Some(CATALYST) => {
             let input = entity.item_slot(&*host, 0).ok().flatten();
             format!(
@@ -3562,6 +3904,22 @@ fn write_int(nbt: &mut Compound, key: &str, value: i32) {
     nbt.insert(key.into(), Tag::Int(value));
 }
 
+/// A game-tick counter (`DefaultHeatReceiver.isHotUntil` is a long tag
+/// upstream); an int tag reads as its value, anything else as zero.
+fn read_long(nbt: &Compound, key: &str) -> i64 {
+    match nbt.get(&key.into()) {
+        Some(Tag::Long(value)) => *value,
+        Some(Tag::Int(value)) => i64::from(*value),
+        Some(Tag::Short(value)) => i64::from(*value),
+        Some(Tag::Byte(value)) => i64::from(*value),
+        _ => 0,
+    }
+}
+
+fn write_long(nbt: &mut Compound, key: &str, value: i64) {
+    nbt.insert(key.into(), Tag::Long(value));
+}
+
 /// An item id the oven remembers between ticks (`onContentTypeChanged`), `""` for an empty
 /// slot.
 fn read_str(nbt: &Compound, key: &str) -> String {
@@ -3615,6 +3973,14 @@ fn write_solvent(nbt: &mut Compound, solvent: Option<(&str, u32)>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_written_hot_until_reads_back() {
+        let mut nbt = Compound::new();
+        write_long(&mut nbt, KEY_HOT_UNTIL, 5_000_000_123);
+        assert_eq!(read_long(&nbt, KEY_HOT_UNTIL), 5_000_000_123);
+        assert_eq!(read_long(&nbt, "missing"), 0, "a missing key reads zero");
+    }
 
     #[test]
     fn a_written_counter_reads_back() {
