@@ -39,7 +39,10 @@ BLOCKS = ["calcination_oven", "pyromantic_brazier", "distiller", "liquefaction_c
           "incubator_salt_vessel", "incubator_sulfur_vessel",
           "reformation_source_pedestal", "reformation_target_pedestal",
           "reformation_result_pedestal", "sulfuric_flux_emitter", "mercury_catalyst",
-          "sal_ammoniac_accumulator", "sal_ammoniac_tank", "caloric_flux_emitter"]
+          "sal_ammoniac_accumulator", "sal_ammoniac_tank", "caloric_flux_emitter",
+          "logistics_connector_node", "logistics_item_extractor",
+          "logistics_item_inserter", "logistics_fluid_extractor",
+          "logistics_fluid_inserter"]
 # Accumulation's solute items (jar `ItemRegistry`: sal_ammoniac_crystal,
 # crystallized_water, crystallized_lava), registered so the accumulation
 # recipes' solutes exist and the `c:gems/sal_ammoniac` tag holds its member.
@@ -71,7 +74,9 @@ STARTER = ["fermentation_starter"]
 # Digestion's own product (its other 21 outputs are niters above):
 # `purified_gold`, a plain item upstream with a carried flat model/texture.
 PURIFIED = ["purified_gold"]
-ITEMS = SALTS + BLOCKS + MERCURY + SULFURS + NITERS + STARTER + PURIFIED + SOLUTES
+# The copper wire item (`ItemRegistry.COPPER_WIRE`): joins logistics blocks.
+WIRE = ["copper_wire"]
+ITEMS = SALTS + BLOCKS + MERCURY + SULFURS + NITERS + STARTER + PURIFIED + SOLUTES + WIRE
 
 BLOCK_STATES = {
     # `lit` follows the heat (upstream's `HeatConsumerBehaviour` writes it).
@@ -104,6 +109,14 @@ BLOCK_STATES = {
     # The caloric emitter likewise folds its `facing`/`enabled` variants to
     # one state here; the redstone gate is read live in its tick.
     "caloric_flux_emitter": {},
+    # The logistics blocks declare `facing` (and the leaf nodes
+    # `has_filter`) upstream; both fold away here — the facing target is
+    # this port's neighbour scan (notes.md), and filters are not ported.
+    "logistics_connector_node": {},
+    "logistics_item_extractor": {},
+    "logistics_item_inserter": {},
+    "logistics_fluid_extractor": {},
+    "logistics_fluid_inserter": {},
 }
 # Upstream: `Properties.of().mapColor(MapColor.METAL).noOcclusion()
 # .sound(SoundType.COPPER).strength(1.0f)`, and 14 light when the brazier is lit
@@ -163,6 +176,23 @@ BLOCK_PROPERTIES = {
     "caloric_flux_emitter": {"hardness": 1.0, "explosion_resistance": 1.0, "light": 0,
                              "requires_tool": False, "sounds": "minecraft:copper_block",
                              "occludes": False, "map_color": 6},
+    # The logistics blocks are strength 0.1 upstream (`BlockRegistry`);
+    # declared here as the jar says.
+    "logistics_connector_node": {"hardness": 0.1, "explosion_resistance": 0.1, "light": 0,
+                                 "requires_tool": False, "sounds": "minecraft:copper_block",
+                                 "occludes": False, "map_color": 6},
+    "logistics_item_extractor": {"hardness": 0.1, "explosion_resistance": 0.1, "light": 0,
+                                 "requires_tool": False, "sounds": "minecraft:copper_block",
+                                 "occludes": False, "map_color": 6},
+    "logistics_item_inserter": {"hardness": 0.1, "explosion_resistance": 0.1, "light": 0,
+                                "requires_tool": False, "sounds": "minecraft:copper_block",
+                                "occludes": False, "map_color": 6},
+    "logistics_fluid_extractor": {"hardness": 0.1, "explosion_resistance": 0.1, "light": 0,
+                                  "requires_tool": False, "sounds": "minecraft:copper_block",
+                                  "occludes": False, "map_color": 6},
+    "logistics_fluid_inserter": {"hardness": 0.1, "explosion_resistance": 0.1, "light": 0,
+                                 "requires_tool": False, "sounds": "minecraft:copper_block",
+                                 "occludes": False, "map_color": 6},
 }
 ITEM_TEMPLATE = "minecraft:gunpowder"
 
@@ -250,6 +280,32 @@ def carried_files():
         "assets/theurgy/models/block/caloric_flux_emitter_template.json",
         "assets/theurgy/models/item/caloric_flux_emitter.json",
         "assets/theurgy/textures/block/caloric_flux_emitter.png",
+        # The logistics blocks are plain Blockbench bodies upstream (no
+        # GeckoLib renderer), so their jar models, templates and textures
+        # carry byte for byte — the connector node's block model is the
+        # connection-node model its blockstate names, and the copper
+        # wire's flat generated item model and texture carry too.
+        "assets/theurgy/models/block/logistics_connection_node.json",
+        "assets/theurgy/models/block/logistics_node_template.json",
+        "assets/theurgy/models/block/logistics_connector_template.json",
+        "assets/theurgy/models/block/logistics_item_extractor.json",
+        "assets/theurgy/models/block/logistics_item_inserter.json",
+        "assets/theurgy/models/block/logistics_fluid_extractor.json",
+        "assets/theurgy/models/block/logistics_fluid_inserter.json",
+        "assets/theurgy/models/item/logistics_connector_node.json",
+        "assets/theurgy/models/item/logistics_item_extractor.json",
+        "assets/theurgy/models/item/logistics_item_inserter.json",
+        "assets/theurgy/models/item/logistics_fluid_extractor.json",
+        "assets/theurgy/models/item/logistics_fluid_inserter.json",
+        "assets/theurgy/models/item/copper_wire.json",
+        "assets/theurgy/textures/block/logistics_node_base.png",
+        "assets/theurgy/textures/block/logistics_node_connector.png",
+        "assets/theurgy/textures/block/logistics_node.png",
+        "assets/theurgy/textures/block/logistics_item_extractor.png",
+        "assets/theurgy/textures/block/logistics_item_inserter.png",
+        "assets/theurgy/textures/block/logistics_fluid_extractor.png",
+        "assets/theurgy/textures/block/logistics_fluid_inserter.png",
+        "assets/theurgy/textures/item/copper_wire.png",
     ]
     return files
 
@@ -299,6 +355,13 @@ def content_files():
                 "data/theurgy/recipe/crafting/shapeless/crystallized_water.json")),
             "crystallized_lava": json.loads(jar.read(
                 "data/theurgy/recipe/crafting/shapeless/crystallized_lava.json")),
+        }
+        wire_recipe = json.loads(jar.read(
+            "data/theurgy/recipe/crafting/shaped/copper_wire.json"))
+        logistics_shapeless = {
+            name: json.loads(jar.read(
+                f"data/theurgy/recipe/crafting/shapeless/logistics_item_{name}_from_{other}.json"))
+            for name, other in (("inserter", "extractor"), ("extractor", "inserter"))
         }
 
     for block in BLOCKS:
@@ -420,6 +483,20 @@ def content_files():
                 "": {"model": f"theurgy:block/{block}"},
             }
         })
+    # The logistics blocks likewise take their carried jar models, their
+    # `facing`/`has_filter` variants folded to the one state; the connector
+    # node's model is upstream's connection-node model.
+    for block, model in (
+            ("logistics_connector_node", "theurgy:block/logistics_connection_node"),
+            ("logistics_item_extractor", "theurgy:block/logistics_item_extractor"),
+            ("logistics_item_inserter", "theurgy:block/logistics_item_inserter"),
+            ("logistics_fluid_extractor", "theurgy:block/logistics_fluid_extractor"),
+            ("logistics_fluid_inserter", "theurgy:block/logistics_fluid_inserter")):
+        files[f"assets/theurgy/blockstates/{block}.json"] = written_json({
+            "variants": {
+                "": {"model": model},
+            }
+        })
 
     for salt in SALTS:
         files[f"data/theurgy/horizon/item/{salt}.json"] = written_json({
@@ -524,7 +601,27 @@ def content_files():
         names[f"item.theurgy.{purified}"] = lang[f"item.theurgy.{purified}"]
     for solute in SOLUTES:
         names[f"item.theurgy.{solute}"] = lang[f"item.theurgy.{solute}"]
+    for wire in WIRE:
+        names[f"item.theurgy.{wire}"] = lang[f"item.theurgy.{wire}"]
     files["assets/theurgy/lang/en_us.json"] = written_json(names)
+
+    # The copper wire: a plain item upstream with its carried flat model,
+    # its shaped crafting recipe in the 26.3 dialect, and the two shapeless
+    # logistics conversions (item extractor <-> inserter) likewise.
+    for wire in WIRE:
+        files[f"data/theurgy/horizon/item/{wire}.json"] = written_json({
+            "template": ITEM_TEMPLATE,
+        })
+        files[f"assets/theurgy/items/{wire}.json"] = written_json(
+            {"model": {"type": "minecraft:model", "model": f"theurgy:item/{wire}"}})
+    files["data/theurgy/recipe/copper_wire.json"] = written_json(dialect_recipe(wire_recipe))
+    for name, document in logistics_shapeless.items():
+        document = dict(document)
+        document["ingredients"] = [
+            ("#" + ingredient["tag"]) if "tag" in ingredient else ingredient["item"]
+            for ingredient in document["ingredients"]
+        ]
+        files[f"data/theurgy/recipe/logistics_item_{name}.json"] = written_json(document)
 
     files["data/theurgy/horizon/creative_tab/theurgy.json"] = written_json({
         "title": "Theurgy",

@@ -22,6 +22,7 @@ pub mod distillation;
 pub mod fermentation;
 pub mod incubation;
 pub mod liquefaction;
+pub mod logistics;
 pub mod reformation;
 pub mod runtime;
 pub mod support;
@@ -662,6 +663,176 @@ impl BlockEntityPart for CaloricEmitterPart {
 
     fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
         support::caloric_tick(host, event);
+    }
+}
+
+/// The mercurial connection node: no slot, no tick of its own; it is a
+/// wire endpoint that lets a logistics network hop further than one wire.
+/// Upstream it has no block entity; this port's wire neighbours live in
+/// one, which is also how a tick finds the graph (recorded in `notes.md`).
+pub(crate) struct ConnectorNodePart;
+
+#[mod_api::horizon_part]
+impl BlockPart for ConnectorNodePart {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::logistics_use_item_on(host, event)
+    }
+
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::logistics_use_without_item(host, event)
+    }
+}
+
+#[mod_api::horizon_part]
+impl BlockEntityPart for ConnectorNodePart {
+    fn block_entity(&self, _: LevelSide, _: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
+    }
+}
+
+/// The mercurial fluid extractor: its tick moves fluid from the tank
+/// beside it to a reachable fluid inserter's tank. The pure rule is
+/// [`logistics::fluid_extraction`].
+pub(crate) struct FluidExtractorPart;
+
+#[mod_api::horizon_part]
+impl BlockPart for FluidExtractorPart {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::logistics_use_item_on(host, event)
+    }
+
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::logistics_use_without_item(host, event)
+    }
+}
+
+#[mod_api::horizon_part]
+impl BlockEntityPart for FluidExtractorPart {
+    fn block_entity(&self, _: LevelSide, _: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
+    }
+
+    fn block_entity_ticks(&self, _: &dyn Host, event: &mut BlockEntityTicksEvent<'_>) {
+        event.ticks = true;
+    }
+
+    fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+        support::fluid_extractor_tick(host, event);
+    }
+}
+
+/// The mercurial fluid inserter: the fluid extractor's reachable target;
+/// its own tank stands beside it. It does not tick itself.
+pub(crate) struct FluidInserterPart;
+
+#[mod_api::horizon_part]
+impl BlockPart for FluidInserterPart {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::logistics_use_item_on(host, event)
+    }
+
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::logistics_use_without_item(host, event)
+    }
+}
+
+#[mod_api::horizon_part]
+impl BlockEntityPart for FluidInserterPart {
+    fn block_entity(&self, _: LevelSide, _: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
+    }
+}
+
+/// The mercurial item extractor: its tick moves one stack from the
+/// inventory beside it to a reachable item inserter's inventory. The pure
+/// rule is [`logistics::item_extraction`].
+pub(crate) struct ItemExtractorPart;
+
+#[mod_api::horizon_part]
+impl BlockPart for ItemExtractorPart {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::logistics_use_item_on(host, event)
+    }
+
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::logistics_use_without_item(host, event)
+    }
+}
+
+#[mod_api::horizon_part]
+impl BlockEntityPart for ItemExtractorPart {
+    fn block_entity(&self, _: LevelSide, _: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
+    }
+
+    fn block_entity_ticks(&self, _: &dyn Host, event: &mut BlockEntityTicksEvent<'_>) {
+        event.ticks = true;
+    }
+
+    fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+        support::item_extractor_tick(host, event);
+    }
+}
+
+/// The mercurial item inserter: the item extractor's reachable target; its
+/// own inventory stands beside it. It does not tick itself.
+pub(crate) struct ItemInserterPart;
+
+#[mod_api::horizon_part]
+impl BlockPart for ItemInserterPart {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::logistics_use_item_on(host, event)
+    }
+
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::logistics_use_without_item(host, event)
+    }
+}
+
+#[mod_api::horizon_part]
+impl BlockEntityPart for ItemInserterPart {
+    fn block_entity(&self, _: LevelSide, _: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
     }
 }
 

@@ -9,15 +9,16 @@
 //! helpers to this module and to the Parts is in `notes.md` under
 //! `## Migration to the SDK format`.
 
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicI64, Ordering};
 
 use mod_api::{
     BlockClick, BlockEntityRef, BlockEntityTickEvent, Command, CommandArgument,
     CommandArgumentValue, CommandSource, Compound, Direction, FLUIDS, Flow, FluidIdentity,
-    FluidResource, FluidStack, Host, HostTransaction, Identifier, InteractionResult, ItemKey,
-    ItemPlace, ItemResource, ItemStack, LevelRef, ModBlockEntityView, ModContainer, ModFluidTanks,
-    Registrar, RunModCommandEvent, ServerHost, Tag, Text, UseItemOnEvent, UseWithoutItemEvent,
-    WorldFluid, fluid_util,
+    FluidResource, FluidStack, Host, HostTransaction, ITEMS, Identifier, InteractionResult,
+    ItemKey, ItemPlace, ItemResource, ItemStack, LevelRef, ModBlockEntityView, ModContainer,
+    ModFluidTanks, Registrar, RunModCommandEvent, ServerHost, Tag, Text, UseItemOnEvent,
+    UseWithoutItemEvent, WorldFluid, fluid_util,
 };
 
 use crate::accumulation::{self, AccBucketMove, AccStep, Accumulator};
@@ -27,6 +28,7 @@ use crate::distillation::{self, Distiller};
 use crate::fermentation::{self, Vat, VatBucketMove, VatStep};
 use crate::incubation::{self, IncubationStep, Incubator, VesselKind};
 use crate::liquefaction::{self, BucketMove, Cauldron, CauldronStep};
+use crate::logistics;
 use crate::reformation::{self, Catalyst, CatalystStep, Emitter, PedestalKind, ReformationStep};
 use crate::runtime::{
     self, Brazier, Ingredient, LEVEL_ADMINS, Oven, Step, heat_sample_due, may_inspect,
@@ -70,6 +72,38 @@ pub const SAL_TANK: &str = "theurgy:sal_ammoniac_tank";
 pub const SAL_TANK_TYPE: &str = "sal_ammoniac_tank";
 pub const CALORIC_EMITTER: &str = "theurgy:caloric_flux_emitter";
 pub const CALORIC_TYPE: &str = "caloric_flux_emitter";
+pub const CONNECTOR_NODE: &str = "theurgy:logistics_connector_node";
+pub const ITEM_EXTRACTOR: &str = "theurgy:logistics_item_extractor";
+pub const ITEM_INSERTER: &str = "theurgy:logistics_item_inserter";
+pub const FLUID_EXTRACTOR: &str = "theurgy:logistics_fluid_extractor";
+pub const FLUID_INSERTER: &str = "theurgy:logistics_fluid_inserter";
+pub const CONNECTOR_NODE_TYPE: &str = "logistics_connector_node";
+pub const ITEM_EXTRACTOR_TYPE: &str = "logistics_item_extractor";
+pub const ITEM_INSERTER_TYPE: &str = "logistics_item_inserter";
+pub const FLUID_EXTRACTOR_TYPE: &str = "logistics_fluid_extractor";
+pub const FLUID_INSERTER_TYPE: &str = "logistics_fluid_inserter";
+/// The wire item (`ItemRegistry.COPPER_WIRE`): one piece per wire.
+pub const COPPER_WIRE: &str = "theurgy:copper_wire";
+/// Every block a copper wire may join (`HasWireEndPoint` upstream).
+const LOGISTICS_KINDS: [&str; 5] = [
+    CONNECTOR_NODE,
+    ITEM_EXTRACTOR,
+    ITEM_INSERTER,
+    FLUID_EXTRACTOR,
+    FLUID_INSERTER,
+];
+/// A node's wire neighbours in its saved compound: `wireCount` plus
+/// `wire{i}X/Y/Z` per neighbour (one entry per wire touching the node).
+const KEY_WIRE_COUNT: &str = "wireCount";
+/// The extractor's round-robin distributor index (`-1` before the first pick).
+const KEY_DISTRIBUTOR: &str = "distributorIndex";
+/// The first wire endpoint a copper-wire click stored, awaiting its second
+/// click (upstream keeps it on the wire item's stack; this port's only
+/// session-wide stand-in, recorded in `notes.md`).
+static PENDING_WIRE: Mutex<Option<[i32; 3]>> = Mutex::new(None);
+/// The last wire click's game tick and position, so the second use a
+/// programmatic click can deliver in the same tick does not act twice.
+static LAST_WIRE_CLICK: Mutex<Option<(i64, [i32; 3])>> = Mutex::new(None);
 /// `TwoSlotItemHandlerBehaviour`: input 0, output 1.
 const INPUT: usize = 0;
 const OUTPUT: usize = 1;
@@ -227,6 +261,26 @@ pub fn declare(r: &mut dyn Registrar) {
         .block_entity_type(CALORIC_TYPE)
         .blocks(&["caloric_flux_emitter"])
         .build();
+    let connector_type = r
+        .block_entity_type(CONNECTOR_NODE_TYPE)
+        .blocks(&["logistics_connector_node"])
+        .build();
+    let item_extractor_type = r
+        .block_entity_type(ITEM_EXTRACTOR_TYPE)
+        .blocks(&["logistics_item_extractor"])
+        .build();
+    let item_inserter_type = r
+        .block_entity_type(ITEM_INSERTER_TYPE)
+        .blocks(&["logistics_item_inserter"])
+        .build();
+    let fluid_extractor_type = r
+        .block_entity_type(FLUID_EXTRACTOR_TYPE)
+        .blocks(&["logistics_fluid_extractor"])
+        .build();
+    let fluid_inserter_type = r
+        .block_entity_type(FLUID_INSERTER_TYPE)
+        .blocks(&["logistics_fluid_inserter"])
+        .build();
     // A block-entity Part is also the block's Part (the same type answers both),
     // so it is attached once, to the type; attaching it with `block_part` too
     // is refused as "attached twice" at this pin.
@@ -268,6 +322,16 @@ pub fn declare(r: &mut dyn Registrar) {
     r.block_entity_part(&caloric_type, crate::CaloricEmitterPart)
         .expect("the caloric emitter's Part attaches to the type this mod just declared");
     let _ = caloric_emitter;
+    r.block_entity_part(&connector_type, crate::ConnectorNodePart)
+        .expect("the connector node's Part attaches to the type this mod just declared");
+    r.block_entity_part(&item_extractor_type, crate::ItemExtractorPart)
+        .expect("the item extractor's Part attaches to the type this mod just declared");
+    r.block_entity_part(&item_inserter_type, crate::ItemInserterPart)
+        .expect("the item inserter's Part attaches to the type this mod just declared");
+    r.block_entity_part(&fluid_extractor_type, crate::FluidExtractorPart)
+        .expect("the fluid extractor's Part attaches to the type this mod just declared");
+    r.block_entity_part(&fluid_inserter_type, crate::FluidInserterPart)
+        .expect("the fluid inserter's Part attaches to the type this mod just declared");
     r.block_container(&oven, oven_container());
     r.block_container(&brazier, brazier_container());
     // The distiller's combined wrapper is the oven's shape: fill the input,
@@ -946,7 +1010,7 @@ pub fn accumulator_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEv
     let output = match level.capability(host, &FLUIDS, below, Some(Direction::Up)) {
         None => accumulation::OutputTank::Missing,
         Some(handler) => {
-            let amount = handler.amount(host, 0);
+            let amount = handler.amount(&mut *host, 0);
             if amount > 0
                 && let Some(resource) = handler.resource(host, 0)
             {
@@ -1918,6 +1982,523 @@ pub fn brazier_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<
     if burn.changed {
         set_lit(host, level, pos, burn.lit);
     }
+}
+
+// ---------------------------------------------------------------------------
+// Mercurial logistics: copper wires, connector nodes, leaf extractors.
+// ---------------------------------------------------------------------------
+
+/// A logistics node's wire neighbours from its saved compound.
+fn read_wires(data: &Compound) -> Vec<[i32; 3]> {
+    let count = read_int(data, KEY_WIRE_COUNT).max(0) as usize;
+    (0..count)
+        .map(|index| {
+            [
+                read_int(data, &format!("wire{index}X")),
+                read_int(data, &format!("wire{index}Y")),
+                read_int(data, &format!("wire{index}Z")),
+            ]
+        })
+        .collect()
+}
+
+/// Write a node's wire neighbours back in the shape [`read_wires`] reads.
+fn write_wires(data: &mut Compound, wires: &[[i32; 3]]) {
+    write_int(
+        data,
+        KEY_WIRE_COUNT,
+        i32::try_from(wires.len()).unwrap_or(i32::MAX),
+    );
+    for (index, at) in wires.iter().enumerate() {
+        write_int(data, &format!("wire{index}X"), at[0]);
+        write_int(data, &format!("wire{index}Y"), at[1]);
+        write_int(data, &format!("wire{index}Z"), at[2]);
+    }
+}
+
+/// Whether `pos` carries a logistics block entity (a wire endpoint).
+fn is_logistics(host: &dyn Host, entity: BlockEntityRef) -> bool {
+    entity
+        .kind(host)
+        .is_some_and(|kind| LOGISTICS_KINDS.contains(&kind.id(host).as_str()))
+}
+
+/// The wire neighbours of the logistics node at `pos`, freshly read.
+fn wire_neighbours(host: &dyn Host, level: LevelRef, pos: [i32; 3]) -> Vec<[i32; 3]> {
+    let Some(entity) = host.block_entity(level, pos) else {
+        return Vec::new();
+    };
+    if !is_logistics(host, entity) {
+        return Vec::new();
+    }
+    read_wires(&entity.data(host).unwrap_or_default())
+}
+
+/// Add or remove the wire `at`–`other` on `at`'s saved compound (the other
+/// end is updated by the caller, as upstream's graph edge is one edge).
+fn set_wire(host: &mut dyn ServerHost, level: LevelRef, at: [i32; 3], other: [i32; 3], add: bool) {
+    let Some(entity) = host.block_entity(level, at) else {
+        return;
+    };
+    let mut wires = read_wires(&entity.data(&*host).unwrap_or_default());
+    if add {
+        if !wires.contains(&other) {
+            wires.push(other);
+        }
+    } else {
+        wires.retain(|held| *held != other);
+    }
+    let mut patch = Compound::new();
+    write_wires(&mut patch, &wires);
+    let _ = entity.merge_data(host, patch);
+}
+
+/// Every logistics block of kind `want` reachable from `start` through
+/// wires (connector nodes included as graph hops), in breadth-first order.
+fn reachable_nodes(host: &dyn Host, level: LevelRef, start: [i32; 3], want: &str) -> Vec<[i32; 3]> {
+    let seed = wire_neighbours(host, level, start);
+    reachable_nodes_seeded(host, level, start, &seed, want)
+}
+
+/// [`reachable_nodes`] with the start node's wires already read — the tick
+/// path: a block entity is out of the world during its own tick, so
+/// `block_entity(self)` answers nothing there and the tick event's saved
+/// compound is the only read of the start node's wires.
+fn reachable_nodes_seeded(
+    host: &dyn Host,
+    level: LevelRef,
+    start: [i32; 3],
+    seed: &[[i32; 3]],
+    want: &str,
+) -> Vec<[i32; 3]> {
+    let mut seen = vec![start];
+    let mut found = Vec::new();
+    let mut frontier = 0;
+    while frontier < seen.len() {
+        let at = seen[frontier];
+        frontier += 1;
+        let neighbours: Vec<[i32; 3]> = if at == start {
+            seed.to_vec()
+        } else {
+            wire_neighbours(host, level, at)
+        };
+        for next in neighbours {
+            if seen.contains(&next) {
+                continue;
+            }
+            seen.push(next);
+            if let Some(entity) = host.block_entity(level, next)
+                && is_kind(host, entity, want)
+            {
+                found.push(next);
+            }
+        }
+    }
+    found
+}
+
+/// The six neighbour offsets with the face of the neighbour that looks back
+/// at the node (the capability context upstream asks its target through).
+const NEIGHBOUR_FACES: [([i32; 3], Direction); 6] = [
+    ([0, 1, 0], Direction::Down),
+    ([0, -1, 0], Direction::Up),
+    ([0, 0, -1], Direction::South),
+    ([0, 0, 1], Direction::North),
+    ([1, 0, 0], Direction::West),
+    ([-1, 0, 0], Direction::East),
+];
+
+/// The fluid handler beside a leaf node, as `(position, face)`: this port's
+/// stand-in for upstream's placement target (the block behind the node's
+/// facing, recorded at placement by its `BlockItem`). The first neighbour
+/// in [`NEIGHBOUR_FACES`] order that answers the fluids capability is the
+/// target; a rightly built rig puts exactly one handler beside a node.
+fn fluid_target(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    pos: [i32; 3],
+) -> Option<([i32; 3], Direction)> {
+    NEIGHBOUR_FACES.iter().find_map(|&(offset, face)| {
+        let at = [pos[0] + offset[0], pos[1] + offset[1], pos[2] + offset[2]];
+        level
+            .capability(host, &FLUIDS, at, Some(face))
+            .map(|_| (at, face))
+    })
+}
+
+/// The item handler beside a leaf node, as [`fluid_target`] is for fluids.
+fn item_target(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    pos: [i32; 3],
+) -> Option<([i32; 3], Direction)> {
+    NEIGHBOUR_FACES.iter().find_map(|&(offset, face)| {
+        let at = [pos[0] + offset[0], pos[1] + offset[1], pos[2] + offset[2]];
+        level
+            .capability(host, &ITEMS, at, Some(face))
+            .filter(|handler| handler.size(&mut *host) > 0)
+            .map(|_| (at, face))
+    })
+}
+
+/// A fluid handler's first tank as `(fluid id, mB)`, empty as `None`.
+fn tank_contents(
+    host: &mut dyn ServerHost,
+    handler: &mod_api::Capability<dyn mod_api::ResourceHandler<FluidResource>>,
+) -> Option<(String, u32)> {
+    let amount = handler.amount(&mut *host, 0);
+    if amount == 0 {
+        return None;
+    }
+    let resource = handler.resource(&mut *host, 0)?;
+    let fluid = match resource.fluid() {
+        FluidIdentity::Resolved(key) => key.id(host),
+        FluidIdentity::Unresolved(fluid) => fluid.id(host),
+        _ => return None,
+    };
+    Some((fluid, amount))
+}
+
+/// `LogisticsFluidExtractorBehaviour.tickServer`: every 20 ticks, move up
+/// to 5,000 mB from the tank beside this node into the tank beside the
+/// round-robin inserter reachable through the wire graph — simulate
+/// (here: the pure [`logistics::fluid_extraction`] on the read contents),
+/// then fill and drain in one transaction.
+pub fn fluid_extractor_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+    let Some(level) = level_in_place(host) else {
+        return;
+    };
+    let pos = event.pos;
+    let now = level.game_time(&*host).unwrap_or(0).max(0).unsigned_abs();
+    if !logistics::extraction_due(now) {
+        return;
+    }
+    let Some((source_at, source_face)) = fluid_target(host, level, pos) else {
+        return;
+    };
+    let seed_wires = read_wires(&event.entity.nbt);
+    let inserters = reachable_nodes_seeded(&*host, level, pos, &seed_wires, FLUID_INSERTER);
+    if inserters.is_empty() {
+        return;
+    }
+    let current = read_int(&event.entity.nbt, KEY_DISTRIBUTOR);
+    let current = if current < 0 {
+        None
+    } else {
+        usize::try_from(current).ok()
+    };
+    let Some(pick) = logistics::round_robin_next(current, inserters.len()) else {
+        return;
+    };
+    let dest_at = inserters[pick];
+    let Some((dest_at, dest_face)) = fluid_target(host, level, dest_at) else {
+        return;
+    };
+    let Some(source_handler) = level.capability(host, &FLUIDS, source_at, Some(source_face)) else {
+        return;
+    };
+    let Some((source_fluid, source_mb)) = tank_contents(&mut *host, &source_handler) else {
+        return;
+    };
+    let Some(dest_handler) = level.capability(host, &FLUIDS, dest_at, Some(dest_face)) else {
+        return;
+    };
+    let dest_contents = tank_contents(&mut *host, &dest_handler);
+    let capacity_mb = match host.fluid_key(&source_fluid) {
+        Some(key) => {
+            let resource = FluidResource::of(&FluidStack::new(key, 1));
+            dest_handler.capacity(&mut *host, 0, &resource)
+        }
+        None => 0,
+    };
+    let moved = logistics::fluid_extraction(
+        Some((source_fluid.as_str(), source_mb)),
+        dest_contents.as_ref().map(|(fluid, _)| fluid.as_str()),
+        dest_contents.as_ref().map_or(0, |(_, mb)| *mb),
+        capacity_mb,
+        true,
+        true,
+        true,
+    );
+    if moved == 0 {
+        return;
+    }
+    write_int(
+        &mut event.entity.nbt,
+        KEY_DISTRIBUTOR,
+        i32::try_from(pick).unwrap_or(i32::MAX),
+    );
+    let key = match host.fluid_key(&source_fluid) {
+        Some(key) => key,
+        None => return,
+    };
+    let resource = FluidResource::of(&FluidStack::new(key, 1));
+    let done = host.transaction(|host, tx| {
+        let dest = level
+            .capability(host, &FLUIDS, dest_at, Some(dest_face))
+            .ok_or(())?;
+        if dest.insert(host, tx, 0, &resource, moved) < moved {
+            return Err(());
+        }
+        let source = level
+            .capability(host, &FLUIDS, source_at, Some(source_face))
+            .ok_or(())?;
+        if source.extract(host, tx, 0, &resource, moved) < moved {
+            return Err(());
+        }
+        Ok::<(), ()>(())
+    });
+    let _ = done;
+}
+
+/// `LogisticsItemExtractorBehaviour.tickServer`: every 20 ticks, move up
+/// to one 64 stack, taken from the first non-empty slot beside this node,
+/// into the round-robin item inserter reachable through the wire graph.
+pub fn item_extractor_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+    let Some(level) = level_in_place(host) else {
+        return;
+    };
+    let pos = event.pos;
+    let now = level.game_time(&*host).unwrap_or(0).max(0).unsigned_abs();
+    if !logistics::extraction_due(now) {
+        return;
+    }
+    let Some((source_at, source_face)) = item_target(host, level, pos) else {
+        return;
+    };
+    let seed_wires = read_wires(&event.entity.nbt);
+    let inserters = reachable_nodes_seeded(&*host, level, pos, &seed_wires, ITEM_INSERTER);
+    if inserters.is_empty() {
+        return;
+    }
+    let current = read_int(&event.entity.nbt, KEY_DISTRIBUTOR);
+    let current = if current < 0 {
+        None
+    } else {
+        usize::try_from(current).ok()
+    };
+    let Some(pick) = logistics::round_robin_next(current, inserters.len()) else {
+        return;
+    };
+    let dest_at = inserters[pick];
+    let Some((dest_at, dest_face)) = item_target(host, level, dest_at) else {
+        return;
+    };
+    let Some(source_handler) = level.capability(host, &ITEMS, source_at, Some(source_face)) else {
+        return;
+    };
+    let mut source_slot = None;
+    let mut source_resource = None;
+    for slot in 0..source_handler.size(&mut *host) {
+        if source_handler.amount(&mut *host, slot) > 0
+            && let Some(resource) = source_handler.resource(&mut *host, slot)
+        {
+            source_slot = Some(slot);
+            source_resource = Some(resource);
+            break;
+        }
+    }
+    let (Some(slot), Some(resource)) = (source_slot, source_resource) else {
+        return;
+    };
+    let held = source_handler.amount(&mut *host, slot);
+    let Some(dest_handler) = level.capability(host, &ITEMS, dest_at, Some(dest_face)) else {
+        return;
+    };
+    let mut dest_space = 0u32;
+    for dest_slot in 0..dest_handler.size(&mut *host) {
+        let capacity = dest_handler.capacity(&mut *host, dest_slot, &resource);
+        let space = match dest_handler.resource(&mut *host, dest_slot) {
+            None => capacity,
+            Some(held_resource) if held_resource.matches(resource.as_stack()) => {
+                capacity.saturating_sub(dest_handler.amount(&mut *host, dest_slot))
+            }
+            Some(_) => 0,
+        };
+        dest_space = dest_space.saturating_add(space);
+    }
+    let want = logistics::item_extraction(Some(("", held)), dest_space, true, true, true);
+    if want == 0 {
+        return;
+    }
+    write_int(
+        &mut event.entity.nbt,
+        KEY_DISTRIBUTOR,
+        i32::try_from(pick).unwrap_or(i32::MAX),
+    );
+    let done = host.transaction(|host, tx| {
+        let dest = level
+            .capability(host, &ITEMS, dest_at, Some(dest_face))
+            .ok_or(())?;
+        let inserted = dest.insert_any(host, tx, &resource, want);
+        if inserted == 0 {
+            return Err(());
+        }
+        let source = level
+            .capability(host, &ITEMS, source_at, Some(source_face))
+            .ok_or(())?;
+        if source.extract(host, tx, slot, &resource, inserted) < inserted {
+            return Err(());
+        }
+        Ok::<(), ()>(())
+    });
+    let _ = done;
+}
+
+/// Whether the click holds the copper wire (the wire item's click stores
+/// and joins endpoints, `WireItem.useOn`).
+fn held_is_wire(host: &dyn Host, event: &UseItemOnEvent<'_>) -> bool {
+    event
+        .click
+        .stack
+        .is_some_and(|stack| stack.count() > 0 && stack.item().id(host) == COPPER_WIRE)
+}
+
+/// Spend or refund one copper wire in the clicking hand, in a transaction
+/// with the wire change itself, as upstream spends/refunds the item
+/// (creative players included here — a recorded deviation: the engine
+/// gives this port no instabuild read, so the harness's creative wire is
+/// spent like any other).
+fn wire_hand(host: &mut dyn ServerHost, event: &UseItemOnEvent<'_>, spend: bool) -> bool {
+    let Some(key) = item_key(&*host, COPPER_WIRE) else {
+        return false;
+    };
+    let Some(stack) = ItemStack::new(key, 1) else {
+        return false;
+    };
+    let resource = ItemResource::of(&stack);
+    let hand = ItemPlace::PlayerHand {
+        player: event.click.player,
+        hand: event.click.hand,
+    };
+    let result = host.transaction(|host, tx| {
+        let moved = if spend {
+            hand.extract(host, tx, &resource, 1)
+        } else {
+            hand.insert(host, tx, &resource, 1)
+        };
+        if moved < 1 { Err(()) } else { Ok::<(), ()>(()) }
+    });
+    result.is_ok()
+}
+
+/// A logistics block clicked with the copper wire: the first click stores
+/// the endpoint, the second joins (or, when the wire already exists,
+/// removes) it — `WireItem.useOn`, with the endpoint kept in
+/// [`PENDING_WIRE`] instead of on the item stack.
+pub fn logistics_use_item_on(
+    host: &mut dyn ServerHost,
+    event: &mut UseItemOnEvent<'_>,
+) -> Option<InteractionResult> {
+    if !held_is_wire(&*host, event) {
+        return None;
+    }
+    let level = host.level(event.click.dimension.key().id())?;
+    let pos = event.click.pos;
+    let entity = host.block_entity(level, pos)?;
+    if !is_logistics(&*host, entity) {
+        return None;
+    }
+    let now = level.game_time(&*host).unwrap_or(0);
+    {
+        let mut last = LAST_WIRE_CLICK
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        if *last == Some((now, pos)) {
+            return Some(InteractionResult::Success);
+        }
+        *last = Some((now, pos));
+    }
+    let pending = {
+        let mut held = PENDING_WIRE
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        let previous = *held;
+        match previous {
+            None => {
+                *held = Some(pos);
+                None
+            }
+            Some(at) if at == pos => Some(None),
+            Some(at) => {
+                *held = None;
+                Some(Some(at))
+            }
+        }
+    };
+    match pending {
+        None => {
+            feedback(host, format!("wire endpoint stored at {pos:?}"));
+            Some(InteractionResult::Success)
+        }
+        Some(None) => Some(InteractionResult::Success),
+        Some(Some(other)) => {
+            if !logistics::can_wire(other, pos) {
+                feedback(
+                    host,
+                    format!(
+                        "wire refused: {other:?} to {pos:?} is {}/{} blocks (manhattan)",
+                        logistics::manhattan(other, pos),
+                        logistics::WIRE_MAX_RANGE,
+                    ),
+                );
+                return Some(InteractionResult::Success);
+            }
+            let exists = wire_neighbours(&*host, level, other).contains(&pos);
+            if exists {
+                set_wire(host, level, other, pos, false);
+                set_wire(host, level, pos, other, false);
+                if !wire_hand(host, event, false) {
+                    feedback(host, "wire removed (the hand could not take the refund)");
+                }
+                feedback(host, format!("wire removed between {other:?} and {pos:?}"));
+            } else {
+                if !wire_hand(host, event, true) {
+                    feedback(host, "wire refused: no copper wire to spend in the hand");
+                    return Some(InteractionResult::Success);
+                }
+                set_wire(host, level, other, pos, true);
+                set_wire(host, level, pos, other, true);
+                feedback(host, format!("wire connected {other:?} and {pos:?}"));
+            }
+            Some(InteractionResult::Success)
+        }
+    }
+}
+
+/// A logistics block on an empty hand: its wire count and (for the leaf
+/// nodes) the inserters or extractors its network reaches, as text —
+/// upstream shows the same status as selection highlights.
+pub fn logistics_use_without_item(
+    host: &mut dyn ServerHost,
+    event: &mut UseWithoutItemEvent<'_>,
+) -> Option<InteractionResult> {
+    if event.click.stack.is_some_and(|stack| stack.count() > 0) {
+        return None;
+    }
+    let level = host.level(event.click.dimension.key().id())?;
+    let pos = event.click.pos;
+    let entity = host.block_entity(level, pos)?;
+    if !is_logistics(&*host, entity) {
+        return None;
+    }
+    let data = entity.data(&*host).unwrap_or_default();
+    let wires = read_wires(&data).len();
+    let (fluid_in, item_in) = (
+        reachable_nodes(&*host, level, pos, FLUID_INSERTER).len(),
+        reachable_nodes(&*host, level, pos, ITEM_INSERTER).len(),
+    );
+    let (fluid_out, item_out) = (
+        reachable_nodes(&*host, level, pos, FLUID_EXTRACTOR).len(),
+        reachable_nodes(&*host, level, pos, ITEM_EXTRACTOR).len(),
+    );
+    feedback(
+        host,
+        format!(
+            "Logistics node at {pos:?}: wires {wires}, fluid inserters {fluid_in}, item inserters {item_in}, fluid extractors {fluid_out}, item extractors {item_out}"
+        ),
+    );
+    Some(InteractionResult::Success)
 }
 
 // ---------------------------------------------------------------------------
@@ -3687,6 +4268,87 @@ fn readout(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> String 
             format!(
                 "Sal Ammoniac Tank at {pos:?}: fluid {}, t={}",
                 fluid,
+                level.game_time(&*host).unwrap_or(0)
+            )
+        }
+        Some(CONNECTOR_NODE) => {
+            format!(
+                "Mercurial Connection Node at {pos:?}: wires {}, t={}",
+                read_wires(&data).len(),
+                level.game_time(&*host).unwrap_or(0)
+            )
+        }
+        Some(FLUID_EXTRACTOR) => {
+            let target = fluid_target(host, level, pos).and_then(|(at, face)| {
+                level
+                    .capability(&mut *host, &FLUIDS, at, Some(face))
+                    .and_then(|handler| tank_contents(&mut *host, &handler))
+            });
+            let target = match target {
+                Some((fluid, mb)) => format!("{fluid} x{mb}"),
+                None => "empty".to_owned(),
+            };
+            format!(
+                "Mercurial Fluid Extractor at {pos:?}: target {target}, wires {}, inserters {}, t={}",
+                read_wires(&data).len(),
+                reachable_nodes(&*host, level, pos, FLUID_INSERTER).len(),
+                level.game_time(&*host).unwrap_or(0)
+            )
+        }
+        Some(FLUID_INSERTER) => {
+            let target = fluid_target(host, level, pos).and_then(|(at, face)| {
+                level
+                    .capability(&mut *host, &FLUIDS, at, Some(face))
+                    .and_then(|handler| tank_contents(&mut *host, &handler))
+            });
+            let target = match target {
+                Some((fluid, mb)) => format!("{fluid} x{mb}"),
+                None => "empty".to_owned(),
+            };
+            format!(
+                "Mercurial Fluid Inserter at {pos:?}: target {target}, wires {}, extractors {}, t={}",
+                read_wires(&data).len(),
+                reachable_nodes(&*host, level, pos, FLUID_EXTRACTOR).len(),
+                level.game_time(&*host).unwrap_or(0)
+            )
+        }
+        Some(ITEM_EXTRACTOR) => {
+            let target = item_target(host, level, pos).and_then(|(at, face)| {
+                let handler = level.capability(&mut *host, &ITEMS, at, Some(face))?;
+                (0..handler.size(&mut *host)).find_map(|slot| {
+                    let resource = handler.resource(&mut *host, slot)?;
+                    let amount = handler.amount(&mut *host, slot);
+                    (amount > 0).then(|| (resource.item().id(&*host), amount))
+                })
+            });
+            let target = match target {
+                Some((item, count)) => format!("{item} x{count}"),
+                None => "empty".to_owned(),
+            };
+            format!(
+                "Mercurial Item Extractor at {pos:?}: target {target}, wires {}, inserters {}, t={}",
+                read_wires(&data).len(),
+                reachable_nodes(&*host, level, pos, ITEM_INSERTER).len(),
+                level.game_time(&*host).unwrap_or(0)
+            )
+        }
+        Some(ITEM_INSERTER) => {
+            let target = item_target(host, level, pos).and_then(|(at, face)| {
+                let handler = level.capability(&mut *host, &ITEMS, at, Some(face))?;
+                (0..handler.size(&mut *host)).find_map(|slot| {
+                    let resource = handler.resource(&mut *host, slot)?;
+                    let amount = handler.amount(&mut *host, slot);
+                    (amount > 0).then(|| (resource.item().id(&*host), amount))
+                })
+            });
+            let target = match target {
+                Some((item, count)) => format!("{item} x{count}"),
+                None => "empty".to_owned(),
+            };
+            format!(
+                "Mercurial Item Inserter at {pos:?}: target {target}, wires {}, extractors {}, t={}",
+                read_wires(&data).len(),
+                reachable_nodes(&*host, level, pos, ITEM_EXTRACTOR).len(),
                 level.game_time(&*host).unwrap_or(0)
             )
         }

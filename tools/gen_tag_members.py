@@ -54,6 +54,10 @@ REQUESTED = [
     "c:storage_blocks/copper",
     # Named by the accumulator's crafting recipe (0.2.11).
     "c:rods/wooden",
+    # Named by the logistics blocks' crafting recipes (0.2.14): the
+    # connector node's bricks and the fluid nodes' blue dye.
+    "c:bricks/normal",
+    "c:dyes/blue",
     # Distillation (jar `data/theurgy/recipe/distillation/*.json`, 45 recipes):
     # the plain vanilla and `c:` tags they name, plus the jar's own
     # `<family>/mercury/<tier>` tags, whose nested `#c:` members resolve to the

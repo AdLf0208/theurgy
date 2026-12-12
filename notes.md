@@ -36,7 +36,10 @@ and the sal ammoniac tank (0.2.12, below) completes that family's
 topology: the tank below the accumulator, into which the result pushes —
 and the caloric flux emitter (0.2.13, below) closes the heat-source gap:
 a catalyst-fed emitter keeps a linked oven/distiller/cauldron/incubator
-hot within 8 blocks, redstone-gated.
+hot within 8 blocks, redstone-gated — and mercurial logistics (0.2.14,
+below) joins the tanks and inventories with copper wire: a connection
+node and fluid/item extractor and inserter pairs move substance between
+any two wired blocks, 5,000 mB or one stack every second.
 The gap list below is the rest of the mod.
 
 ## Class + tier and the approach
@@ -188,9 +191,10 @@ The gap list below is the rest of the mod.
   mercury crystal registered in 0.2.9 so the mercuries tag holds only
   registered members; sal ammoniac crystal, crystallized water and
   crystallized lava registered in 0.2.11 as accumulation's solutes.)
-- **The apparatus not carried**: the six
-  logistics nodes, copper wire, sal ammoniac ores. (The caloric flux
-  emitter shipped in 0.2.13, below.)
+- **The apparatus not carried**: sal ammoniac ores. (The five
+  logistics blocks and copper wire shipped in 0.2.14, below — the jar
+  registers five logistics blocks, not six; see the count correction
+  there. The caloric flux emitter shipped in 0.2.13, below.)
   (The three reformation pedestals, the sulfuric emitter and the
   mercury catalyst shipped in 0.2.10, below; the accumulator in 0.2.11,
   below, and the sal ammoniac tank with the tank-below topology in
@@ -1885,19 +1889,175 @@ slice to retained PR #1922.
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-port
 
+## Mercurial logistics — nodes + copper wire (0.2.14, 2026-12-11)
+
+The wire graph, at last: five logistics blocks and the copper wire item
+that joins them. Upstream's shape, measured from the jar
+(`evidence/theurgy/logistics/jar-inventory.log`): a copper wire
+(`WireItem`, Manhattan range 32) joins any two `HasWireEndPoint` blocks
+into an undirected graph saved per level (`logistics/Wires.java`); leaf
+nodes attached to a target block's capability form sub-networks keyed by
+(capability, frequency), and an extractor moves substance to its
+inserters round-robin — fluids up to 5,000 mB and items one 64-stack
+from its first matching slot, every 20 ticks
+(`LogisticsFluidExtractorBehaviour`, `LogisticsItemExtractorBehaviour`).
+The connector node is a pure graph hop (no block entity upstream).
+
+**Count correction, recorded:** the gap line said "six logistics
+nodes". The jar registers **five** logistics blocks
+(`BlockRegistry.java:187-228`: `logistics_connector_node`,
+`logistics_item_extractor`, `logistics_item_inserter`,
+`logistics_fluid_extractor`, `logistics_fluid_inserter`) plus the
+`copper_wire` item. There is no sixth block; `FINDINGS.md`'s "six" is
+corrected by this derivation. No logistics or wire recipe names a sal
+ammoniac ore (checked over every jar recipe naming a node or the wire),
+so the ores stay the separate later family: **not pulled in**.
+
+**Surface verdict (grepped first, at `11cd443`; `surface-grep.log`):
+present, not blocked — no part is `blocked(<symbol>)`.**
+`LevelRef::capability` with the `FLUIDS` and `ITEMS` capability
+constants (`ResourceHandler::{amount,resource,capacity,insert,extract,
+insert_any,size}`), `Registrar::block_fluids`/`block_container` (the
+shipped tanks/vats precedent), declared block-entity types and Parts,
+`BlockEntityRef::{data,merge_data}` (wire neighbours in the saved
+compound), and `LevelRef::game_time` for the slow tick.
+
+### Code shape
+
+`src/runtime.rs` is **byte-identical** to 0.1.0 (SHA-256 `0d88a37d…`), so
+logistics is a ninth pure module, `src/logistics.rs` (9 tests):
+`can_wire`/`toggle_wire`/`reachable_from` (the wire graph),
+`round_robin_next`, `extraction_due`, `fluid_extraction`,
+`item_space`/`item_extraction` (the whole derived amount per slow tick:
+source contents, per-tick cap and destination room, nothing when
+disconnected, disabled, mismatched in frequency, full or foreign).
+Glue in `src/support.rs`/`src/lib.rs`: a declared block-entity type and
+Part each for the five blocks; the extractor ticks (fluid: simulate on
+the read contents, then fill-then-drain in one transaction; item:
+insert-then-extract the accepted count in one transaction); wire
+clicks on every logistics block (first click stores the endpoint, the
+second joins or removes the wire and spends/refunds one copper wire);
+an empty hand prints the node's wire and reachable-node counts as text;
+and `/theurgy info` (`Mercurial Fluid Extractor at … target …, wires …,
+inserters …`, and the four siblings). Content (958 files): the five
+blocks with their carried Blockbench models/templates/textures (the
+connector node's block model is upstream's connection-node model), their
+shaped crafting recipes and loot tables, the extractor/inserter
+shapeless conversions, the copper wire item with its shaped recipe
+(cm c → 10) — all in the 26.3 dialect (`c:bricks/normal` and
+`c:dyes/blue` resolved by `gen_tag_members.py`). Manifest 0.2.14
+(twenty-three blocks, 336 items, twenty-three block-entity types).
+
+Deviations and absent parts, recorded not faked:
+
+- **The connector node has a block entity here** (upstream: none). Its
+  wire neighbours must live somewhere the tick can read them back, so
+  the port stores them in a declared type's saved compound; the
+  deviation is observable only as the node now forming an entity.
+- **Leaf targets are the first adjacent handler in a fixed face order**
+  (up, down, north, south, east, west), not upstream's placement-facing
+  target recorded by the node's `BlockItem` (the block behind its
+  facing). A `setblock`-placed node has no such record, and the harness
+  places that way; a rightly built rig puts exactly one handler beside
+  a node. The wand's direction override is not ported.
+- **The pending wire endpoint is session state**, where upstream keeps
+  it on the wire item's stack; the spend/refund of the wire item also
+  applies in creative (no instabuild read at this pin).
+- **Frequency is always 0 and filters are not ported** (the mercurial
+  wand and the list/attribute filter items stay in the gap list), so
+  every reachable inserter of the matching capability is a target and
+  the distributor is round-robin only, as upstream's default.
+- **Slow ticks use the bare game tick** (`gameTime % 20 == 0`); upstream
+  adds a per-node random offset under 20 once at construction.
+- **No wire rendering** (slack curves, endpoint highlights, status
+  outlines upstream): the wire exists as graph state and readout text.
+- **Breaking a node does not refund its wires upstream-style**: the
+  neighbours' saved lists keep the stale position, which the scan then
+  finds empty and inert. Removing a wire by re-clicking both ends with
+  the copper wire is ported.
+
+### Coverage
+
+| Family | State | Proof |
+|---|---|---|
+| copper wire rules (range 32 Manhattan, no self-wire, toggle) | tested | unit `wires_join_within_manhattan_32`, `toggling_a_wire_adds_then_removes_it`; in game phases Q/R (clicks join, readouts count wires) |
+| connector node as graph hop | tested | in game phase Q (extractor → connector → inserter; parsed `wires 2`, far tank filled) |
+| fluid extractor/inserter transfer (whole derived amount) | tested | unit `connected_tanks_move_the_whole_derived_amount`; in game phase Q (bucket 1000 mB crosses whole, source drained) |
+| disconnected fluid control | tested | in game phase Q (160 ticks unwired: far tank empty, source kept); unit `disconnected_disabled_and_foreign_never_move` |
+| full/foreign destination refusal | unit-tested | `disconnected_disabled_and_foreign_never_move` (lava-held and full tanks) |
+| item extractor/inserter transfer (≤64 from first non-empty slot) | tested | unit `items_move_at_most_64_when_connected`, `item_space_tops_up_only_like_stacks`; in game phase R (5 stone chest-to-chest over one wire) |
+| disconnected item control | tested | in game phase R (unwired inserter's chest stays empty) |
+| round-robin over multiple inserters | unit-tested | `round_robin_advances_and_wraps` |
+| five blocks + copper wire items, crafting recipes + loot | tested | in game phases A/Q/R (given, placed, wired, read back); crafting/loot dialect-checked |
+| nine-process + caloric regressions | tested | in game phases A–P unchanged in the same run |
+
+Not ported (unchanged gaps): the mercurial wand (frequency, enabled and
+direction modes), list/attribute filters, wire rendering and status
+highlights, the wire-refund drop on break (above), foreign-mod
+capability targets beyond what the shipped handlers answer.
+
+### Verification (0.2.14, pin `11cd443`)
+
+TDD red first: `cargo-test-red.log` — 7 logistics failures against the
+stubs. Green: **113 passed** (104 previous + 9 logistics;
+`runtime.rs` byte-identical `0d88a37d…`). Ladder ran in `build-slot.sh`
+leases with `BUILD_LOCAL=1` scoped only to the unit/clippy/fmt/package/
+check steps (noted per run in the slice report); in-game legs via
+`ports/tools/launcher-game.sh run theurgy` (its own slot lease;
+`BUILD_LOCAL` unset there).
+
+| Step | Result | Evidence |
+|---|---|---|
+| `cargo test --offline` | **113 passed; 0 failed**, `TEST_EXIT:0` | `evidence/theurgy/logistics/sdk-test-final.log` |
+| `cargo clippy --all-targets --offline -- -D warnings` | `CLIPPY_EXIT:0` | `…/sdk-clippy-final.log` |
+| `cargo fmt --check` | `FMT_EXIT:0`, `runtime.rs` sha unchanged | same lease |
+| generators | `gen_recipes.py --check`, `gen_tag_members.py --check` (incl. `c:bricks/normal`, `c:dyes/blue`), `assemble_content.py --check` (958 files), `check_261_dialect.py` on tree and package | `…/gen-checks.log`, `…/dialect-check.log` |
+| `cargo horizon-mod build` (twice) | byte-identical (`cmp`) | `…/sdk-package.log` |
+| `cargo horizon-mod check theurgy.hmod` | `theurgy 0.2.14 (native-mod, format native-1/11cd4438…/e59da909…, for 26.3)`, exit 0 | same |
+| `cargo horizon-mod fits theurgy.hmod --build 11cd443` | `11cd443  made for`, exit 0 (`HORIZON_SDK_BASE` set) | same |
+| `verify-sdk-package.py theurgy` | **1/1**, exit 0 | `…/verify-sdk-package.log` |
+| `tools/e2e.sh` (default) | **PASS** + `EXIT:0` — phases A–P unchanged (all nine process and caloric regressions green in the same run); Q: bucket-filled tank, 160 ticks disconnected (far tank empty, source kept), wired through a connector node, then parsed info reads the far tank at `theurgy:sal_ammoniac x1000` with the source drained; R: 5 stone chest-to-chest over one item wire, disconnected control empty first | `…/e2e-default.log` |
+| `tools/e2e.sh` `SELFTEST=1` | **FAIL** + `EXIT:1` (Q's 1000 mB and R's 5 stone expectations flip in-script too) | `…/e2e-selftest.log` |
+| `python3 ports/tools/check-slice.py theurgy --strict` | exit 0 | run in session |
+| `python3 ports/tools/check-e2e-logs.py theurgy --strict` | exit 0 | run in session |
+| `python3 ports/tools/check-skills.py --notes ports/theurgy --strict` | `SKILLS GATE: PASS`, exit 0 | run in session |
+
+Package 0.2.14: **425,451 B**, SHA-256
+`0866544f3ffa20d90f6b31b84fda4d1cfc4ccc4dab8446be1a4023166597f8a1`
+(978 entries; delivered at `ports/theurgy/theurgy.hmod`; the in-game
+legs ran on these exact bytes). Mininaut PR #1 was reference only; no
+code was copied — the graph, rates and content are derived from the
+1.78.0 jar in this port's style, and `runtime.rs` did not move. No
+publishing here, per the brief: the orchestrator appends this green
+slice to retained PR #1922.
+
+One defect this slice's first in-game leg found and fixed, kept here
+because it is the class of bug the nine-process regressions cannot see:
+the extractor tick seeded its wire BFS from `block_entity(self)`, which
+answers nothing while a block entity is out of the world during its own
+tick — the network read back correctly in every readout, and nothing
+ever moved (`probe1.log`–`probe3.log`, counters in the readout). The
+tick now seeds the BFS from the tick event's own saved compound
+(`reachable_nodes_seeded`), the same read the oven's tick makes of
+itself; `probe4.log` shows the 1000 mB crossing whole on the fixed
+bytes before the full run above.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-port
+
 ## Next slice
 
-**Logistics nodes + copper wire** — gap line ("The apparatus not
-carried: the six logistics nodes, copper wire, sal ammoniac ores"):
-re-derive the six node ids, copper wire's rules and the fluid/item
-transfer semantics from the jar first (per-part surface verdicts,
-`blocked(<symbol>)` per absent part), then ship the node(s) and wire
-as declared block entities whose transfers the shipped tanks/vats can
-already take part in. Tier fit: the same machines tier as the tank
-slice, extending the shipped fluid topology beyond adjacency.
-In-game assertion: fill a sal ammoniac tank by bucket, connect it
-through copper wire to a logistics node beside a second tank,
-tick, and parsed `/theurgy info` on the far tank reads the moved
-fluid whole (with a disconnected control staying empty), the nine
-process regressions green in the same run, and a `SELFTEST=1` leg
-ending `FAIL` + `EXIT:1`.
+**Sal ammoniac ores** — the remaining apparatus gap line ("The
+apparatus not carried: … sal ammoniac ores"): `theurgy:sal_ammoniac_ore`
+and `theurgy:deepslate_sal_ammoniac_ore` (jar `BlockRegistry`:
+`DropExperienceBlock` 2–5 XP, strength 3.0/4.5, `requiresCorrectToolForDrops`),
+their loot tables (crystal drops), the `c:ores/sal_ammoniac` and
+`c:blocks/ores/sal_ammoniac` tags, and the worldgen configured/placed
+features with the biome modifier that scatters them. Tier fit: the
+data tier beside the shipped `c:gems/sal_ammoniac` crystal chain
+(accumulation's solute) — the ores are where that crystal comes from
+upstream. In-game assertion: place each ore, break it with a correct
+tool and assert the parsed inventory gains the crystal (and a wrong
+tool drops nothing), then verify a generated chunk carries the ore from
+the carried feature where the pin's worldgen surface allows the read;
+nine-process regressions green in the same run, `SELFTEST=1` ending
+`FAIL` + `EXIT:1`.

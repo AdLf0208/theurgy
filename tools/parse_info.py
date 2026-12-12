@@ -33,6 +33,9 @@ PATTERNS = {
     "target": r"target ([a-z0-9_:]+) x(\d+)",
     "result": r"result ([a-z0-9_:]+) x(\d+)",
     "sources": r"sources (\d+)",
+    "wires": r"wires (\d+)",
+    "inserters": r"inserters (\d+)",
+    "extractors": r"extractors (\d+)",
     "enabled": r"enabled[= ](\w+)",
     "caloric_target": r"target (\[[^\]]+\]|empty)",
     "flux": r"flux (\d+)",
@@ -49,6 +52,7 @@ FIELDS = ["ok", "station", "lit", "open", "input", "input_count",
           "mercury", "mercury_count", "salt", "salt_count",
           "sulfur", "sulfur_count",
           "target", "target_count", "result", "result_count", "sources",
+          "wires", "inserters", "extractors",
           "enabled", "caloric_target",
           "flux", "converting",
           "solvent", "solvent_mb",
@@ -96,6 +100,16 @@ def main():
         out["station"] = "accumulator"
     elif line.startswith("Sal Ammoniac Tank at "):
         out["station"] = "sal_ammoniac_tank"
+    elif line.startswith("Mercurial Connection Node at "):
+        out["station"] = "connector_node"
+    elif line.startswith("Mercurial Fluid Extractor at "):
+        out["station"] = "fluid_extractor"
+    elif line.startswith("Mercurial Fluid Inserter at "):
+        out["station"] = "fluid_inserter"
+    elif line.startswith("Mercurial Item Extractor at "):
+        out["station"] = "item_extractor"
+    elif line.startswith("Mercurial Item Inserter at "):
+        out["station"] = "item_inserter"
     else:
         print("ok=0")
         return

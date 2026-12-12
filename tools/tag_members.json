@@ -1,4 +1,11 @@
 {
+ "c:bricks/normal": {
+  "known": true,
+  "members": [
+   "minecraft:brick"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
  "c:cobblestones": {
   "known": true,
   "members": [
@@ -538,6 +545,13 @@
    "minecraft:red_dye",
    "minecraft:white_dye",
    "minecraft:yellow_dye"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:dyes/blue": {
+  "known": true,
+  "members": [
+   "minecraft:blue_dye"
   ],
   "source": "NeoForge 1.21.x generated c: tag"
  },

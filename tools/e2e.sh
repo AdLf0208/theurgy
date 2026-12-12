@@ -106,7 +106,8 @@
 # SELFTEST=1 flips E's nine to eight, H's one shard to two, J's one sulfur
 # to two, K's one niter to two, L's one rare to two, M's one slime ball
 # to two, N's one quartz sulfur to two, O's 1000 mB of sal ammoniac in
-# the tank below to 100 and P's one strata salt to two (it must FAIL),
+# the tank below to 100, P's one strata salt to two, Q's 1000 mB over the
+# wire to 100 and R's five stone over the wire to six (it must FAIL),
 # proving the scenario can fail.
 set -Eeuo pipefail
 export LC_ALL=C
@@ -149,6 +150,12 @@ RESULT_PED=theurgy:reformation_result_pedestal
 EMITTER=theurgy:sulfuric_flux_emitter
 CALORIC=theurgy:caloric_flux_emitter
 CATALYST=theurgy:mercury_catalyst
+CONNECTOR_NODE=theurgy:logistics_connector_node
+FLUID_EXTRACTOR=theurgy:logistics_fluid_extractor
+FLUID_INSERTER=theurgy:logistics_fluid_inserter
+ITEM_EXTRACTOR=theurgy:logistics_item_extractor
+ITEM_INSERTER=theurgy:logistics_item_inserter
+COPPER_WIRE=theurgy:copper_wire
 QUARTZ_SULFUR=theurgy:alchemical_sulfur_quartz
 ACCUMULATOR=theurgy:sal_ammoniac_accumulator
 SAL_TANK=theurgy:sal_ammoniac_tank
@@ -254,7 +261,7 @@ arena() {
 info() { # info X Y Z
     say "theurgy info $1 $2 $3"
     ctl wait 12 >/dev/null
-    INFO_LINE=$(ctl messages 12 | jq -r '.chat[]' | grep -m1 -E 'Calcination Oven at|Pyromantic Brazier at|Mercury Distiller at|Liquefaction Cauldron at|Fermentation Vat at|Digestion Vat at|Incubator at|Incubator Mercury Vessel at|Incubator Salt Vessel at|Incubator Sulfur Vessel at|Sulfuric Flux Emitter at|Caloric Flux Emitter at|Mercury Catalyst at|Reformation Source Pedestal at|Reformation Target Pedestal at|Reformation Result Pedestal at|Sal Ammoniac Accumulator at|Sal Ammoniac Tank at' || true)
+    INFO_LINE=$(ctl messages 12 | jq -r '.chat[]' | grep -m1 -E 'Calcination Oven at|Pyromantic Brazier at|Mercury Distiller at|Liquefaction Cauldron at|Fermentation Vat at|Digestion Vat at|Incubator at|Incubator Mercury Vessel at|Incubator Salt Vessel at|Incubator Sulfur Vessel at|Sulfuric Flux Emitter at|Caloric Flux Emitter at|Mercury Catalyst at|Reformation Source Pedestal at|Reformation Target Pedestal at|Reformation Result Pedestal at|Sal Ammoniac Accumulator at|Sal Ammoniac Tank at|Mercurial Connection Node at|Mercurial Fluid Extractor at|Mercurial Fluid Inserter at|Mercurial Item Extractor at|Mercurial Item Inserter at' || true)
     [ -n "$INFO_LINE" ] || fail "no /theurgy info reply for $1 $2 $3"
     eval "$(python3 "$PORT/tools/parse_info.py" <<<"$INFO_LINE")"
     [ "${ok:-0}" = 1 ] || fail "the info line did not parse: $INFO_LINE"
@@ -396,6 +403,12 @@ ctl give "$ACCUMULATOR" 1 >/dev/null
 ctl give "$SAL_TANK" 1 >/dev/null
 ctl give "$CRYSTAL" 1 >/dev/null
 ctl give "$CRYSTALLIZED_WATER" 1 >/dev/null
+ctl give "$CONNECTOR_NODE" 1 >/dev/null
+ctl give "$FLUID_EXTRACTOR" 1 >/dev/null
+ctl give "$FLUID_INSERTER" 1 >/dev/null
+ctl give "$ITEM_EXTRACTOR" 1 >/dev/null
+ctl give "$ITEM_INSERTER" 1 >/dev/null
+ctl give "$COPPER_WIRE" 16 >/dev/null
 ctl wait 6 >/dev/null
 ctl inventory | jq -e --arg a "$OVEN" --arg b "$BRAZIER" --arg c "$STRATA" \
     --arg d "$CAULDRON" --arg e "$BUCKET" --arg f "$SULFUR_APPLE" \
@@ -407,6 +420,8 @@ ctl inventory | jq -e --arg a "$OVEN" --arg b "$BRAZIER" --arg c "$STRATA" \
     --arg t "$EMITTER" --arg u "$CATALYST" --arg v "$QUARTZ_SULFUR" \
     --arg w "$GEMS_COMMON_NITER" --arg x "$ACCUMULATOR" --arg aa "$SAL_TANK" \
     --arg y "$CRYSTAL" --arg z "$CRYSTALLIZED_WATER" --arg ab "$CALORIC" \
+    --arg ac "$CONNECTOR_NODE" --arg ad "$FLUID_EXTRACTOR" --arg ae "$FLUID_INSERTER" \
+    --arg af "$ITEM_EXTRACTOR" --arg ag "$ITEM_INSERTER" --arg ah "$COPPER_WIRE" \
     '[.hotbar[], .main[] | .item] as $ids
      | ($ids | index($a)) != null and ($ids | index($b)) != null and ($ids | index($c)) != null
        and ($ids | index($d)) != null and ($ids | index($e)) != null and ($ids | index($f)) != null
@@ -418,7 +433,10 @@ ctl inventory | jq -e --arg a "$OVEN" --arg b "$BRAZIER" --arg c "$STRATA" \
        and ($ids | index($t)) != null and ($ids | index($u)) != null and ($ids | index($v)) != null
        and ($ids | index($w)) != null and ($ids | index($x)) != null
        and ($ids | index($y)) != null and ($ids | index($z)) != null
-       and ($ids | index($aa)) != null and ($ids | index($ab)) != null' >/dev/null \
+       and ($ids | index($aa)) != null and ($ids | index($ab)) != null
+       and ($ids | index($ac)) != null and ($ids | index($ad)) != null
+       and ($ids | index($ae)) != null and ($ids | index($af)) != null
+       and ($ids | index($ag)) != null and ($ids | index($ah)) != null' >/dev/null \
     || fail "the theurgy ids did not register: $(ctl inventory | jq -c '[.hotbar[], .main[] | .item | select(. != null)]')"
 place_pair "$SX" 0
 info "$SX" 102 0
@@ -1408,5 +1426,142 @@ done
     || fail "the remote distiller's output is ${output:-none} x${output_count:-0}, expected one mercury shard"
 echo "  fed emitter retargeted to the distiller: parsed info read heatCache 1 and the bread became one mercury shard"
 
-VERDICT="PASS: an unheated oven never progresses, one coal lights the brazier and the oven follows within its 20-tick heat sample, one blackstone becomes one strata salt in 100 heated ticks, an empty hand takes the output, one packed ice is nine strata salts, two plant salts make one creature salt, one stick heats for 100 ticks before both blocks go dark, one bread becomes one mercury shard in the distiller on heat (nothing cold), 25 dirt through the dirt tag becomes one mercury shard, and one apple in sal ammoniac becomes one alchemical sulfur apple in the cauldron (nothing cold or dry), one iron sulfur and one sugar in water become one common metals niter in the closed vat (nothing open or dry), four common metals niters and one purified gold in sal ammoniac become one rare metals niter in the closed digestion vat (nothing open or dry), and a mercury shard, a creature salt and a slime sulfur beside a heated incubator become one slime ball (nothing cold or without its mercury vessel), and one gems-common niter beside a quartz target becomes one quartz sulfur in the result pedestal once a mercury catalyst has pushed flux to the linked emitter (nothing dry, source consumed, target kept), and water plus a sal ammoniac crystal in the accumulator on a sal ammoniac tank becomes 1000 mB of sal ammoniac in the tank below with the crystal spent and the evaporant drained, one empty bucket draws it back out of the tank, water alone makes 100 mB in its tank below, and with no tank below the accumulator never ticks at all, and a fed caloric flux emitter heats an oven 8 blocks away that stands on stone (parsed heatCache 1, the blackstone becomes a strata salt; a redstone block beside the emitter gates it off until removed, an unfed emitter 8 blocks away never heats its oven, and a fed emitter likewise heats a distiller into one mercury shard)"
+QX=260
+echo "== Q: LOGISTICS (fluid) — a bucket-filled tank moves whole over copper wire through a connector node to a second tank; disconnected it stays put =="
+q_rescue() {
+    ctl respawn >/dev/null 2>&1 || true
+    ctl close >/dev/null 2>&1 || true
+    ctl wait 10 >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null 2>&1 || true
+    local i pos dim
+    for i in 1 2 3 4 5 6; do
+        ctl tp $((QX - 2)).5 101 7.5 >/dev/null 2>&1 || true
+        ctl command "execute in minecraft:the_end run tp @s $((QX - 2)).5 101 7.5" >/dev/null 2>&1 || true
+        ctl wait 10 >/dev/null
+        pos=$(ctl state 2>/dev/null | jq -rc '.player.position // empty')
+        dim=$(ctl state 2>/dev/null | jq -r '.dimension // empty')
+        if [ "$(ctl state 2>/dev/null | jq -rc --argjson lo $((QX - 3)) --argjson hi $QX '(.player.position // []) as $p | if ($p | length) == 3 and $p[0] >= $lo and $p[0] <= $hi and $p[1] >= 100.5 and $p[1] <= 101.5 and $p[2] >= 6 and $p[2] <= 9 then "yes" else "no" end')" = yes ]; then
+            echo "  Q rescue: player grounded at $pos ($dim) after $i tries" >&2
+            return 0
+        fi
+    done
+    fail "Q rescue could not ground the player (last pos=$pos dim=$dim)"
+}
+ctl command "execute in minecraft:the_end run tp @s $((QX - 2)).5 104 7.5" >/dev/null
+ctl wait 20 >/dev/null
+for _ in $(seq 1 120); do
+    ctl wait 5 >/dev/null
+    [ "$(ctl block "$QX" 100 7 | jq -r '.loaded // false')" = true ] && break
+done
+ctl command "execute in minecraft:the_end run fill $((QX - 4)) 100 -4 $((QX + 4)) 100 17 minecraft:stone" >/dev/null
+ctl command "execute in minecraft:the_end run fill $((QX - 4)) 101 -4 $((QX + 4)) 108 17 minecraft:air" >/dev/null
+ctl wait 12 >/dev/null
+q_rescue
+# The fluid rig along z=0..6: tank, extractor beside it, a connector node
+# two cells past the extractor, inserter, second tank beside the inserter.
+for z in 0 1 3 5 6 10 11 13 14; do
+    ctl command "execute in minecraft:the_end run setblock $QX 101 $z minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run setblock $QX 100 $z minecraft:stone" >/dev/null
+done
+ctl wait 6 >/dev/null
+place_block "$QX" 101 0 "$SAL_TANK" 100
+place_block "$QX" 101 1 "$FLUID_EXTRACTOR" 100
+place_block "$QX" 101 3 "$CONNECTOR_NODE" 100
+place_block "$QX" 101 5 "$FLUID_INSERTER" 100
+place_block "$QX" 101 6 "$SAL_TANK" 100
+# Bucket-fill the first tank whole (one sal ammoniac bucket = 1000 mB).
+hold "$BUCKET" 1
+click "$QX" 101 0
+ctl wait 10 >/dev/null
+info "$QX" 101 0
+[ "${fluid:-}" = "$SAL_FLUID" ] && [ "$fluid_mb" = 1000 ] \
+    || fail "the source tank is ${fluid:-none} x${fluid_mb:-0}, expected $SAL_FLUID x1000 after the bucket click"
+echo "  source tank bucket-filled: $SAL_FLUID x1000 read back"
+# The disconnected control: extractor and inserter placed, no wire yet.
+ctl wait 160 >/dev/null
+info "$QX" 101 6
+[ -z "${fluid:-}" ] || fail "the far tank received ${fluid:-} x${fluid_mb:-0} with no wire (disconnected control)"
+info "$QX" 101 0
+[ "${fluid:-}" = "$SAL_FLUID" ] && [ "$fluid_mb" = 1000 ] \
+    || fail "the source tank moved fluid while disconnected: ${fluid:-none} x${fluid_mb:-0}"
+info "$QX" 101 1
+[ "$station" = fluid_extractor ] || fail "the fluid extractor's info did not answer for the fluid extractor"
+[ "$inserters" = 0 ] || fail "the unwired extractor reaches $inserters inserters, expected 0"
+echo "  160 ticks unwired: far tank empty, source tank still $SAL_FLUID x1000 (disconnected control)"
+# Wire extractor -> connector -> inserter with the copper wire item.
+q_rescue
+hold "$COPPER_WIRE" 16
+click "$QX" 101 1
+click "$QX" 101 3
+click "$QX" 101 3
+click "$QX" 101 5
+ctl wait 12 >/dev/null
+info "$QX" 101 3
+[ "$station" = connector_node ] || fail "the connector node's info did not answer"
+[ "$wires" = 2 ] || fail "the connector node reads wires $wires, expected 2"
+info "$QX" 101 1
+[ "$inserters" = 1 ] || fail "the wired extractor reaches $inserters fluid inserters, expected 1: $INFO_LINE"
+echo "  wired extractor -> connector (2 wires) -> inserter: extractor reaches 1 inserter"
+# Poll for the whole bucket to traverse: extraction lands every 20 ticks,
+# up to 5000 mB, so one bucket crosses in one slow tick.
+EXPECTED_Q_MB=1000
+if [ "$SELFTEST" = 1 ]; then
+    echo "(selftest: asserting 100 mB arrived over the wire)"
+    EXPECTED_Q_MB=100
+fi
+MOVED=""
+for _ in $(seq 1 18); do
+    ctl wait 50 >/dev/null
+    info "$QX" 101 6
+    if [ -n "${fluid:-}" ]; then MOVED=1; break; fi
+done
+[ -n "$MOVED" ] || fail "no fluid crossed the wire in 900 ticks"
+[ "${fluid:-}" = "$SAL_FLUID" ] && [ "$fluid_mb" = "$EXPECTED_Q_MB" ] \
+    || fail "the far tank holds ${fluid:-none} x${fluid_mb:-0}, expected $SAL_FLUID x$EXPECTED_Q_MB over the wire"
+info "$QX" 101 0
+[ -z "${fluid:-}" ] || fail "the source tank kept ${fluid:-} x${fluid_mb:-0} after the move (it must drain whole)"
+echo "  over the wire through the connector: far tank $SAL_FLUID x$EXPECTED_Q_MB, source tank drained empty"
+
+echo "== R: LOGISTICS (items) — five stone leave a chest over one wire into a second chest =="
+q_rescue
+place_block "$QX" 101 10 minecraft:chest 100
+place_block "$QX" 101 11 "$ITEM_EXTRACTOR" 100
+place_block "$QX" 101 13 "$ITEM_INSERTER" 100
+place_block "$QX" 101 14 minecraft:chest 100
+ctl container "$QX" 101 10 minecraft:stone 5 >/dev/null
+ctl wait 10 >/dev/null
+info "$QX" 101 11
+[ "$station" = item_extractor ] || fail "the item extractor's info did not answer"
+[ "${target:-}" = "minecraft:stone" ] && [ "$target_count" = 5 ] \
+    || fail "the item extractor's target is ${target:-none} x${target_count:-0}, expected minecraft:stone x5: $INFO_LINE"
+[ "$inserters" = 0 ] || fail "the unwired item extractor reaches $inserters inserters, expected 0"
+ctl wait 120 >/dev/null
+info "$QX" 101 13
+[ -z "${target:-}" ] || fail "the far chest received ${target:-} x${target_count:-0} with no wire (disconnected control)"
+echo "  chest filled with 5 stone; unwired item inserter still empty (disconnected control)"
+hold "$COPPER_WIRE" 16
+click "$QX" 101 11
+click "$QX" 101 13
+ctl wait 12 >/dev/null
+info "$QX" 101 11
+[ "$inserters" = 1 ] || fail "the wired item extractor reaches $inserters item inserters, expected 1: $INFO_LINE"
+EXPECTED_R_COUNT=5
+if [ "$SELFTEST" = 1 ]; then
+    echo "(selftest: asserting 6 stone arrived over the wire)"
+    EXPECTED_R_COUNT=6
+fi
+ARRIVED=""
+for _ in $(seq 1 18); do
+    ctl wait 50 >/dev/null
+    info "$QX" 101 13
+    if [ -n "${target:-}" ]; then ARRIVED=1; break; fi
+done
+[ -n "$ARRIVED" ] || fail "no item crossed the wire in 900 ticks"
+[ "${target:-}" = "minecraft:stone" ] && [ "$target_count" = "$EXPECTED_R_COUNT" ] \
+    || fail "the far chest holds ${target:-none} x${target_count:-0}, expected minecraft:stone x$EXPECTED_R_COUNT over the wire"
+info "$QX" 101 11
+[ -z "${target:-}" ] || fail "the source chest kept ${target:-} x${target_count:-0} after the move"
+echo "  over one wire: far chest minecraft:stone x$EXPECTED_R_COUNT, source chest drained empty"
+
+VERDICT="PASS: an unheated oven never progresses, one coal lights the brazier and the oven follows within its 20-tick heat sample, one blackstone becomes one strata salt in 100 heated ticks, an empty hand takes the output, one packed ice is nine strata salts, two plant salts make one creature salt, one stick heats for 100 ticks before both blocks go dark, one bread becomes one mercury shard in the distiller on heat (nothing cold), 25 dirt through the dirt tag becomes one mercury shard, and one apple in sal ammoniac becomes one alchemical sulfur apple in the cauldron (nothing cold or dry), one iron sulfur and one sugar in water become one common metals niter in the closed vat (nothing open or dry), four common metals niters and one purified gold in sal ammoniac become one rare metals niter in the closed digestion vat (nothing open or dry), and a mercury shard, a creature salt and a slime sulfur beside a heated incubator become one slime ball (nothing cold or without its mercury vessel), and one gems-common niter beside a quartz target becomes one quartz sulfur in the result pedestal once a mercury catalyst has pushed flux to the linked emitter (nothing dry, source consumed, target kept), and water plus a sal ammoniac crystal in the accumulator on a sal ammoniac tank becomes 1000 mB of sal ammoniac in the tank below with the crystal spent and the evaporant drained, one empty bucket draws it back out of the tank, water alone makes 100 mB in its tank below, and with no tank below the accumulator never ticks at all, and a fed caloric flux emitter heats an oven 8 blocks away that stands on stone (parsed heatCache 1, the blackstone becomes a strata salt; a redstone block beside the emitter gates it off until removed, an unfed emitter 8 blocks away never heats its oven, and a fed emitter likewise heats a distiller into one mercury shard), and a bucket-filled sal ammoniac tank moves its whole 1000 mB over copper wire through a connector node into a second tank once a fluid extractor and inserter are wired (nothing while disconnected), and five stone move from one chest to another over a single item wire (nothing while disconnected)"
 echo "$VERDICT"

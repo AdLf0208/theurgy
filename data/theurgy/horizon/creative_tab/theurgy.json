@@ -24,6 +24,11 @@
     "theurgy:sal_ammoniac_accumulator",
     "theurgy:sal_ammoniac_tank",
     "theurgy:caloric_flux_emitter",
+    "theurgy:logistics_connector_node",
+    "theurgy:logistics_item_extractor",
+    "theurgy:logistics_item_inserter",
+    "theurgy:logistics_fluid_extractor",
+    "theurgy:logistics_fluid_inserter",
     "theurgy:mercury_shard",
     "theurgy:mercury_crystal",
     "theurgy:alchemical_sulfur_acacia_log",
@@ -340,7 +345,8 @@
     "theurgy:purified_gold",
     "theurgy:sal_ammoniac_crystal",
     "theurgy:crystallized_water",
-    "theurgy:crystallized_lava"
+    "theurgy:crystallized_lava",
+    "theurgy:copper_wire"
   ],
   "title": "Theurgy"
 }
