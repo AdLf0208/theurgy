@@ -39,7 +39,10 @@ a catalyst-fed emitter keeps a linked oven/distiller/cauldron/incubator
 hot within 8 blocks, redstone-gated — and mercurial logistics (0.2.14,
 below) joins the tanks and inventories with copper wire: a connection
 node and fluid/item extractor and inserter pairs move substance between
-any two wired blocks, 5,000 mB or one stack every second.
+any two wired blocks, 5,000 mB or one stack every second — and the sal
+ammoniac ores (0.2.15, below) close the apparatus gap: stone and
+deepslate ore blocks dropping sal ammoniac crystals (2-5 XP), generated
+throughout the overworld.
 The gap list below is the rest of the mod.
 
 ## Class + tier and the approach
@@ -191,10 +194,11 @@ The gap list below is the rest of the mod.
   mercury crystal registered in 0.2.9 so the mercuries tag holds only
   registered members; sal ammoniac crystal, crystallized water and
   crystallized lava registered in 0.2.11 as accumulation's solutes.)
-- **The apparatus not carried**: sal ammoniac ores. (The five
-  logistics blocks and copper wire shipped in 0.2.14, below — the jar
-  registers five logistics blocks, not six; see the count correction
-  there. The caloric flux emitter shipped in 0.2.13, below.)
+- **The apparatus not carried**: none left — the sal ammoniac ores
+  shipped in 0.2.15 (below). (The five logistics blocks and copper wire
+  shipped in 0.2.14, below — the jar registers five logistics blocks,
+  not six; see the count correction there. The caloric flux emitter
+  shipped in 0.2.13, below.)
   (The three reformation pedestals, the sulfuric emitter and the
   mercury catalyst shipped in 0.2.10, below; the accumulator in 0.2.11,
   below, and the sal ammoniac tank with the tank-below topology in
@@ -205,7 +209,10 @@ The gap list below is the rest of the mod.
 - **Client half**: GeckoLib renderers (the oven's animated body, the lit rings),
   sounds, particles, the JEI/EMI category pages, Jade, the Hermetica book (100
   Modonomicon pages).
-- **Advancements** (9) and the two block tags the jar declares only for its ores.
+- **Advancements** (9). (The block tags the jar declares for its ores —
+  `c:ores/sal_ammoniac`, `c:ores`, `c:ores_in_ground/*`, the appended
+  `mineable/pickaxe` and `needs_stone_tool` — shipped with the ores in
+  0.2.15, below.)
 - **Modded tag members**: only vanilla members exist in 26.3, so a tag ingredient
   cannot match another mod's ingot/ore/log (`#c:ingots` has the four vanilla
   ingots, not Mekanism's).
@@ -2044,20 +2051,162 @@ bytes before the full run above.
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-port
 
+## Sal Ammoniac Ores (0.2.15, 2026-12-12)
+
+The last apparatus gap closes: `theurgy:sal_ammoniac_ore` and
+`theurgy:deepslate_sal_ammoniac_ore` — content blocks on the vanilla
+`minecraft:iron_ore` / `minecraft:deepslate_iron_ore` templates (the
+deeperdarker ore precedent: template hardness 3.0/4.5 and the
+correct-tool gate ride along), with the jar's loot tables (silk touch
+takes the ore block, otherwise one sal ammoniac crystal with fortune's
+`ore_drops` bonus and explosion decay), the jar's block tags
+(`c:ores/sal_ammoniac` and its `c:ores` parent, `c:ores_in_ground/stone`
+and `/deepslate`, and the two vanilla tags the jar appends to,
+`mineable/pickaxe` and `needs_stone_tool` — the stone tier is the gate),
+and the worldgen trio: configured feature (size 9, stone and deepslate
+replaceables), placed feature (count 20, trapezoid −64..200), and the
+`neoforge:add_features` biome modifier over `#minecraft:is_overworld`
+at `underground_ores`. Evidence:
+`evidence/theurgy/salammoniac/jar-inventory.log` (jar
+`theurgy-1.21.1-neoforge-1.78.0.jar` `2165c808…2bc7dd`; upstream tag
+`release/v1.21.1-1.78.0`, commit `95c01bbb…`; `DropExperienceBlock`
+2–5 XP and strengths from `BlockRegistry` as recorded at 0.2.14).
+
+**Surface verdict (grepped first, at `11cd443`;
+`evidence/theurgy/salammoniac/surface-grep*.log`): present, not blocked
+— no part is `blocked(<symbol>)`, worldgen included.** The pin docs
+(`docs/modding/src/how-to/content-mods.md`, "A mod's own configured and
+placed features") ship configured features at 26.3's
+`data/<ns>/worldgen/feature/` plus NeoForge biome modifiers, silently
+shipped packages carry the same trio (silentgems), and terrain reads it
+back in game (phase S `find-block`: 1,113 ore blocks within 48, nearest
+8.4 blocks). XP is not a content property at this pin (vanilla sampling
+matches by vanilla id only), so it is the one code piece:
+`BlockPart::exp_drop` (in `surface.json`, first answer replaces
+sampling) answering `ores::experience_at` — the jar's uniform 2–5 draw
+derived deterministically from the position, since a Part is handed no
+level random; the range, not the draw sequence, is upstream's contract
+(recorded deviation in the module doc). Silk touch needs no code: the
+engine zeroes sampled experience under silk touch itself.
+
+One dialect correction, engine-verified: vanilla 26.3's own ore tables
+spell the silk branch `"condition": "minecraft:tool/can_silk_touch"`
+(a predicate-registry id), but the campaign dialect checker flags every
+string condition. The object the checker wants,
+`{"type": "minecraft:tool/can_silk_touch"}`, fails closed in the
+engine's condition match. The port ships the jar's inline predicate
+instead — `"condition": {"type": "minecraft:match_tool", "predicate":
+{...enchantments silk_touch ≥ 1...}}` — which the engine's `match_tool`
+arm evaluates (enchantments predicate included) and the checker accepts
+(53 files ok, tree and package). The silk leg in game proves it.
+
+### Code shape
+
+`src/runtime.rs` is **byte-identical** to 0.1.0 (SHA-256 `0d88a37d…`),
+so the ores are a tenth pure module, `src/ores.rs` (4 tests): the two
+ore ids and the crystal id, `ORE_XP` range 2–5, `experience_at`
+(position-mixed uniform draw in range), and `drop_for` (silk touch →
+ore block, else crystal — the jar alternatives' rule, pinned as the
+census the loot tables are checked against). Glue: one
+`SalAmmoniacOrePart` whose only method is `exp_drop`, attached once per
+ore block in `support::declare` (plain `block_part`; the ores have no
+block entity). Content (984 files, +26): the two blocks on their
+templates with carried cube models/textures/blockstates, the jar loot
+tables in the form above, `data/theurgy/worldgen/feature/
+sal_ammoniac_ore.json` (the jar's configured feature flattened to
+26.3's form: no `config` wrapper, plain-string states),
+`worldgen/placed_feature/sal_ammoniac_ore.json` and
+`neoforge/biome_modifier/add_sal_ammoniac_ore.json` as shipped, the six
+block tag files, both ore names in lang, and the item tags
+`c:ores/sal_ammoniac` + `c:ores_in_ground/*` resolved by
+`gen_tag_members.py` from the jar's own `data/c/tags/item/...` files.
+
+Two tag consequences ride along, both upstream's: the jar's
+`data/c/tags/item/ores.json` nests `#c:ores/sal_ammoniac` into `#c:ores`,
+so the calcination ore recipe (1 ore → 3 mineral salts) now takes the
+sal ammoniac ores too (`gen_tag_members.py` appends the nest for
+`c:ores` only; runtime matching is the engine's tag read, `runtime.rs`
+unchanged); and `c:ores_in_ground/stone|deepslate` (NeoForge's generated
+vanilla lists) gain their one theurgy member each from the jar append.
+
+### Coverage
+
+| Family | State | Proof |
+|---|---|---|
+| stone ore, stone pickaxe → 1 crystal + XP | tested | unit range/determinism; in game phase S (break reply `drops {crystal: 1}`, `xp total 0 -> 4`, parsed inventory +1) |
+| deepslate ore, stone pickaxe → 1 crystal | tested | in game phase S (break reply drops crystal 1, inventory +1) |
+| bare hand → nothing (needs-stone-tool gate) | tested | in game phase S (306-tick hand break, `drops {}`, inventory +0); unit tag census via generator |
+| silk touch → ore block, no crystal, no XP | tested | in game phase S (iron pickaxe `minecraft:enchantments silk_touch 1` in the break reply's held components; `drops {theurgy:sal_ammoniac_ore: 1}`) |
+| fortune crystal multiplier | carried, not asserted in game | the jar's `apply_bonus ore_drops` rides in the loot table (dialect-checked); its count is a draw (1–4 at Fortune III), so no in-game number is asserted — stated scope |
+| generated worldgen (configured/placed/biome modifier) | tested | in game phase S: fresh overworld at 5000,5000, `find-block theurgy:sal_ammoniac_ore 48` → count 1113, nearest [4998,56,5001] at 8.4 blocks |
+| XP range 2–5 | tested | unit (range over 65k positions, all four values occur) + in game (`xp.total` 0 → 4) |
+| ore blocks/items register, loot dialect | tested | in game phase S (placed by id, broken, silk-dropped item picked up); dialect checker 53 files ok tree + package |
+| nine-process + caloric + logistics regressions | tested | in game phases A–R unchanged in the same run |
+
+Not ported (unchanged gaps): the fortune count asserted in game (above,
+a stated scope choice, not a gap in the table), the 9 advancements, jars
+and divination rods and filters, the GeckoLib renderers and tooltips,
+modded members of the ore tags beyond this mod.
+
+### Verification (0.2.15, pin `11cd443`)
+
+TDD red first: `cargo-test-red.log` — 114 passed, 3 ore failures
+(stub range/drop). Green: **117 passed** (113 previous + 4 ores;
+`runtime.rs` byte-identical `0d88a37d…`). One glue compile error kept
+(`sdk-test-glue1.log`: `block_part` takes the key by value, returns
+`()`). Ladder ran in `build-slot.sh` leases with `BUILD_LOCAL=1`
+scoped only to the unit/clippy/fmt/package/check steps (said per run
+here as the brief requires); in-game legs via
+`ports/tools/launcher-game.sh run theurgy` (its own slot lease;
+`BUILD_LOCAL` unset there; the first leg `--rebuild`, the rest on the
+same export because only the un-packed `tools/e2e.sh` moved). The
+package build needed the established `rm -f Cargo.lock` first: with a
+lock in the tree the packer carries it and verify-sdk-package fails the
+R10 check (first attempt kept in `sdk-package.log`/`verify-sdk-package.log`,
+the lock-free bytes are the delivered ones).
+
+| Step | Result | Evidence |
+|---|---|---|
+| `cargo test --offline` | **117 passed; 0 failed**, `TEST_EXIT:0` | `evidence/theurgy/salammoniac/sdk-test2.log` |
+| `cargo clippy --all-targets --offline -- -D warnings` | `CLIPPY_EXIT:0` | `…/sdk-clippy-fmt.log` |
+| `cargo fmt --check` | `FMTCHECK_EXIT:0`, `runtime.rs` sha unchanged | `…/sdk-fmt.log` |
+| generators | `gen_recipes.py --check` (86+45+358+286+31+287+631+4 match the jar), `gen_tag_members.py` (c:ores 21 incl. both ores; ores_in_ground 9 each), `assemble_content.py --check` (984 files) — all exit 0; `check_261_dialect.py` on tree and package (53 files ok) | `…/gen-checks.log`, `…/dialect-check2.log`, `…/gen-tag-members.log` |
+| `cargo horizon-mod build` (twice, lock-free) | byte-identical (`cmp`), `CHECK_EXIT:0` | `…/sdk-package3.log`, `…/sdk-package4.log` |
+| `cargo horizon-mod check theurgy.hmod` | `theurgy 0.2.15 (native-mod, format native-1/11cd4438…/e59da909…, for 26.3)`, **436,294 B**, SHA-256 `37ee34dc2201ccd68268dca0b8dbdd4f475a69bb8918d5255039d84f89e26521`, exit 0 | same |
+| `cargo horizon-mod fits theurgy.hmod --build 11cd443` | `11cd443  made for`, `FITS_EXIT:0` (`HORIZON_SDK_BASE` set) | same |
+| `verify-sdk-package.py theurgy` | **1/1**, exit 0 (1,005 entries, runtime byte-identical) | `…/verify-sdk-package2.log` |
+| `tools/e2e.sh` (default) | **PASS** + `EXIT:0` — phases A–R unchanged (all nine process, caloric and logistics regressions green in the same run); S: stone ore +1 crystal with `xp total 0 -> 4`, deepslate ore +1 crystal, bare hand 306 ticks and no drop, silk-touch iron pickaxe drops the ore block itself, and `find-block` in fresh overworld reads 1,113 generated ore blocks (nearest 8.4 blocks) | `…/e2e-default.log` (harness attempts kept as `e2e-default-attempt*.txt`: K's flowing-fluid cell, the x=280 void falls, the missed orb poll, the lost silk selection) |
+| `tools/e2e.sh` `SELFTEST=1` | **FAIL** + `EXIT:1` (fails at E's flipped count, `expected 8` got 9; S's crystal expectation flips in-script too) | `…/e2e-selftest.log` |
+| `python3 ports/tools/check-slice.py theurgy --strict` | exit 0 | run in session |
+| `python3 ports/tools/check-e2e-logs.py theurgy --strict` | exit 0 | run in session |
+| `python3 ports/tools/check-skills.py --notes ports/theurgy --strict` | `SKILLS GATE: PASS`, exit 0 | run in session |
+
+Package 0.2.15: **436,294 B**, SHA-256
+`37ee34dc2201ccd68268dca0b8dbdd4f475a69bb8918d5255039d84f89e26521`
+(1,005 entries; delivered at `ports/theurgy/theurgy.hmod`; the in-game
+legs ran on these exact bytes). Mininaut PR #1 was reference only; no
+code was copied — the range, loot conversion, tags and worldgen files
+are derived from the 1.78.0 jar in this port's style, and `runtime.rs`
+did not move. No publishing here, per the brief: the orchestrator
+appends this green slice to retained PR #1993.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-port
+
 ## Next slice
 
-**Sal ammoniac ores** — the remaining apparatus gap line ("The
-apparatus not carried: … sal ammoniac ores"): `theurgy:sal_ammoniac_ore`
-and `theurgy:deepslate_sal_ammoniac_ore` (jar `BlockRegistry`:
-`DropExperienceBlock` 2–5 XP, strength 3.0/4.5, `requiresCorrectToolForDrops`),
-their loot tables (crystal drops), the `c:ores/sal_ammoniac` and
-`c:blocks/ores/sal_ammoniac` tags, and the worldgen configured/placed
-features with the biome modifier that scatters them. Tier fit: the
-data tier beside the shipped `c:gems/sal_ammoniac` crystal chain
-(accumulation's solute) — the ores are where that crystal comes from
-upstream. In-game assertion: place each ore, break it with a correct
-tool and assert the parsed inventory gains the crystal (and a wrong
-tool drops nothing), then verify a generated chunk carries the ore from
-the carried feature where the pin's worldgen surface allows the read;
-nine-process regressions green in the same run, `SELFTEST=1` ending
-`FAIL` + `EXIT:1`.
+**Divination rods** — the next gap line ("The other items: jars,
+divination rods (4 tiers × 4 attunements), filters, ceramic jars"):
+`theurgy:divination_rod_mercury|salt|sulfur|niter` across four material
+tiers, jar-first (item registrations, rod behaviours — what each rod
+reads: nearest matching block/item within its range, the attunement
+tags, charge/durability rules, the mercury/salt/sulfur/niter families
+it senses). Tier fit: `logic` beside the shipped ore/tag surface — the
+rods sense exactly the blocks and items this port now registers (ores,
+sulfurs, niters), and their readout is the same parsed-text shape as
+`/theurgy info`. In-game assertion: hold each rod tier, point it at a
+placed target of its attunement (a sal ammoniac ore for the sulfur rod,
+a mercury shard source for mercury) and assert the parsed reply names
+the target and distance; a wrong-attunement rod and an out-of-range
+target read nothing (differential); nine-process + caloric + logistics
++ ore regressions green in the same run, `SELFTEST=1` ending `FAIL` +
+`EXIT:1`.

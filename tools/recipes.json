@@ -683,7 +683,9 @@
     "minecraft:lapis_ore",
     "minecraft:nether_gold_ore",
     "minecraft:nether_quartz_ore",
-    "minecraft:redstone_ore"
+    "minecraft:redstone_ore",
+    "theurgy:deepslate_sal_ammoniac_ore",
+    "theurgy:sal_ammoniac_ore"
    ]
   },
   "count": 1,

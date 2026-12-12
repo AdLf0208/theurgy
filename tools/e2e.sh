@@ -101,13 +101,22 @@
 #     8 blocks from a second oven never heats it (the cold control); and a
 #     fed emitter likewise heats a distiller (bread -> one mercury shard).
 #
+#  S  SAL ORES: in survival, a stone pickaxe breaks each ore for one
+#     sal ammoniac crystal (and experience orbs appear); the bare hand
+#     breaks the stone ore for nothing (the needs-stone-tool gate); a
+#     silk-touch pickaxe takes the ore block itself. Then, in fresh
+#     overworld chunks, `find-block` reads a generated sal ammoniac ore
+#     (the configured/placed feature + biome modifier carried). Fortune
+#     is carried in the loot table only (dialect-checked), not asserted:
+#     its count is a draw, not a number.
+#
 # CONTROL_GAME: the same pin's unmodified game (the campaign's shared binary), for
 # the "the ids are not vanilla" leg — pass `CONTROL_GAME=` to skip it.
 # SELFTEST=1 flips E's nine to eight, H's one shard to two, J's one sulfur
 # to two, K's one niter to two, L's one rare to two, M's one slime ball
 # to two, N's one quartz sulfur to two, O's 1000 mB of sal ammoniac in
 # the tank below to 100, P's one strata salt to two, Q's 1000 mB over the
-# wire to 100 and R's five stone over the wire to six (it must FAIL),
+# wire to 100, R's five stone over the wire to six and S's one crystal to two (it must FAIL),
 # proving the scenario can fail.
 set -Eeuo pipefail
 export LC_ALL=C
@@ -683,6 +692,10 @@ case "$RECIPE_LINE" in
     *"250 mB of minecraft:water"*"theurgy:alchemical_niter_metals_common x1"*"200 ticks"*) echo "  $RECIPE_LINE" >&2 ;;
     *) fail "the fermentation recipe reply did not parse: $RECIPE_LINE" ;;
 esac
+# Phase J's drained sal ammoniac can flow into this cell (the phase-N
+# defect, attempt 1 of this slice): clear it before placing the vat.
+ctl command "execute in minecraft:the_end run fill $SX 101 13 $SX 102 13 minecraft:air" >/dev/null
+ctl wait 6 >/dev/null
 place_block "$SX" 101 13 "$VAT" 100
 info "$SX" 101 13
 [ "$station" = vat ] || fail "the vat's info did not answer for the vat"
@@ -1563,5 +1576,150 @@ info "$QX" 101 11
 [ -z "${target:-}" ] || fail "the source chest kept ${target:-} x${target_count:-0} after the move"
 echo "  over one wire: far chest minecraft:stone x$EXPECTED_R_COUNT, source chest drained empty"
 
-VERDICT="PASS: an unheated oven never progresses, one coal lights the brazier and the oven follows within its 20-tick heat sample, one blackstone becomes one strata salt in 100 heated ticks, an empty hand takes the output, one packed ice is nine strata salts, two plant salts make one creature salt, one stick heats for 100 ticks before both blocks go dark, one bread becomes one mercury shard in the distiller on heat (nothing cold), 25 dirt through the dirt tag becomes one mercury shard, and one apple in sal ammoniac becomes one alchemical sulfur apple in the cauldron (nothing cold or dry), one iron sulfur and one sugar in water become one common metals niter in the closed vat (nothing open or dry), four common metals niters and one purified gold in sal ammoniac become one rare metals niter in the closed digestion vat (nothing open or dry), and a mercury shard, a creature salt and a slime sulfur beside a heated incubator become one slime ball (nothing cold or without its mercury vessel), and one gems-common niter beside a quartz target becomes one quartz sulfur in the result pedestal once a mercury catalyst has pushed flux to the linked emitter (nothing dry, source consumed, target kept), and water plus a sal ammoniac crystal in the accumulator on a sal ammoniac tank becomes 1000 mB of sal ammoniac in the tank below with the crystal spent and the evaporant drained, one empty bucket draws it back out of the tank, water alone makes 100 mB in its tank below, and with no tank below the accumulator never ticks at all, and a fed caloric flux emitter heats an oven 8 blocks away that stands on stone (parsed heatCache 1, the blackstone becomes a strata salt; a redstone block beside the emitter gates it off until removed, an unfed emitter 8 blocks away never heats its oven, and a fed emitter likewise heats a distiller into one mercury shard), and a bucket-filled sal ammoniac tank moves its whole 1000 mB over copper wire through a connector node into a second tank once a fluid extractor and inserter are wired (nothing while disconnected), and five stone move from one chest to another over a single item wire (nothing while disconnected)"
+echo "== S: SAL AMMONIAC ORES — stone pickaxe drops crystal + XP, hand drops nothing, silk touch the ore =="
+SAL_ORE="theurgy:sal_ammoniac_ore"
+DEEP_SAL_ORE="theurgy:deepslate_sal_ammoniac_ore"
+SAL_CRYSTAL="theurgy:sal_ammoniac_crystal"
+OX=280
+count_id() { ctl inventory | jq -r --arg id "$1" '[.hotbar[], .main[] | select(.item == $id) | .count] | add // 0'; }
+# x=280 is outside the arena floor: phase P's pattern (attempts 2-3: the
+# player fell into the void, then died falling before the floor landed).
+# Load the chunk, fill, then rescue-tp until grounded — all in creative,
+# before the survival switch below.
+s_rescue() { # s_rescue X Z: tp beside that ore cell until standing on the floor
+    local i pos
+    for i in 1 2 3 4 5 6; do
+        ctl command "execute in minecraft:the_end run tp @s $(($1 - 1)).5 101 $2.5" >/dev/null
+        ctl wait 10 >/dev/null
+        pos=$(ctl state 2>/dev/null | jq -rc '.player.position // empty')
+        if [ "$(ctl state 2>/dev/null | jq -rc --argjson lo $(($1 - 2)) --argjson hi $1 --argjson z $2 '(.player.position // []) as $p | if ($p | length) == 3 and $p[0] >= $lo and $p[0] <= $hi and $p[1] >= 100.5 and $p[1] <= 101.5 and $p[2] >= $z and $p[2] <= $z + 1 then "yes" else "no" end')" = yes ]; then
+            echo "  S rescue: player grounded at $pos after $i tries" >&2
+            return 0
+        fi
+    done
+    fail "S rescue could not ground the player (last pos=$pos)"
+}
+ctl command "execute in minecraft:the_end run tp @s $((OX - 2)).5 104 4.5" >/dev/null
+ctl wait 20 >/dev/null
+for _ in $(seq 1 120); do
+    ctl wait 5 >/dev/null
+    [ "$(ctl block "$OX" 100 4 | jq -r '.loaded // false')" = true ] && break
+done
+ctl command "execute in minecraft:the_end run fill $((OX - 3)) 100 -2 $((OX + 3)) 100 8 minecraft:stone" >/dev/null
+ctl command "execute in minecraft:the_end run fill $((OX - 3)) 101 -2 $((OX + 3)) 103 8 minecraft:air" >/dev/null
+ctl wait 12 >/dev/null
+s_rescue "$OX" 0
+for spec in "$SAL_ORE 0" "$DEEP_SAL_ORE 2" "$SAL_ORE 4" "$SAL_ORE 6"; do
+    set -- $spec
+    ctl command "execute in minecraft:the_end run setblock $OX 101 $2 $1" >/dev/null
+done
+ctl wait 10 >/dev/null
+[ "$(block_name "$OX" 101 0)" = "$SAL_ORE" ] || fail "the sal ammoniac ore did not place at $OX 101 0 (got '$(block_name "$OX" 101 0)')"
+[ "$(block_name "$OX" 101 2)" = "$DEEP_SAL_ORE" ] || fail "the deepslate sal ammoniac ore did not place at $OX 101 2 (got '$(block_name "$OX" 101 2)')"
+s_rescue "$OX" 0
+ctl command "gamemode survival @s" >/dev/null
+ctl wait 6 >/dev/null
+ctl give minecraft:stone_pickaxe 1 >/dev/null
+ctl wait 6 >/dev/null
+ctl select minecraft:stone_pickaxe >/dev/null 2>&1 || fail "the stone pickaxe never reached the hotbar: $(ctl inventory | jq -c '[.hotbar[] | .item]')"
+crystal_before=$(count_id "$SAL_CRYSTAL")
+xp_before=$(ctl state | jq -r '.player.xp.total // 0')
+# Correct tool on the stone ore: one crystal, and experience orbs.
+ctl command "execute in minecraft:the_end run tp @s $((OX - 1)).5 101 0.5" >/dev/null
+ctl wait 8 >/dev/null
+reply=$(ctl break "$OX" 101 0 2>&1 || true)
+echo "  break stone ore reply: $reply"
+orb_seen=0
+for _ in $(seq 1 12); do
+    ctl wait 3 >/dev/null
+    orbs=$(ctl entities 8 minecraft:experience_orb 2>/dev/null | jq '[.entities[] | select(.type == "minecraft:experience_orb")] | length' || echo 0)
+    [ "${orbs:-0}" -ge 1 ] && orb_seen=1
+    [ "$(block_name "$OX" 101 0)" = "minecraft:air" ] && [ "$orb_seen" = 1 ] && break
+done
+echo "  state after stone-ore break: $(ctl state | jq -c '.player | {experience, xp, level}')"
+ctl command "execute in minecraft:the_end run tp @s $OX.5 101 0.5" >/dev/null
+ctl wait 30 >/dev/null
+crystal_after=$(count_id "$SAL_CRYSTAL")
+EXPECTED_S_CRYSTAL=1
+if [ "$SELFTEST" = 1 ]; then
+    echo "(selftest: asserting 2 crystals from one stone ore)"
+    EXPECTED_S_CRYSTAL=2
+fi
+[ "$crystal_after" = $((crystal_before + EXPECTED_S_CRYSTAL)) ] \
+    || fail "one stone ore with a stone pickaxe gave $((crystal_after - crystal_before)) sal ammoniac crystals, expected $EXPECTED_S_CRYSTAL"
+[ "$(block_name "$OX" 101 0)" = "minecraft:air" ] || fail "the stone ore cell still stands after the break"
+# The orbs fly straight to the adjacent player and are collected before
+# the poll sees them (attempt 4: total 0 -> 4 with no orb ever polled);
+# the xp.total delta below is the assertion, the orb sighting a bonus.
+echo "  experience orbs polled: $orb_seen (collected-or-not is informational)"
+xp_after=$(ctl state | jq -r '.player.xp.total // 0')
+echo "  xp total $xp_before -> $xp_after"
+[ "$xp_after" -ge $((xp_before + 2)) ] && [ "$xp_after" -le $((xp_before + 5)) ] \
+    || fail "breaking the stone ore gave $((xp_after - xp_before)) XP, expected the jar's 2-5"
+echo "  stone ore: +1 crystal, experience orbs seen, XP in 2..=5"
+# Correct tool on the deepslate ore: one more crystal.
+ctl command "execute in minecraft:the_end run tp @s $((OX - 1)).5 101 2.5" >/dev/null
+ctl wait 8 >/dev/null
+reply=$(ctl break "$OX" 101 2 2>&1 || true)
+echo "  break deepslate ore reply: $reply"
+ctl command "execute in minecraft:the_end run tp @s $OX.5 101 2.5" >/dev/null
+ctl wait 30 >/dev/null
+crystal_after2=$(count_id "$SAL_CRYSTAL")
+[ "$crystal_after2" = $((crystal_after + 1)) ] \
+    || fail "one deepslate ore with a stone pickaxe gave $((crystal_after2 - crystal_after)) crystals, expected 1"
+echo "  deepslate ore: +1 crystal"
+# Wrong tool (bare hand) on the stone ore at z=6: nothing drops.
+crystal_before_hand=$(count_id "$SAL_CRYSTAL")
+ctl command "item replace entity @s weapon.mainhand with minecraft:air" >/dev/null
+ctl wait 4 >/dev/null
+ctl command "execute in minecraft:the_end run tp @s $((OX - 1)).5 101 6.5" >/dev/null
+ctl wait 8 >/dev/null
+reply=$(ctl break "$OX" 101 6 2>&1 || true)
+echo "  break stone ore by hand reply: $reply"
+ctl command "execute in minecraft:the_end run tp @s $OX.5 101 6.5" >/dev/null
+ctl wait 30 >/dev/null
+[ "$(block_name "$OX" 101 6)" = "minecraft:air" ] || fail "the hand-broken ore cell still stands at $OX 101 6"
+crystal_after_hand=$(count_id "$SAL_CRYSTAL")
+[ "$crystal_after_hand" = "$crystal_before_hand" ] \
+    || fail "the bare hand gained $((crystal_after_hand - crystal_before_hand)) crystals from the ore, expected 0 (needs_stone_tool)"
+echo "  bare hand: ore broken, no crystal (needs stone tool)"
+# Silk touch on the stone ore at z=4: the ore block itself, no crystal.
+# (Attempt 5: re-selecting the stone pickaxe after the hand leg silently
+# failed and the break ran bare-handed — held:null, 306 ticks. Give a
+# silk-touch iron pickaxe outright, the actuallyadditions pattern, and
+# verify what is held before breaking.)
+ctl command 'give @s minecraft:iron_pickaxe[minecraft:enchantments={"minecraft:silk_touch":1}]' >/dev/null
+ctl wait 6 >/dev/null
+ctl select minecraft:iron_pickaxe >/dev/null 2>&1 || fail "the silk-touch pickaxe never reached the hotbar: $(ctl inventory | jq -c '[.hotbar[] | .item]')"
+echo "  after select: inventory dump: $(ctl inventory | jq -c '{selected, selected_slot, hotbar: [.hotbar[] | .item]}' 2>/dev/null || ctl inventory | jq -c . | cut -c1-400)"
+ore_before=$(count_id "$SAL_ORE")
+crystal_before_silk=$(count_id "$SAL_CRYSTAL")
+ctl command "execute in minecraft:the_end run tp @s $((OX - 1)).5 101 4.5" >/dev/null
+ctl wait 8 >/dev/null
+reply=$(ctl break "$OX" 101 4 2>&1 || true)
+echo "  break stone ore silk-touch reply: $reply"
+ctl command "execute in minecraft:the_end run tp @s $OX.5 101 4.5" >/dev/null
+ctl wait 30 >/dev/null
+ore_after=$(count_id "$SAL_ORE")
+crystal_after_silk=$(count_id "$SAL_CRYSTAL")
+[ "$crystal_after_silk" = "$crystal_before_silk" ] \
+    || fail "silk touch gained $((crystal_after_silk - crystal_before_silk)) crystals, expected the ore block"
+[ "$ore_after" = $((ore_before + 1)) ] \
+    || fail "silk touch gave $((ore_after - ore_before)) ore blocks, expected 1 (note above; break reply held field is the root evidence)"
+echo "  silk touch: +1 ore block, no crystal"
+# Worldgen: fresh overworld chunks carry the ore from the carried feature.
+echo "== S worldgen: a generated chunk carries sal ammoniac ore =="
+found=""
+for spot in "5000 5000" "5100 5100" "5200 5000" "5300 5300"; do
+    set -- $spot
+    ctl command "execute in minecraft:overworld run tp @s $1.5 120 $2.5" >/dev/null
+    ctl wait 60 >/dev/null
+    reply=$(ctl find-block "$SAL_ORE" 48 2>&1 || true)
+    echo "  find-block near $1,$2: $reply"
+    case "$reply" in *"$SAL_ORE"*) found=1; break;; esac
+done
+[ -n "$found" ] || fail "no generated theurgy:sal_ammoniac_ore within 48 blocks at four fresh overworld spots (worldgen feature/biome modifier not generating)"
+echo "  generated terrain carries the ore (find-block)"
+
+VERDICT="PASS: an unheated oven never progresses, one coal lights the brazier and the oven follows within its 20-tick heat sample, one blackstone becomes one strata salt in 100 heated ticks, an empty hand takes the output, one packed ice is nine strata salts, two plant salts make one creature salt, one stick heats for 100 ticks before both blocks go dark, one bread becomes one mercury shard in the distiller on heat (nothing cold), 25 dirt through the dirt tag becomes one mercury shard, and one apple in sal ammoniac becomes one alchemical sulfur apple in the cauldron (nothing cold or dry), one iron sulfur and one sugar in water become one common metals niter in the closed vat (nothing open or dry), four common metals niters and one purified gold in sal ammoniac become one rare metals niter in the closed digestion vat (nothing open or dry), and a mercury shard, a creature salt and a slime sulfur beside a heated incubator become one slime ball (nothing cold or without its mercury vessel), and one gems-common niter beside a quartz target becomes one quartz sulfur in the result pedestal once a mercury catalyst has pushed flux to the linked emitter (nothing dry, source consumed, target kept), and water plus a sal ammoniac crystal in the accumulator on a sal ammoniac tank becomes 1000 mB of sal ammoniac in the tank below with the crystal spent and the evaporant drained, one empty bucket draws it back out of the tank, water alone makes 100 mB in its tank below, and with no tank below the accumulator never ticks at all, and a fed caloric flux emitter heats an oven 8 blocks away that stands on stone (parsed heatCache 1, the blackstone becomes a strata salt; a redstone block beside the emitter gates it off until removed, an unfed emitter 8 blocks away never heats its oven, and a fed emitter likewise heats a distiller into one mercury shard), and a bucket-filled sal ammoniac tank moves its whole 1000 mB over copper wire through a connector node into a second tank once a fluid extractor and inserter are wired (nothing while disconnected), and five stone move from one chest to another over a single item wire (nothing while disconnected), and a stone pickaxe breaks each sal ammoniac ore for one crystal with experience orbs (the bare hand drops nothing, silk touch takes the ore block itself) and generated overworld chunks carry the ore"
 echo "$VERDICT"

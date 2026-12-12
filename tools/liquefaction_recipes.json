@@ -3554,7 +3554,10 @@
   "input": {
    "kind": "tag",
    "tag": "c:ores/sal_ammoniac",
-   "items": []
+   "items": [
+    "theurgy:deepslate_sal_ammoniac_ore",
+    "theurgy:sal_ammoniac_ore"
+   ]
   },
   "output": "theurgy:alchemical_sulfur_sal_ammoniac",
   "output_count": 6,

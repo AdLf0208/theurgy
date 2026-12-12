@@ -1,6 +1,7 @@
 {
   "block.theurgy.calcination_oven": "Calcination Oven",
   "block.theurgy.caloric_flux_emitter": "Caloric Flux Emitter",
+  "block.theurgy.deepslate_sal_ammoniac_ore": "Deepslate Sal Ammoniac Ore",
   "block.theurgy.digestion_vat": "Digestion Vat",
   "block.theurgy.distiller": "Mercury Distiller",
   "block.theurgy.fermentation_vat": "Fermentation Vat",
@@ -20,6 +21,7 @@
   "block.theurgy.reformation_source_pedestal": "Reformation Source Pedestal",
   "block.theurgy.reformation_target_pedestal": "Reformation Target Pedestal",
   "block.theurgy.sal_ammoniac_accumulator": "Sal Ammoniac Accumulator",
+  "block.theurgy.sal_ammoniac_ore": "Sal Ammoniac Ore",
   "block.theurgy.sal_ammoniac_tank": "Sal Ammoniac Tank",
   "block.theurgy.sulfuric_flux_emitter": "Sulfuric Flux Emitter",
   "item.theurgy.alchemical_niter_animals_abundant": "Alchemical Niter Abundant Animal Parts",

@@ -200,6 +200,13 @@ def _jar_accumulation_tags():
 
 REQUESTED += _jar_accumulation_tags()
 
+# The sal ammoniac ores' own `c:` tags (0.2.15): the jar ships
+# `data/c/tags/item/ores/sal_ammoniac.json` and the two `ores_in_ground`
+# files naming the ore blocks, and nests `#c:ores/sal_ammoniac` into its
+# `data/c/tags/item/ores.json` — so `#c:ores` (the calcination ore recipe)
+# takes the sal ammoniac ores too, as upstream.
+REQUESTED += ["c:ores/sal_ammoniac", "c:ores_in_ground/stone", "c:ores_in_ground/deepslate"]
+
 
 def values_of(document):
     """The ids a tag file's ``values`` list names, in order (§ tags are kept)."""
@@ -269,6 +276,27 @@ def members(name, seen):
             # `theurgy:sal_ammoniac_crystal` (the accumulation solute).
             listed = jar_tag(name)
             source = "jar data/c/tags/item/gems/sal_ammoniac.json"
+        if name in ("c:ores/sal_ammoniac", "c:ores_in_ground/stone",
+                    "c:ores_in_ground/deepslate"):
+            # The sal ammoniac ores' own tags (0.2.15): NeoForge's
+            # generated files name no such ores; the jar ships its own
+            # `data/c/tags/item/ores/...` files naming the ore blocks,
+            # appended (tag files merge across packs) to any generated
+            # members the `ores_in_ground` pair already has.
+            jar_listed = jar_tag(name) or []
+            if listed:
+                listed = list(listed) + [m for m in jar_listed
+                                         if m.startswith("theurgy:")]
+                source = "NeoForge 1.21.x generated c: tag + jar append"
+            else:
+                listed = jar_listed
+                source = f"jar data/c/tags/item/{name.split(':', 1)[1]}.json"
+        if name == "c:ores" and listed is not None:
+            # The jar's `data/c/tags/item/ores.json` appends
+            # `#c:ores/sal_ammoniac` to NeoForge's generated `c:ores`, so
+            # the calcination ore recipe takes the sal ammoniac ores.
+            listed = list(listed) + ["#c:ores/sal_ammoniac"]
+            source = "NeoForge 1.21.x generated c: tag + jar ores.json nesting"
     elif name == "theurgy:alchemical_sulfurs_and_niters":
         # The jar file nests `#theurgy:alchemical_sulfurs` and
         # `#theurgy:alchemical_niters`, both marked `required: false` (so

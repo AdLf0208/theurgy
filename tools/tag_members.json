@@ -1174,9 +1174,11 @@
    "minecraft:lapis_ore",
    "minecraft:nether_gold_ore",
    "minecraft:nether_quartz_ore",
-   "minecraft:redstone_ore"
+   "minecraft:redstone_ore",
+   "theurgy:deepslate_sal_ammoniac_ore",
+   "theurgy:sal_ammoniac_ore"
   ],
-  "source": "NeoForge 1.21.x generated c: tag"
+  "source": "NeoForge 1.21.x generated c: tag + jar ores.json nesting"
  },
  "c:ores/allthemodium": {
   "known": false,
@@ -1365,9 +1367,12 @@
   "source": "NeoForge 1.21.x generated c: tag"
  },
  "c:ores/sal_ammoniac": {
-  "known": false,
-  "members": [],
-  "source": "NeoForge 1.21.x generated c: tag"
+  "known": true,
+  "members": [
+   "theurgy:deepslate_sal_ammoniac_ore",
+   "theurgy:sal_ammoniac_ore"
+  ],
+  "source": "jar data/c/tags/item/ores/sal_ammoniac.json"
  },
  "c:ores/sapphire": {
   "known": false,
@@ -1423,6 +1428,36 @@
   "known": false,
   "members": [],
   "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:ores_in_ground/deepslate": {
+  "known": true,
+  "members": [
+   "minecraft:deepslate_coal_ore",
+   "minecraft:deepslate_copper_ore",
+   "minecraft:deepslate_diamond_ore",
+   "minecraft:deepslate_emerald_ore",
+   "minecraft:deepslate_gold_ore",
+   "minecraft:deepslate_iron_ore",
+   "minecraft:deepslate_lapis_ore",
+   "minecraft:deepslate_redstone_ore",
+   "theurgy:deepslate_sal_ammoniac_ore"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag + jar append"
+ },
+ "c:ores_in_ground/stone": {
+  "known": true,
+  "members": [
+   "minecraft:coal_ore",
+   "minecraft:copper_ore",
+   "minecraft:diamond_ore",
+   "minecraft:emerald_ore",
+   "minecraft:gold_ore",
+   "minecraft:iron_ore",
+   "minecraft:lapis_ore",
+   "minecraft:redstone_ore",
+   "theurgy:sal_ammoniac_ore"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag + jar append"
  },
  "c:raw_materials": {
   "known": true,

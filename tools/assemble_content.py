@@ -76,7 +76,16 @@ STARTER = ["fermentation_starter"]
 PURIFIED = ["purified_gold"]
 # The copper wire item (`ItemRegistry.COPPER_WIRE`): joins logistics blocks.
 WIRE = ["copper_wire"]
-ITEMS = SALTS + BLOCKS + MERCURY + SULFURS + NITERS + STARTER + PURIFIED + SOLUTES + WIRE
+# The sal ammoniac ores (0.2.15): plain content blocks on the vanilla ore
+# templates (jar strength 3.0/4.5, `requiresCorrectToolForDrops`, stone
+# tier per the jar's `needs_stone_tool` tag); no crafting recipe upstream,
+# so they are not in BLOCKS (whose loop reads one). Their drops are the
+# jar loot tables in the 26.3 form, and their experience is the
+# `exp_drop` Part's.
+ORES = ["sal_ammoniac_ore", "deepslate_sal_ammoniac_ore"]
+ORE_TEMPLATES = {"sal_ammoniac_ore": "minecraft:iron_ore",
+                 "deepslate_sal_ammoniac_ore": "minecraft:deepslate_iron_ore"}
+ITEMS = SALTS + BLOCKS + MERCURY + SULFURS + NITERS + STARTER + PURIFIED + SOLUTES + WIRE + ORES
 
 BLOCK_STATES = {
     # `lit` follows the heat (upstream's `HeatConsumerBehaviour` writes it).
@@ -306,6 +315,16 @@ def carried_files():
         "assets/theurgy/textures/block/logistics_fluid_extractor.png",
         "assets/theurgy/textures/block/logistics_fluid_inserter.png",
         "assets/theurgy/textures/item/copper_wire.png",
+        # The ores: plain cube models/textures upstream (`cube_all`), carried
+        # byte for byte with their blockstates and item models (0.2.15).
+        "assets/theurgy/blockstates/sal_ammoniac_ore.json",
+        "assets/theurgy/blockstates/deepslate_sal_ammoniac_ore.json",
+        "assets/theurgy/models/block/sal_ammoniac_ore.json",
+        "assets/theurgy/models/block/deepslate_sal_ammoniac_ore.json",
+        "assets/theurgy/models/item/sal_ammoniac_ore.json",
+        "assets/theurgy/models/item/deepslate_sal_ammoniac_ore.json",
+        "assets/theurgy/textures/block/sal_ammoniac_ore.png",
+        "assets/theurgy/textures/block/deepslate_sal_ammoniac_ore.png",
     ]
     return files
 
@@ -363,6 +382,14 @@ def content_files():
                 f"data/theurgy/recipe/crafting/shapeless/logistics_item_{name}_from_{other}.json"))
             for name, other in (("inserter", "extractor"), ("extractor", "inserter"))
         }
+        ore_loot = {name: json.loads(jar.read(f"data/theurgy/loot_table/blocks/{name}.json"))
+                    for name in ORES}
+        ore_configured = json.loads(jar.read(
+            "data/theurgy/worldgen/configured_feature/sal_ammoniac_ore.json"))
+        ore_placed = json.loads(jar.read(
+            "data/theurgy/worldgen/placed_feature/sal_ammoniac_ore.json"))
+        ore_biome_modifier = json.loads(jar.read(
+            "data/theurgy/neoforge/biome_modifier/add_sal_ammoniac_ore.json"))
 
     for block in BLOCKS:
         block_doc = {
@@ -562,7 +589,7 @@ def content_files():
         files[f"assets/theurgy/items/{sulfur}.json"] = written_json(
             {"model": {"type": "minecraft:model", "model": "theurgy:item/alchemical_salt"}})
 
-    names = {f"block.theurgy.{block}": lang[f"block.theurgy.{block}"] for block in BLOCKS}
+    names = {f"block.theurgy.{block}": lang[f"block.theurgy.{block}"] for block in BLOCKS + ORES}
     for salt in SALTS:
         # Upstream's item name is the `%s` template `item.theurgy.<salt>` with
         # the `.source` suffix; 26.3 content lang has no format arguments, so
@@ -622,6 +649,77 @@ def content_files():
             for ingredient in document["ingredients"]
         ]
         files[f"data/theurgy/recipe/logistics_item_{name}.json"] = written_json(document)
+
+    # The ores (0.2.15): vanilla-ore templates (the deeperdarker precedent:
+    # template class, hardness 3.0/4.5 and the correct-tool gate ride on
+    # the template; our own `needs_stone_tool`/`mineable/pickaxe` block
+    # tags below carry the jar's), the jar loot tables in the 26.3 form
+    # (singular string condition for the silk-touch alternative, the
+    # fortune/explosion functions as one `modifier` list, integer rolls,
+    # no `bonus_rolls` — vanilla 26.3's own ore tables verbatim in shape),
+    # and the worldgen trio: the configured feature flattened to 26.3's
+    # `worldgen/feature/` form (no `config` wrapper, plain-string states),
+    # the placed feature as shipped, and the `neoforge:add_features`
+    # biome modifier (`#minecraft:is_overworld`, `underground_ores`).
+    def ore_loot_263(document):
+        pool = dict(document["pools"][0])
+        pool.pop("bonus_rolls", None)
+        pool["rolls"] = 1
+        children = []
+        for child in pool["entries"][0]["children"]:
+            child = dict(child)
+            if "conditions" in child:
+                # The jar's match_tool silk-touch predicate, kept inline
+                # as one typed condition object (the dialect checker's
+                # 26.3 form; the engine's match_tool arm reads the
+                # enchantments predicate).
+                predicate = child.pop("conditions")[0]
+                child["condition"] = {"type": predicate["condition"],
+                                      "predicate": predicate["predicate"]}
+            if "functions" in child:
+                functions = child.pop("functions")
+                child["modifier"] = [
+                    {"type": fn["function"], **{k: v for k, v in fn.items() if k != "function"}}
+                    for fn in functions]
+            children.append(child)
+        pool["entries"] = [{"type": "minecraft:alternatives", "children": children}]
+        return {"type": "minecraft:block", "pools": [pool],
+                "random_sequence": document.get("random_sequence")}
+
+    for ore in ORES:
+        files[f"data/theurgy/horizon/block/{ore}.json"] = written_json({
+            "template": ORE_TEMPLATES[ore],
+            "properties": {},
+            "item": True,
+        })
+        files[f"assets/theurgy/items/{ore}.json"] = written_json(
+            {"model": {"type": "minecraft:model", "model": f"theurgy:block/{ore}"}})
+        files[f"data/theurgy/loot_table/blocks/{ore}.json"] = written_json(ore_loot_263(ore_loot[ore]))
+    configured = dict(ore_configured["config"])
+    configured["type"] = ore_configured["type"]
+    configured["targets"] = [
+        {"state": target["state"]["Name"], "target": target["target"]}
+        for target in configured["targets"]]
+    files["data/theurgy/worldgen/feature/sal_ammoniac_ore.json"] = written_json(configured)
+    files["data/theurgy/worldgen/placed_feature/sal_ammoniac_ore.json"] = written_json(ore_placed)
+    files["data/theurgy/neoforge/biome_modifier/add_sal_ammoniac_ore.json"] = \
+        written_json(ore_biome_modifier)
+
+    # The ores' block tags, from the jar's own tag files (0.2.15): the
+    # `c:ores/sal_ammoniac` pair and its `c:ores` parent, the
+    # `ores_in_ground` pair, and the two vanilla tags the jar appends to
+    # (`mineable/pickaxe` and `needs_stone_tool`, each just the ore tag).
+    ore_block_tags = {
+        "data/c/tags/block/ores/sal_ammoniac.json": ORES,
+        "data/c/tags/block/ores.json": ["#c:ores/sal_ammoniac"],
+        "data/c/tags/block/ores_in_ground/stone.json": ["sal_ammoniac_ore"],
+        "data/c/tags/block/ores_in_ground/deepslate.json": ["deepslate_sal_ammoniac_ore"],
+        "data/minecraft/tags/block/mineable/pickaxe.json": ["#c:ores/sal_ammoniac"],
+        "data/minecraft/tags/block/needs_stone_tool.json": ["#c:ores/sal_ammoniac"],
+    }
+    for path, members in ore_block_tags.items():
+        files[path] = written_json(
+            {"values": [m if m.startswith("#") else f"theurgy:{m}" for m in members]})
 
     files["data/theurgy/horizon/creative_tab/theurgy.json"] = written_json({
         "title": "Theurgy",

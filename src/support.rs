@@ -84,6 +84,10 @@ pub const FLUID_EXTRACTOR_TYPE: &str = "logistics_fluid_extractor";
 pub const FLUID_INSERTER_TYPE: &str = "logistics_fluid_inserter";
 /// The wire item (`ItemRegistry.COPPER_WIRE`): one piece per wire.
 pub const COPPER_WIRE: &str = "theurgy:copper_wire";
+/// The sal ammoniac ores (0.2.15): content blocks whose only code is the
+/// `exp_drop` Part (the jar's `DropExperienceBlock` 2–5 XP).
+pub const SAL_ORE: &str = crate::ores::ORE;
+pub const DEEPSLATE_SAL_ORE: &str = crate::ores::DEEPSLATE_ORE;
 /// Every block a copper wire may join (`HasWireEndPoint` upstream).
 const LOGISTICS_KINDS: [&str; 5] = [
     CONNECTOR_NODE,
@@ -332,6 +336,12 @@ pub fn declare(r: &mut dyn Registrar) {
         .expect("the fluid extractor's Part attaches to the type this mod just declared");
     r.block_entity_part(&fluid_inserter_type, crate::FluidInserterPart)
         .expect("the fluid inserter's Part attaches to the type this mod just declared");
+    // The ores are plain content blocks (no entity); their Part only
+    // answers `exp_drop`, attached once per block.
+    let sal_ore = r.block_key(SAL_ORE);
+    r.block_part(sal_ore, crate::SalAmmoniacOrePart);
+    let deepslate_sal_ore = r.block_key(DEEPSLATE_SAL_ORE);
+    r.block_part(deepslate_sal_ore, crate::SalAmmoniacOrePart);
     r.block_container(&oven, oven_container());
     r.block_container(&brazier, brazier_container());
     // The distiller's combined wrapper is the oven's shape: fill the input,

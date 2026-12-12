@@ -346,7 +346,9 @@
     "theurgy:sal_ammoniac_crystal",
     "theurgy:crystallized_water",
     "theurgy:crystallized_lava",
-    "theurgy:copper_wire"
+    "theurgy:copper_wire",
+    "theurgy:sal_ammoniac_ore",
+    "theurgy:deepslate_sal_ammoniac_ore"
   ],
   "title": "Theurgy"
 }

@@ -23,15 +23,16 @@ pub mod fermentation;
 pub mod incubation;
 pub mod liquefaction;
 pub mod logistics;
+pub mod ores;
 pub mod reformation;
 pub mod runtime;
 pub mod support;
 
 use mod_api::{
     self, BlockEntityEvent, BlockEntityPart, BlockEntityTickEvent, BlockEntityTicksEvent,
-    BlockPart, Compound, Flow, Hooks, Host, InteractionResult, LevelSide, RegisterCommandsEvent,
-    Registrar, RegistrationContext, RunModCommandEvent, ServerHost, UseItemOnEvent,
-    UseWithoutItemEvent,
+    BlockPart, Compound, ExpDropEvent, Flow, Hooks, Host, InteractionResult, LevelHost, LevelSide,
+    RegisterCommandsEvent, Registrar, RegistrationContext, RunModCommandEvent, ServerHost,
+    UseItemOnEvent, UseWithoutItemEvent,
 };
 
 #[derive(Default)]
@@ -872,5 +873,19 @@ impl BlockEntityPart for CatalystPart {
 
     fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
         support::catalyst_tick(host, event);
+    }
+}
+
+/// The sal ammoniac ores (0.2.15): content blocks with no behaviour but
+/// their experience — the jar's `DropExperienceBlock` 2–5 XP, which vanilla
+/// sampling cannot know for a modded id, so the Part answers `exp_drop`
+/// from [`ores::experience_at`]. The drops themselves are the carried loot
+/// tables (silk touch self / fortune crystal).
+pub(crate) struct SalAmmoniacOrePart;
+
+#[mod_api::horizon_part]
+impl BlockPart for SalAmmoniacOrePart {
+    fn exp_drop(&self, _: &dyn LevelHost, event: &mut ExpDropEvent<'_>) -> Option<i32> {
+        Some(ores::experience_at(event.pos.x, event.pos.y, event.pos.z))
     }
 }
