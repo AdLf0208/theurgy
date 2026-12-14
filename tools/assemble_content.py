@@ -85,7 +85,24 @@ WIRE = ["copper_wire"]
 ORES = ["sal_ammoniac_ore", "deepslate_sal_ammoniac_ore"]
 ORE_TEMPLATES = {"sal_ammoniac_ore": "minecraft:iron_ore",
                  "deepslate_sal_ammoniac_ore": "minecraft:deepslate_iron_ore"}
-ITEMS = SALTS + BLOCKS + MERCURY + SULFURS + NITERS + STARTER + PURIFIED + SOLUTES + WIRE + ORES
+# The nine divination rods (0.2.16), in jar registration order, with the
+# uses each carries upstream (`DivinationRodItem` max-damage setting:
+# t1 8, t2 16, t3 32, t4 128, abundant/common/amethyst 16, rare/precious
+# 32). There are no mercury/salt/niter rods in the jar: four generic
+# tiers, four sulfur-attuned tiers and the amethyst rod.
+RODS = ["divination_rod_t1", "divination_rod_t2", "divination_rod_t3",
+        "divination_rod_t4", "sulfur_attuned_divination_rod_abundant",
+        "sulfur_attuned_divination_rod_common",
+        "sulfur_attuned_divination_rod_rare",
+        "sulfur_attuned_divination_rod_precious", "amethyst_divination_rod"]
+ROD_USES = {"divination_rod_t1": 8, "divination_rod_t2": 16,
+            "divination_rod_t3": 32, "divination_rod_t4": 128,
+            "sulfur_attuned_divination_rod_abundant": 16,
+            "sulfur_attuned_divination_rod_common": 16,
+            "sulfur_attuned_divination_rod_rare": 32,
+            "sulfur_attuned_divination_rod_precious": 32,
+            "amethyst_divination_rod": 16}
+ITEMS = SALTS + BLOCKS + MERCURY + SULFURS + NITERS + STARTER + PURIFIED + SOLUTES + WIRE + ORES + RODS
 
 BLOCK_STATES = {
     # `lit` follows the heat (upstream's `HeatConsumerBehaviour` writes it).
@@ -326,6 +343,14 @@ def carried_files():
         "assets/theurgy/textures/block/sal_ammoniac_ore.png",
         "assets/theurgy/textures/block/deepslate_sal_ammoniac_ore.png",
     ]
+    # The rods' frame-0 pose models/textures (jar `models/item/<rod>/0.json`,
+    # parent `minecraft:item/handheld`): the distance-tinted poses 1-7 and
+    # the searching pose are keyed on the custom `theurgy:divination_distance`
+    # predicate, which has no port-side surface (recorded gap in notes.md),
+    # so the rods ship their frame-0 pose like the sulfurs ship one look.
+    for rod in RODS:
+        files.append(f"assets/theurgy/models/item/{rod}/0.json")
+        files.append(f"assets/theurgy/textures/item/{rod}/divination_rod_0.png")
     return files
 
 
@@ -390,6 +415,19 @@ def content_files():
             "data/theurgy/worldgen/placed_feature/sal_ammoniac_ore.json"))
         ore_biome_modifier = json.loads(jar.read(
             "data/theurgy/neoforge/biome_modifier/add_sal_ammoniac_ore.json"))
+        rod_recipes = {rod: json.loads(jar.read(
+            f"data/theurgy/recipe/crafting/shaped/{rod}.json")) for rod in RODS}
+        rod_block_tags = {}
+        for tier in ("t1", "t2", "t3", "t4"):
+            for kind in ("allowed_blocks", "disallowed_blocks"):
+                tag = f"divination_rod_{tier}_{kind}"
+                rod_block_tags[tag] = json.loads(jar.read(
+                    f"data/theurgy/tags/block/{tag}.json"))
+        sulfur_tier_tags = {
+            tier: json.loads(jar.read(
+                f"data/theurgy/tags/item/alchemical_sulfurs/{tier}.json"))
+            for tier in ("abundant", "common", "rare", "precious")
+        }
 
     for block in BLOCKS:
         block_doc = {
@@ -630,6 +668,8 @@ def content_files():
         names[f"item.theurgy.{solute}"] = lang[f"item.theurgy.{solute}"]
     for wire in WIRE:
         names[f"item.theurgy.{wire}"] = lang[f"item.theurgy.{wire}"]
+    for rod in RODS:
+        names[f"item.theurgy.{rod}"] = lang[f"item.theurgy.{rod}"]
     files["assets/theurgy/lang/en_us.json"] = written_json(names)
 
     # The copper wire: a plain item upstream with its carried flat model,
@@ -711,7 +751,7 @@ def content_files():
     # (`mineable/pickaxe` and `needs_stone_tool`, each just the ore tag).
     ore_block_tags = {
         "data/c/tags/block/ores/sal_ammoniac.json": ORES,
-        "data/c/tags/block/ores.json": ["#c:ores/sal_ammoniac"],
+        "data/c/tags/block/ores.json": ["#c:ores/sal_ammoniac"],  # replaced below (0.2.16)
         "data/c/tags/block/ores_in_ground/stone.json": ["sal_ammoniac_ore"],
         "data/c/tags/block/ores_in_ground/deepslate.json": ["deepslate_sal_ammoniac_ore"],
         "data/minecraft/tags/block/mineable/pickaxe.json": ["#c:ores/sal_ammoniac"],
@@ -720,6 +760,69 @@ def content_files():
     for path, members in ore_block_tags.items():
         files[path] = written_json(
             {"values": [m if m.startswith("#") else f"theurgy:{m}" for m in members]})
+
+    # The convention block tags the rods' allowed tags nest (0.2.16):
+    # 26.3 ships no `c:` block tags at all, so `c:ores` above would hold
+    # only the sal ammoniac nest and no vanilla ore could ever attune a
+    # rod. Ship the resolved member lists (every member is a block id;
+    # the sal ores ride along in `c:ores` as the nest had them).
+    resolved_tags = json.loads(TAGS.read_text())
+    for tag in ("ores", "stones", "sandstone/blocks", "obsidians"):
+        entry = resolved_tags.get(f"c:{tag}")
+        members = entry["members"] if entry and entry["known"] else []
+        files[f"data/c/tags/block/{tag}.json"] = written_json({"values": members})
+
+    # The divination rods (0.2.16): items on the gunpowder template with
+    # upstream's max damage (the `uses` setting) and a stack size of one,
+    # the frame-0 handheld pose, and their shaped crafting recipes in the
+    # 26.3 dialect. Two recipe deviations, recorded in notes.md: the four
+    # sulfur rods ship as `minecraft:crafting_shaped` (upstream's custom
+    # `theurgy:divination_rod` type only stamps the attunement component
+    # at assembly, which the port's `item_crafted` hook does instead), and
+    # the amethyst rod's result component is dropped for the same reason.
+    for rod in RODS:
+        # Template stick (not the salts' gunpowder): the timed-use precedents
+        # (BHC hearts, coffee cup) are stick-template items, and the engine's
+        # synthesized timed use keys on the template item (attempts 37-44
+        # of 0.2.16 never started a search on gunpowder).
+        # The 40-tick search rides a consumable component (2.0 s, bow
+        # animation, no effects): the engine answers a definition's
+        # consumable duration on both logical sides, while a Part's
+        # use_duration answer never started the use client-side in
+        # attempts 37-83 (the use ran with duration 0 and never
+        # completed). Recorded deviation in notes.md.
+        files[f"data/theurgy/horizon/item/{rod}.json"] = written_json({
+            "template": "minecraft:stick",
+            "max_stack_size": 1,
+            "components": {
+                "minecraft:max_damage": ROD_USES[rod],
+                "minecraft:consumable": {
+                    "consume_seconds": 2.0,
+                    "animation": "bow",
+                    "sound": "minecraft:item.spyglass.use",
+                    "has_consume_particles": False,
+                    "on_consume_effects": [],
+                },
+            },
+        })
+        files[f"assets/theurgy/items/{rod}.json"] = written_json(
+            {"model": {"type": "minecraft:model", "model": f"theurgy:item/{rod}/0"}})
+        document = dialect_recipe(rod_recipes[rod])
+        if document.get("type") == "theurgy:divination_rod":
+            document["type"] = "minecraft:crafting_shaped"
+        if rod == "amethyst_divination_rod":
+            document["result"] = {k: v for k, v in document["result"].items()
+                                  if k != "components"}
+        files[f"data/theurgy/recipe/{rod}.json"] = written_json(document)
+    # The rods' allowed/disallowed block tags (jar files verbatim, nesting
+    # included), and the four sulfur tier tags the sulfur rods' recipes
+    # name (the jar's nested family refs verbatim; the resolved flat
+    # members stay in `tag_members.json` for the runtime tables).
+    for tag, document in rod_block_tags.items():
+        files[f"data/theurgy/tags/block/{tag}.json"] = written_json(document)
+    for tier, document in sulfur_tier_tags.items():
+        files[f"data/theurgy/tags/item/alchemical_sulfurs/{tier}.json"] = \
+            written_json(document)
 
     files["data/theurgy/horizon/creative_tab/theurgy.json"] = written_json({
         "title": "Theurgy",

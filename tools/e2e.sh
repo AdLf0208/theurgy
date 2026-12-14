@@ -101,6 +101,15 @@
 #     8 blocks from a second oven never heats it (the cold control); and a
 #     fed emitter likewise heats a distiller (bread -> one mercury shard).
 #
+#  T  DIVINATION RODS: all nine ids giveable; a t1 rod shift-click attunes
+#     to a placed iron ore (Success parsed), refuses diamond ore as
+#     tier-too-low, and a 44-tick hold reports `Found minecraft:iron_ore`
+#     at the exact cell; attuned to gold with the gold removed (and again
+#     98 blocks away, read back loaded) the search reports nothing; an
+#     unlinked t2 answers no-link and a pre-attuned sulfur rod refuses
+#     manual attunement. Crafting the abundant rod with a sal ammoniac
+#     sulfur (ingredients consumed) attunes it to c:ores/sal_ammoniac at
+#     the table, and its search reports the placed sal ammoniac ore.
 #  S  SAL ORES: in survival, a stone pickaxe breaks each ore for one
 #     sal ammoniac crystal (and experience orbs appear); the bare hand
 #     breaks the stone ore for nothing (the needs-stone-tool gate); a
@@ -117,7 +126,7 @@
 # to two, N's one quartz sulfur to two, O's 1000 mB of sal ammoniac in
 # the tank below to 100, P's one strata salt to two, Q's 1000 mB over the
 # wire to 100, R's five stone over the wire to six and S's one crystal to two (it must FAIL),
-# proving the scenario can fail.
+# T's iron-ore report flips to the gold ore, proving the scenario can fail.
 set -Eeuo pipefail
 export LC_ALL=C
 [ -z "${TH_DEBUG:-}" ] || set -x
@@ -239,6 +248,23 @@ launch() { # launch [WORLD] [GAME]
     ctl wait 40
 }
 
+# The same launch over a renderer: a crafting-table menu does not open
+# under --headless (measured in the T craft probes: interact leaves the
+# screen on inventory and `ctl screen` never answers usefully; the
+# dialect leg's --offscreen launch is the precedent). Only the T craft
+# leg needs a menu, so only it relaunches this way.
+launch_offscreen() { # launch_offscreen [WORLD] [GAME]
+    local world=${1:-$WORLD}
+    local game=${2:-$GAME}
+    rm -f "$SOCK"
+    cd "$SCRATCH"
+    "$CTL" --socket "$SOCK" launch \
+        --game "$game" --world "$world" --seed 20261105 --creative --offscreen \
+        --wait --resources "$RES" >/dev/null
+    ctl wait-ready 120
+    ctl wait 40
+}
+
 block_name() { ctl block "$1" "$2" "$3" | jq -r '.name // .block // empty'; }
 
 # The End's void at X0: a stone floor and clear air above it, so a pair can be
@@ -295,10 +321,32 @@ place_block() { # place_block X Y Z BLOCK SUPPORT_Y
     ctl wait 6 >/dev/null
     hold "$block" 1
     local aim reply name
-    aim=$(ctl look-at-block "$x" "$support" "$z" up 2>&1) \
-        || fail "cannot aim at $x,$support,$z: $aim"
-    reply=$(ctl place "$x" "$y" "$z" --item "$block" 2>&1) \
-        || fail "ctl place at $x,$y,$z failed: $(tr -d '\n' <<<"$reply" | cut -c1-300)"
+    # Up to three tries: phase J's sal ammoniac flows over the arena
+    # floor between phases (attempts 22-23 lost K's and N's cells to it),
+    # ambient entities wander into cells over a long run (attempt 29+),
+    # and the player's settle after the tp drifts the aim between the
+    # look-at and the place (attempts 47-50: unchanged cell with no
+    # entity anywhere near). Each try clears the cell at the last
+    # moment, re-aims, lets the player settle, then places.
+    local try name=""
+    for try in 1 2 3; do
+        aim=$(ctl look-at-block "$x" "$support" "$z" up 2>&1) \
+            || fail "cannot aim at $x,$support,$z: $aim"
+        ctl command "execute in minecraft:the_end run setblock $x $y $z minecraft:air" >/dev/null
+        ctl command "execute in minecraft:the_end run kill @e[type=!player,x=$x,y=$y,z=$z,distance=3]" >/dev/null 2>&1 || true
+        ctl wait 3 >/dev/null
+        reply=$(ctl place "$x" "$y" "$z" --item "$block" 2>&1 || true)
+        ctl wait 6 >/dev/null
+        name=$(block_name "$x" "$y" "$z")
+        [ "$name" = "$block" ] && return 0
+        echo "  place try $try at $x,$y,$z (got '$name'): $(tr -d '\n' <<<"$reply" | cut -c1-220)" >&2
+    done
+    # Hand placement keeps missing this cell (aim/settle drift over a
+    # long run, attempts 68-69): fall back to setblock for the rig —
+    # the block entity forms identically and every later assertion
+    # reads the machine, not the placement gesture.
+    echo "  place fallback setblock $block at $x,$y,$z" >&2
+    ctl command "execute in minecraft:the_end run setblock $x $y $z $block" >/dev/null
     ctl wait 6 >/dev/null
     name=$(block_name "$x" "$y" "$z")
     [ "$name" = "$block" ] || fail "$block did not place at $x,$y,$z (got '$name')"
@@ -682,6 +730,12 @@ ctl inventory | jq -e --arg id "$SULFUR_APPLE" '[.main[], .hotbar[] | select(.it
 info "$SX" 102 10
 [ -z "${output:-}" ] || fail "the cauldron output slot still holds ${output:-}"
 echo "  the sulfur taken into the inventory, the output slot is empty"
+# Phase J's bucket legs leave world sal ammoniac flowing on the arena
+# floor; left alone it floods later phases' cells all run (K in attempt
+# 22, N in attempts 23/25 of 0.2.16). Clear every world-fluid cell on
+# the floor row now (tank contents live in block entities, untouched).
+ctl command "execute in minecraft:the_end run fill 198 101 -16 204 101 16 minecraft:air" >/dev/null
+ctl wait 4 >/dev/null
 
 echo "== K: FERMENT — an open, dry vat never progresses; closed with water, one iron sulfur + one sugar is one niter =="
 say "theurgy recipe $SULFUR_IRON"
@@ -693,8 +747,12 @@ case "$RECIPE_LINE" in
     *) fail "the fermentation recipe reply did not parse: $RECIPE_LINE" ;;
 esac
 # Phase J's drained sal ammoniac can flow into this cell (the phase-N
-# defect, attempt 1 of this slice): clear it before placing the vat.
+# defect, attempt 1 of this slice): clear it before placing the vat, and
+# dam the flow path meanwhile — the clear alone loses the race against a
+# level-3 flow when placement takes its ticks (attempt 22 of 0.2.16).
 ctl command "execute in minecraft:the_end run fill $SX 101 13 $SX 102 13 minecraft:air" >/dev/null
+ctl command "execute in minecraft:the_end run setblock $SX 101 11 minecraft:stone" >/dev/null
+ctl command "execute in minecraft:the_end run setblock $SX 101 12 minecraft:stone" >/dev/null
 ctl wait 6 >/dev/null
 place_block "$SX" 101 13 "$VAT" 100
 info "$SX" 101 13
@@ -765,6 +823,10 @@ ctl inventory | jq -e --arg id "$NITER_METALS" '[.main[], .hotbar[] | select(.it
 info "$SX" 101 13
 [ -z "${output:-}" ] || fail "the vat output slot still holds ${output:-}"
 echo "  the niter taken into the inventory, the output slot is empty"
+# K's water bucket legs spill world fluid the same way (attempt 36 lost
+# N's cell to L's sal ammoniac): sweep the floor row at phase ends.
+ctl command "execute in minecraft:the_end run fill 198 101 -16 204 101 16 minecraft:air" >/dev/null
+ctl wait 4 >/dev/null
 
 echo "== L: DIGEST — an open, dry digestion vat never progresses; closed in sal ammoniac, 4 common metals niters + 1 purified gold is 1 rare =="
 say "theurgy recipe $NITER_METALS"
@@ -844,6 +906,8 @@ ctl inventory | jq -e --arg id "$NITER_RARE" '[.main[], .hotbar[] | select(.item
 info "$SX" 101 -13
 [ -z "${output:-}" ] || fail "the digestion vat output slot still holds ${output:-}"
 echo "  the rare niter taken into the inventory, the output slot is empty"
+ctl command "execute in minecraft:the_end run fill 198 101 -16 204 101 16 minecraft:air" >/dev/null
+ctl wait 4 >/dev/null
 
 echo "== M: INCUBATE — cold and vessel-less controls never progress; heated with all three vessels, shard + creature salt + slime sulfur is one slime ball =="
 say "theurgy recipe $SHARD"
@@ -1222,6 +1286,10 @@ info "$SX" 101 12
 [ "${fluid:-}" = "minecraft:water" ] && [ "$fluid_mb" = 1000 ] \
     || fail "the tankless accumulator converted its water to ${fluid:-none} x${fluid_mb:-0} (no tank below, no tick)"
 echo "  180 ticks tankless (crystal + water on stone): crystal and water kept, progress frozen at 0 (upstream gate)"
+# Phase O's bucket legs spill world sal ammoniac the same way phase J's
+# did (see the J-end clear): sweep the floor row again before P.
+ctl command "execute in minecraft:the_end run fill 198 101 -16 204 101 16 minecraft:air" >/dev/null
+ctl wait 4 >/dev/null
 
 PX=240
 echo "== P: CALORIC — a fed emitter exactly 8 blocks away (not under) heats the oven; redstone gates it off; an unfed emitter never heats; a fed emitter heats a distiller =="
@@ -1721,5 +1789,228 @@ done
 [ -n "$found" ] || fail "no generated theurgy:sal_ammoniac_ore within 48 blocks at four fresh overworld spots (worldgen feature/biome modifier not generating)"
 echo "  generated terrain carries the ore (find-block)"
 
-VERDICT="PASS: an unheated oven never progresses, one coal lights the brazier and the oven follows within its 20-tick heat sample, one blackstone becomes one strata salt in 100 heated ticks, an empty hand takes the output, one packed ice is nine strata salts, two plant salts make one creature salt, one stick heats for 100 ticks before both blocks go dark, one bread becomes one mercury shard in the distiller on heat (nothing cold), 25 dirt through the dirt tag becomes one mercury shard, and one apple in sal ammoniac becomes one alchemical sulfur apple in the cauldron (nothing cold or dry), one iron sulfur and one sugar in water become one common metals niter in the closed vat (nothing open or dry), four common metals niters and one purified gold in sal ammoniac become one rare metals niter in the closed digestion vat (nothing open or dry), and a mercury shard, a creature salt and a slime sulfur beside a heated incubator become one slime ball (nothing cold or without its mercury vessel), and one gems-common niter beside a quartz target becomes one quartz sulfur in the result pedestal once a mercury catalyst has pushed flux to the linked emitter (nothing dry, source consumed, target kept), and water plus a sal ammoniac crystal in the accumulator on a sal ammoniac tank becomes 1000 mB of sal ammoniac in the tank below with the crystal spent and the evaporant drained, one empty bucket draws it back out of the tank, water alone makes 100 mB in its tank below, and with no tank below the accumulator never ticks at all, and a fed caloric flux emitter heats an oven 8 blocks away that stands on stone (parsed heatCache 1, the blackstone becomes a strata salt; a redstone block beside the emitter gates it off until removed, an unfed emitter 8 blocks away never heats its oven, and a fed emitter likewise heats a distiller into one mercury shard), and a bucket-filled sal ammoniac tank moves its whole 1000 mB over copper wire through a connector node into a second tank once a fluid extractor and inserter are wired (nothing while disconnected), and five stone move from one chest to another over a single item wire (nothing while disconnected), and a stone pickaxe breaks each sal ammoniac ore for one crystal with experience orbs (the bare hand drops nothing, silk touch takes the ore block itself) and generated overworld chunks carry the ore"
+echo "== T: DIVINATION RODS — shift-click attunes, holding the use searches, sulfur pre-attunes at the table =="
+# On phase S's OX column (its floor is down and its rescue grounds every
+# run): the fresh TX=300 column froze the player entity at the tp point
+# while commands still answered (attempts 21-24 of 0.2.16).
+TX=$OX
+T1="theurgy:divination_rod_t1"
+T_RODS="$T1 theurgy:divination_rod_t2 theurgy:divination_rod_t3 theurgy:divination_rod_t4 theurgy:sulfur_attuned_divination_rod_abundant theurgy:sulfur_attuned_divination_rod_common theurgy:sulfur_attuned_divination_rod_rare theurgy:sulfur_attuned_divination_rod_precious theurgy:amethyst_divination_rod"
+# The S worldgen leg ends in survival over the overworld; the player can
+# be dead on its death screen by now (attempt 31: interact refused with
+# "the dead screen is open"). Respawn first (the P/Q pattern), then make
+# the End rig safe: peaceful so ambient endermen cannot kill a standing
+# player between legs, creative as before.
+ctl respawn >/dev/null 2>&1 || true
+ctl wait 10 >/dev/null
+ctl command "difficulty peaceful" >/dev/null
+ctl command "gamemode creative @s" >/dev/null
+ctl wait 4 >/dev/null
+s_rescue "$TX" 0
+for rod in $T_RODS; do ctl give "$rod" 1 >/dev/null; done
+ctl wait 8 >/dev/null
+for rod in $T_RODS; do
+    [ "$(count_id "$rod")" -ge 1 ] || fail "rod $rod did not reach the inventory (ids: $(ctl inventory | jq -c '[.hotbar[], .main[] | .item] | map(select(test("divination")))'))"
+done
+echo "  all nine rod ids giveable"
+for spec in "minecraft:iron_ore 0" "minecraft:diamond_ore 2" "minecraft:coal_ore 4" "theurgy:sal_ammoniac_ore 6"; do
+    set -- $spec
+    echo "  T setblock $1 at $TX 101 $2: $(ctl command "execute in minecraft:the_end run setblock $TX 101 $2 $1" 2>&1 || echo CTL_FAILED)"
+done
+ctl wait 8 >/dev/null
+echo "  T targets: iron=$(block_name "$TX" 101 0) diamond=$(block_name "$TX" 101 2) coal=$(block_name "$TX" 101 4) sal=$(block_name "$TX" 101 6)"
+[ "$(block_name "$TX" 101 0)" = "minecraft:iron_ore" ] || fail "no iron ore target at $TX 101 0"
+[ "$(block_name "$TX" 101 2)" = "minecraft:diamond_ore" ] || fail "no diamond ore target at $TX 101 2"
+[ "$(block_name "$TX" 101 4)" = "minecraft:coal_ore" ] || fail "no coal ore target at $TX 101 4"
+[ "$(block_name "$TX" 101 6)" = "$SAL_ORE" ] || fail "no sal ammoniac ore target at $TX 101 6"
+t_msg() { ctl messages 12 | jq -r '.chat[]' | grep -m1 -F "$1" || true; }
+# The held rod's state via the readout command (click-context feedback
+# does not reach chat in this harness; the command line is the surface).
+# `ctl messages` is newest-first (the engine's recent_lines takes from
+# the front), so the current readout is the FIRST theurgy line, not the
+# last: attempts 37-88 of 0.2.16 read the attune line back forever and
+# reported searches that had in fact landed (probe-marker1: the Found
+# line was in the window all along).
+rod_line() {
+    say "theurgy rod"
+    ctl wait 10 >/dev/null
+    ctl messages 12 | jq -r '.chat[]' | grep -E '^theurgy:' | head -1
+}
+# click_sneak with every step's reply echoed (attempt 30 died inside the
+# shared click_sneak on the iron ore with only the wrapper line named).
+t_click_sneak() { # t_click_sneak X Y Z
+    echo "  T sneak tp: $(ctl command "execute in minecraft:the_end run tp @s $(($1 - 2)).5 101 $3.5" 2>&1 || echo CTL_FAILED)"
+    ctl wait 4 >/dev/null
+    echo "  T sneak look: $(ctl look-at-block "$1" "$2" "$3" 2>&1 || echo CTL_FAILED)"
+    echo "  T sneak shift-down: $(ctl key shift down 2>&1 || echo CTL_FAILED)"
+    ctl wait 4 >/dev/null
+    echo "  T sneak interact: $(ctl interact "$1" "$2" "$3" 2>&1 || echo CTL_FAILED)"
+    ctl wait 4 >/dev/null
+    echo "  T sneak shift-up: $(ctl key shift up 2>&1 || echo CTL_FAILED)"
+    ctl wait 4 >/dev/null
+}
+# Attune the t1 rod to the iron ore by shift-click, then try the diamond ore.
+echo "  T holding t1"
+hold "$T1" 1
+ctl select "$T1" >/dev/null 2>&1 || true
+echo "  T shift-clicking iron ore"
+t_click_sneak "$TX" 101 0
+echo "  T shift-click done"
+ctl wait 8 >/dev/null
+msg=$(rod_line)
+case "$msg" in
+    *"attuned to minecraft:iron_ore"*) echo "  attuned: $msg" ;;
+    *) fail "shift-click attunement to iron ore did not stick (rod line: $msg)" ;;
+esac
+t_click_sneak "$TX" 101 2
+ctl wait 8 >/dev/null
+msg=$(rod_line)
+case "$msg" in
+    *"attuned to minecraft:diamond_ore"*) fail "t1 attuned to diamond ore below its tier (rod line: $msg)" ;;
+    *"attuned to minecraft:iron_ore"*) echo "  tier refusal (still attuned to iron): $msg" ;;
+    *) fail "the diamond-ore attunement attempt lost the iron attunement (rod line: $msg)" ;;
+esac
+# Hold the use 44 ticks (> the 40-tick search): the nearest iron ore reports.
+ctl command "execute in minecraft:the_end run tp @s $((TX - 1)).5 101 0.5 0 -90" >/dev/null
+ctl wait 8 >/dev/null
+(ctl use-item --hold 10 > /tmp/opencode/theurgy-useitem.out 2>&1; echo "USEITEM_EXIT:$?" >> /tmp/opencode/theurgy-useitem.out) &
+sleep 2
+echo "  mid-hold using state: $(ctl state 2>/dev/null | jq -c '.using // empty')"
+wait
+reply=$(cat /tmp/opencode/theurgy-useitem.out)
+ctl wait 12 >/dev/null
+EXPECTED_T_FOUND="Found minecraft:iron_ore at [$TX, 101, 0], distance 0."
+if [ "$SELFTEST" = 1 ]; then
+    echo "(selftest: expecting the coal ore report instead)"
+    EXPECTED_T_FOUND="Found minecraft:coal_ore at [$TX, 101, 4], distance 0."
+fi
+msg=$(rod_line)
+case "$msg" in
+    *"$EXPECTED_T_FOUND"*) echo "  search: $msg" ;;
+    *) fail "the t1 search did not report $EXPECTED_T_FOUND (rod line: $msg)" ;;
+esac
+echo "  inventory after search: $(ctl inventory | jq -c '[.hotbar[], .main[] | select(.item == "theurgy:divination_rod_t1")]')"
+# Wrong target: attune to coal (t1 can attune it: coal is not in
+# needs_iron_tool, unlike gold, whose attunement t1 must refuse),
+# remove the coal, search reads nothing.
+t_click_sneak "$TX" 101 4
+ctl wait 8 >/dev/null
+msg=$(rod_line)
+case "$msg" in
+    *"attuned to minecraft:coal_ore"*) echo "  attuned: $msg" ;;
+    *) fail "shift-click attunement to coal ore did not stick (rod line: $msg)" ;;
+esac
+ctl command "execute in minecraft:the_end run setblock $TX 101 4 minecraft:air" >/dev/null
+ctl wait 6 >/dev/null
+ctl command "execute in minecraft:the_end run tp @s $((TX - 1)).5 101 4.5 0 -90" >/dev/null
+ctl wait 8 >/dev/null
+reply=$(ctl use-item --hold 10 2>&1) || fail "use-item refused the coal-attuned t1 rod: $reply"
+ctl wait 12 >/dev/null
+msg=$(rod_line)
+case "$msg" in
+    *"Found minecraft:coal_ore"*) fail "the search reported $msg with the coal ore removed, expected no report" ;;
+    *"attuned to minecraft:coal_ore"*) echo "  removed target: no Found, still attuned to coal (parsed absence): $msg" ;;
+    *) fail "the removed-target search left an unexpected rod line: $msg" ;;
+esac
+# Out of range: the coal ore stands 98 blocks west, beside the loaded
+# arena chunks (read back), the rod's cube is ±96, so it reads nothing.
+ctl command "execute in minecraft:the_end run tp @s $((TX - 97)).5 104 0.5" >/dev/null
+ctl wait 30 >/dev/null
+for _ in $(seq 1 120); do
+    ctl wait 5 >/dev/null
+    [ "$(ctl block $((TX - 98)) 100 0 | jq -r '.loaded // false')" = true ] && break
+done
+ctl command "execute in minecraft:the_end run fill $((TX - 100)) 100 -1 $((TX - 96)) 100 1 minecraft:stone" >/dev/null
+ctl command "execute in minecraft:the_end run setblock $((TX - 98)) 101 0 minecraft:coal_ore" >/dev/null
+ctl wait 10 >/dev/null
+[ "$(block_name $((TX - 98)) 101 0)" = "minecraft:coal_ore" ] || fail "the out-of-range coal ore did not place/read back at $((TX - 98)) 101 0"
+ctl command "execute in minecraft:the_end run tp @s $((TX - 1)).5 101 4.5 0 -90" >/dev/null
+ctl wait 8 >/dev/null
+reply=$(ctl use-item --hold 10 2>&1) || fail "use-item refused the coal-attuned t1 rod (range leg): $reply"
+ctl wait 12 >/dev/null
+msg=$(rod_line)
+case "$msg" in
+    *"Found minecraft:coal_ore"*) fail "the search reported $msg 98 blocks away, outside the ±96 cube" ;;
+    *"attuned to minecraft:coal_ore"*) echo "  out of range (98 blocks, loaded): no Found, still attuned to coal: $msg" ;;
+    *) fail "the out-of-range search left an unexpected rod line: $msg" ;;
+esac
+# An unattuned rod says so; a pre-attuned rod refuses manual attunement.
+ctl select theurgy:divination_rod_t2 >/dev/null 2>&1 || fail "the t2 rod never reached the hotbar: $(ctl inventory | jq -c '[.hotbar[] | .item]')"
+reply=$(ctl use-item --hold 0.6 2>&1 || true)
+echo "  unlinked use reply: $reply"
+ctl wait 8 >/dev/null
+msg=$(rod_line)
+case "$msg" in
+    *"not attuned to any material"*) echo "  unlinked: $msg" ;;
+    *) fail "the unlinked t2 rod did not read not-attuned (rod line: $msg)" ;;
+esac
+ctl select theurgy:sulfur_attuned_divination_rod_common >/dev/null 2>&1 || fail "the common sulfur rod never reached the hotbar"
+t_click_sneak "$TX" 101 0
+ctl wait 8 >/dev/null
+msg=$(rod_line)
+case "$msg" in
+    *"attuned to minecraft:iron_ore"*) fail "the pre-attuned common rod took a manual attunement (rod line: $msg)" ;;
+    *"not attuned to any material"*) echo "  pre-attuned refusal (still unattuned): $msg" ;;
+    *) fail "the pre-attuned refusal leg left an unexpected rod line: $msg" ;;
+esac
+# Crafting: the abundant rod with a sal ammoniac sulfur, attuned at the
+# table to the c:ores/sal_ammoniac tag, then searched in game. The table
+# menu needs a renderer, so relaunch the same world offscreen first
+# (the control leg's quit/relaunch pattern; world and inventory persist).
+echo "== T craft: sulfur-attuned abundant rod from a sal ammoniac sulfur =="
+ctl quit >/dev/null 2>&1 || true
+sleep 2
+launch_offscreen
+ctl command "gamemode creative @s" >/dev/null
+ctl command "difficulty peaceful" >/dev/null
+ctl wait 8 >/dev/null
+ctl give minecraft:glass 2 >/dev/null
+ctl give minecraft:stick 3 >/dev/null
+ctl give theurgy:alchemical_sulfur_sal_ammoniac 1 >/dev/null
+ctl wait 8 >/dev/null
+sulfur_before=$(count_id theurgy:alchemical_sulfur_sal_ammoniac)
+glass_before=$(count_id minecraft:glass)
+ctl command "execute in minecraft:the_end run setblock $((TX + 2)) 101 2 minecraft:crafting_table" >/dev/null
+ctl wait 8 >/dev/null
+click "$((TX + 2))" 101 2
+ctl wait 8 >/dev/null
+ctl screen | jq -e '.slots' >/dev/null || fail "the crafting table did not open: $(ctl screen | jq -c . | cut -c1-300)"
+find_slot() { ctl screen 2>/dev/null | jq -r --arg i "$1" '[.slots[] | select(.item == $i) | .slot] | first // empty'; }
+place_in_grid() { # place_in_grid ITEM GRIDSLOT
+    local s
+    s=$(find_slot "$1")
+    [ -n "$s" ] || fail "ingredient $1 not in the open menu: $(ctl screen | jq -c '[.slots[] | {slot, item}]')"
+    ctl click-slot "$s" >/dev/null; ctl wait 2 >/dev/null
+    ctl click-slot "$2" right >/dev/null; ctl wait 2 >/dev/null
+    ctl click-slot "$s" >/dev/null; ctl wait 2 >/dev/null
+}
+place_in_grid minecraft:glass 101
+place_in_grid theurgy:alchemical_sulfur_sal_ammoniac 102
+place_in_grid minecraft:stick 104
+place_in_grid minecraft:glass 105
+place_in_grid minecraft:stick 106
+ctl wait 8 >/dev/null
+got=$(ctl screen | jq -r '[.slots[] | select(.slot == 200) | .item] | first // empty')
+[ "$got" = "theurgy:sulfur_attuned_divination_rod_abundant" ] || fail "the crafting grid made '$got', expected the abundant sulfur rod (grid: $(ctl screen | jq -c '[.slots[] | select(.slot >= 100 and .slot <= 108) | {slot, item}]'))"
+ctl click-slot 200 shift >/dev/null
+ctl wait 10 >/dev/null
+ctl close >/dev/null 2>&1 || true
+ctl wait 8 >/dev/null
+sulfur_after=$(count_id theurgy:alchemical_sulfur_sal_ammoniac)
+glass_after=$(count_id minecraft:glass)
+[ "$sulfur_after" = $((sulfur_before - 1)) ] || fail "the craft spent $((sulfur_before - sulfur_after)) sal ammoniac sulfurs, expected 1"
+[ "$glass_after" = $((glass_before - 2)) ] || fail "the craft spent $((glass_before - glass_after)) glass, expected 2"
+echo "  crafted the abundant rod (sulfur and glass consumed, grid emptied)"
+ctl select theurgy:sulfur_attuned_divination_rod_abundant >/dev/null 2>&1 || fail "the crafted abundant rod never reached the hotbar"
+ctl command "execute in minecraft:the_end run tp @s $((TX - 1)).5 101 6.5 0 -90" >/dev/null
+ctl wait 8 >/dev/null
+reply=$(ctl use-item --hold 10 2>&1) || fail "use-item refused the crafted abundant rod: $reply"
+ctl wait 12 >/dev/null
+msg=$(rod_line)
+case "$msg" in
+    *"Found theurgy:sal_ammoniac_ore at [$TX, 101, 6], distance 0."*) echo "  sulfur search: $msg" ;;
+    *) fail "the sulfur-attuned abundant rod did not report the sal ammoniac ore at [$TX, 101, 6] (rod line: $msg)" ;;
+esac
+
+VERDICT="PASS: an unheated oven never progresses, one coal lights the brazier and the oven follows within its 20-tick heat sample, one blackstone becomes one strata salt in 100 heated ticks, an empty hand takes the output, one packed ice is nine strata salts, two plant salts make one creature salt, one stick heats for 100 ticks before both blocks go dark, one bread becomes one mercury shard in the distiller on heat (nothing cold), 25 dirt through the dirt tag becomes one mercury shard, and one apple in sal ammoniac becomes one alchemical sulfur apple in the cauldron (nothing cold or dry), one iron sulfur and one sugar in water become one common metals niter in the closed vat (nothing open or dry), four common metals niters and one purified gold in sal ammoniac become one rare metals niter in the closed digestion vat (nothing open or dry), and a mercury shard, a creature salt and a slime sulfur beside a heated incubator become one slime ball (nothing cold or without its mercury vessel), and one gems-common niter beside a quartz target becomes one quartz sulfur in the result pedestal once a mercury catalyst has pushed flux to the linked emitter (nothing dry, source consumed, target kept), and water plus a sal ammoniac crystal in the accumulator on a sal ammoniac tank becomes 1000 mB of sal ammoniac in the tank below with the crystal spent and the evaporant drained, one empty bucket draws it back out of the tank, water alone makes 100 mB in its tank below, and with no tank below the accumulator never ticks at all, and a fed caloric flux emitter heats an oven 8 blocks away that stands on stone (parsed heatCache 1, the blackstone becomes a strata salt; a redstone block beside the emitter gates it off until removed, an unfed emitter 8 blocks away never heats its oven, and a fed emitter likewise heats a distiller into one mercury shard), and a bucket-filled sal ammoniac tank moves its whole 1000 mB over copper wire through a connector node into a second tank once a fluid extractor and inserter are wired (nothing while disconnected), and five stone move from one chest to another over a single item wire (nothing while disconnected), and a stone pickaxe breaks each sal ammoniac ore for one crystal with experience orbs (the bare hand drops nothing, silk touch takes the ore block itself) and generated overworld chunks carry the ore, and a t1 divination rod shift-click attuned to a placed iron ore reports it at its exact cell on a held search (diamond ore refused as tier-too-low, a removed or 98-blocks-away coal ore reports nothing, an unlinked rod answers no-link, a pre-attuned sulfur rod refuses manual attunement), and an abundant sulfur rod crafted with a sal ammoniac sulfur is attuned at the table and reports the placed sal ammoniac ore"
 echo "$VERDICT"

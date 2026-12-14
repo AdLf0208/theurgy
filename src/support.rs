@@ -15,10 +15,11 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use mod_api::{
     BlockClick, BlockEntityRef, BlockEntityTickEvent, Command, CommandArgument,
     CommandArgumentValue, CommandSource, Compound, Direction, FLUIDS, Flow, FluidIdentity,
-    FluidResource, FluidStack, Host, HostTransaction, ITEMS, Identifier, InteractionResult,
-    ItemKey, ItemPlace, ItemResource, ItemStack, LevelRef, ModBlockEntityView, ModContainer,
-    ModFluidTanks, Registrar, RunModCommandEvent, ServerHost, Tag, Text, UseItemOnEvent,
-    UseWithoutItemEvent, WorldFluid, fluid_util,
+    FluidResource, FluidStack, Hand, Host, HostTransaction, ITEMS, Identifier, InteractionResult,
+    ItemCraftedEvent, ItemKey, ItemPlace, ItemResource, ItemStack, LevelRef,
+    LivingEntityUseItemFinishEvent, ModBlockEntityView, ModContainer, ModFluidTanks, PlayerRef,
+    Registrar, ReleaseUsingEvent, RunModCommandEvent, ServerHost, Tag, Text, UseDurationEvent,
+    UseItemEvent, UseItemOnEvent, UseOnEvent, UseWithoutItemEvent, WorldFluid, fluid_util,
 };
 
 use crate::accumulation::{self, AccBucketMove, AccStep, Accumulator};
@@ -342,6 +343,8 @@ pub fn declare(r: &mut dyn Registrar) {
     r.block_part(sal_ore, crate::SalAmmoniacOrePart);
     let deepslate_sal_ore = r.block_key(DEEPSLATE_SAL_ORE);
     r.block_part(deepslate_sal_ore, crate::SalAmmoniacOrePart);
+    // The divination rods (0.2.16): one stateless ItemPart on each rod item.
+    declare_rods(r);
     r.block_container(&oven, oven_container());
     r.block_container(&brazier, brazier_container());
     // The distiller's combined wrapper is the oven's shape: fill the input,
@@ -507,6 +510,7 @@ pub fn declare_commands(commands: &mut Vec<Command>) {
     commands.push(Command::new("theurgy info <pos:block_pos>"));
     commands.push(Command::new("theurgy recipe <item:item>"));
     commands.push(Command::new("theurgy recipes"));
+    commands.push(Command::new("theurgy rod"));
 }
 
 // ---------------------------------------------------------------------------
@@ -3356,7 +3360,7 @@ pub fn accumulator_use_without_item(
     host: &mut dyn ServerHost,
     event: &mut UseWithoutItemEvent<'_>,
 ) -> Option<InteractionResult> {
-    if !event.click.stack.is_some_and(|stack| stack.count() > 0)
+    if event.click.stack.is_none_or(|stack| stack.count() == 0)
         && tank_void_claimed(host, event, ACCUMULATOR)
     {
         return Some(InteractionResult::Success);
@@ -4008,8 +4012,20 @@ pub fn run_command(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>
             );
             Flow::Cancel
         }
+        Some("rod") => {
+            // The held rod's attunement and last search: upstream shows
+            // these in the item's tooltip (linked_to / last_result), which
+            // has no port surface a harness can read, so the readout is a
+            // command like `/theurgy info` (recorded deviation).
+            let line = match event.source {
+                CommandSource::Player { player, .. } => rod_readout(host, *player),
+                _ => "usage: /theurgy rod (held by a player)".to_string(),
+            };
+            feedback(host, line);
+            Flow::Cancel
+        }
         _ => {
-            feedback(host, "usage: /theurgy info|recipe|recipes ...");
+            feedback(host, "usage: /theurgy info|recipe|recipes|rod ...");
             Flow::Cancel
         }
     }
@@ -4640,6 +4656,530 @@ fn write_solvent(nbt: &mut Compound, solvent: Option<(&str, u32)>) {
         Tag::Int(i32::try_from(mb).unwrap_or(i32::MAX)),
     );
     nbt.insert("fluids".into(), Tag::List(vec![Tag::Compound(entry)]));
+}
+
+// ---------------------------------------------------------------------------
+// Divination rods (0.2.16)
+// ---------------------------------------------------------------------------
+
+/// The rods' state key inside `minecraft:custom_data` (upstream keeps it in
+/// typed components: linked block/tag, last position, distance bucket).
+const ROD_STATE_KEY: &str = "theurgy_divination";
+const ROD_CUSTOM_DATA: &str = "minecraft:custom_data";
+const ROD_OFF_HAND_SLOT: u32 = 40;
+
+/// Attach the rod Part to the nine rod items (declared in `declare`).
+pub fn declare_rods(r: &mut dyn Registrar) {
+    for rod in crate::divination::RODS {
+        let key = r.item_key(rod.id);
+        r.item_part(key, crate::DivinationRodPart);
+    }
+}
+
+/// The stack's whole `minecraft:custom_data` compound, empty when none.
+fn rod_custom_data_of(stack: &ItemStack) -> Compound {
+    match stack
+        .components()
+        .and_then(|patch| patch.as_nbt().get(&ROD_CUSTOM_DATA.into()))
+    {
+        Some(Tag::Compound(data)) => data.clone(),
+        _ => Compound::new(),
+    }
+}
+
+/// The stack's divination state compound, empty when it carries none.
+fn rod_data_of(stack: &ItemStack) -> Compound {
+    match rod_custom_data_of(stack).get(&ROD_STATE_KEY.into()) {
+        Some(Tag::Compound(data)) => data.clone(),
+        _ => Compound::new(),
+    }
+}
+
+/// Replace the stack's divination state under its own key, keeping every
+/// other `custom_data` key and component.
+fn write_rod_data(stack: &mut ItemStack, data: Compound) {
+    let mut outer = rod_custom_data_of(stack);
+    outer.insert(ROD_STATE_KEY.into(), Tag::Compound(data));
+    let mut patch = Compound::new();
+    patch.insert(ROD_CUSTOM_DATA.into(), Tag::Compound(outer));
+    let _ = stack.apply_components(&patch);
+}
+
+fn rod_data_string(data: &Compound, key: &str) -> Option<String> {
+    match data.get(&key.into()) {
+        Some(Tag::String(value)) => Some(value.to_string_lossy()),
+        _ => None,
+    }
+}
+
+/// The rod's attunement as (linked block, linked tag), either possibly absent.
+fn rod_link_of(stack: &ItemStack) -> (Option<String>, Option<String>) {
+    let data = rod_data_of(stack);
+    (
+        rod_data_string(&data, "linked_block"),
+        rod_data_string(&data, "linked_tag"),
+    )
+}
+
+fn rod_pos_of(data: &Compound) -> Option<[i32; 3]> {
+    let Some(Tag::List(items)) = data.get(&"pos".into()) else {
+        return None;
+    };
+    let mut pos = [0i32; 3];
+    for (slot, item) in pos.iter_mut().zip(items.iter()) {
+        match item {
+            Tag::Int(value) => *slot = *value,
+            _ => return None,
+        }
+    }
+    Some(pos)
+}
+
+/// The inventory slot a held stack occupies for `hand`.
+fn rod_hand_slot(host: &dyn Host, player: PlayerRef, hand: Hand) -> Option<u32> {
+    match hand {
+        Hand::Main => player
+            .selected_slot(host)
+            .and_then(|selected| u32::try_from(selected).ok()),
+        Hand::Off => Some(ROD_OFF_HAND_SLOT),
+    }
+}
+
+/// Write `stack` (already mutated) back to the slot `hand` holds.
+fn write_held(host: &mut dyn ServerHost, player: PlayerRef, hand: Hand, stack: &ItemStack) -> bool {
+    let Some(slot) = rod_hand_slot(&*host, player, hand) else {
+        return false;
+    };
+    player
+        .set_inventory_slot(&mut *host, slot, Some(stack.clone()))
+        .is_ok()
+}
+
+/// Clone `stack`, apply `change` to its divination state, and write the
+/// result back to the `hand` slot.
+fn rewrite_held(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    hand: Hand,
+    stack: &ItemStack,
+    change: impl FnOnce(&mut Compound),
+) -> bool {
+    let mut next = stack.clone();
+    let mut data = rod_data_of(&next);
+    change(&mut data);
+    write_rod_data(&mut next, data);
+    write_held(host, player, hand, &next)
+}
+
+/// Shift-click attunement (`DivinationRodItem.useOn`): the generic tiers
+/// attune to the clicked block when the tier, allowed and disallowed tag
+/// reads pass; pre-attuned rods refuse. Answering consumes the click.
+pub fn rod_use_on(
+    host: &mut dyn ServerHost,
+    event: &mut UseOnEvent<'_>,
+) -> Option<InteractionResult> {
+    let rod = crate::divination::rod_for(&event.stack.item().id(&*host))?;
+    let player = host.player(event.player)?;
+    if !player.is_secondary_use_active(&*host).unwrap_or(false) {
+        return None;
+    }
+    let level = player.level(&*host)?;
+    let block = level.block(&*host, event.pos)?;
+    let block_id = block.id(&*host);
+    if block_id == "minecraft:air" {
+        return None;
+    }
+    let in_incorrect =
+        !rod.incorrect_tag.is_empty() && host.block_in_tag(block, rod.incorrect_tag) == Some(true);
+    let in_allowed = host.block_in_tag(block, rod.allowed_tag) == Some(true);
+    let disallowed_tag = rod
+        .allowed_tag
+        .replace("_allowed_blocks", "_disallowed_blocks");
+    let in_disallowed = host.block_in_tag(block, &disallowed_tag) == Some(true);
+    match crate::divination::attune_outcome(rod, in_incorrect, in_allowed, in_disallowed) {
+        crate::divination::Attune::Ok => {
+            let held = event.stack.clone();
+            rewrite_held(host, player, event.hand, &held, |data| {
+                data.insert("linked_block".into(), Tag::String(block_id.as_str().into()));
+                data.remove(&"linked_tag".into());
+                data.remove(&"pos".into());
+                data.remove(&"found".into());
+                data.insert(
+                    "distance".into(),
+                    Tag::Int(i32::from(crate::divination::DIST_SEARCHING)),
+                );
+            });
+            feedback(
+                host,
+                format!("Success: The divination rod is now attuned to {block_id}."),
+            );
+            Some(InteractionResult::SuccessServer)
+        }
+        crate::divination::Attune::NotAllowed => {
+            feedback(
+                host,
+                "Warning: This type of divination rod cannot be manually attuned.",
+            );
+            Some(InteractionResult::Fail)
+        }
+        crate::divination::Attune::TierTooLow => {
+            feedback(
+                host,
+                format!("Warning: You need a higher tier divination rod to attune to {block_id}."),
+            );
+            Some(InteractionResult::Fail)
+        }
+        crate::divination::Attune::BlockNotAllowed | crate::divination::Attune::BlockDisallowed => {
+            feedback(
+                host,
+                format!(
+                    "Warning: The divination rod cannot be attuned to this type of block: {block_id}."
+                ),
+            );
+            Some(InteractionResult::Fail)
+        }
+    }
+}
+
+/// Right-click in the air (`DivinationRodItem.use`): an unlinked rod says
+/// so and starts no search; a linked rod marks itself searching and lets
+/// the engine start the 40-tick use (the scan runs at finish).
+pub fn rod_use_item(
+    host: &mut dyn ServerHost,
+    event: &mut UseItemEvent<'_>,
+) -> Option<InteractionResult> {
+    let rod = crate::divination::rod_for(&event.stack.item().id(&*host))?;
+    let player = host.player(event.player)?;
+    if player.is_secondary_use_active(&*host).unwrap_or(false) {
+        return Some(InteractionResult::Fail);
+    }
+    let (linked_block, linked_tag) = rod_link_of(event.stack);
+    if linked_block.is_none() && linked_tag.is_none() {
+        feedback(host, "The divination rod is not attuned to any material.");
+        return Some(InteractionResult::Fail);
+    }
+    // Upstream's use start marks the rod searching (bucket 8) while the
+    // scan runs; the finish rewrites it with the result bucket.
+    let held = event.stack.clone();
+    rewrite_held(host, player, event.hand, &held, |data| {
+        data.insert(
+            "distance".into(),
+            Tag::Int(i32::from(crate::divination::DIST_SEARCHING)),
+        );
+    });
+    let _ = rod;
+    None
+}
+
+/// `Item.getUseDuration`: every rod searches for 40 ticks. Answered
+/// unconditionally: the dispatch already selects this Part by item, and
+/// re-deriving the rod from the stack id answers 0 on the client side
+/// (where the use-start decision is made) — attempts 37-60 never started
+/// a search with the lookup, BHC/coffee answer theirs the same way.
+pub fn rod_use_duration(_host: &dyn Host, event: &mut UseDurationEvent<'_>) {
+    event.duration = crate::divination::RODS[0].duration;
+}
+
+/// Letting go early (`releaseUsing`): the distance is recomputed from the
+/// last found position, or not-found when the search never landed.
+pub fn rod_release_using(host: &mut dyn ServerHost, event: &mut ReleaseUsingEvent<'_>) {
+    let rod = crate::divination::rod_for(&event.stack.item().id(&*host));
+    let Some(_rod) = rod else {
+        return;
+    };
+    let Some(player) = host.players().acting_player() else {
+        return;
+    };
+    let Some(position) = player.entity().position(&*host) else {
+        return;
+    };
+    let data = rod_data_of(event.stack);
+    let distance = match rod_pos_of(&data) {
+        Some([x, _, z]) => crate::divination::distance_bucket(position[0], position[2], x, z),
+        None => crate::divination::DIST_NOT_FOUND,
+    };
+    // The hand is not named by the event; find the carried rod stack.
+    let Some(slots) = player.inventory_slots(&*host) else {
+        return;
+    };
+    for (slot, carried) in slots {
+        if carried.same_item(event.stack) && carried.same_components(event.stack) {
+            let mut next = carried.clone();
+            let mut next_data = rod_data_of(&next);
+            next_data.insert("distance".into(), Tag::Int(i32::from(distance)));
+            write_rod_data(&mut next, next_data);
+            let _ = player.set_inventory_slot(&mut *host, slot, Some(next));
+            return;
+        }
+    }
+}
+
+/// A finished search (`finishUsingItem`): scan the ±96 cube around the
+/// player for the nearest linked block, record position and distance
+/// bucket on the stack, wear one use (survival) and start the cooldown.
+/// The scan upstream runs progressively on the client over the 40 ticks;
+/// here it runs synchronously at finish (recorded deviation).
+pub fn rod_use_finished(host: &mut dyn ServerHost, event: &mut LivingEntityUseItemFinishEvent<'_>) {
+    let Some(rod) = crate::divination::rod_for(&event.stack.item().id(&*host)) else {
+        return;
+    };
+    let Some(player) = host.players().acting_player() else {
+        // No acting player resolved: still record the finished (empty)
+        // search on the stack via the result replacement, so upstream's
+        // not-found bucket is what the rod shows.
+        let mut next = event.stack.clone();
+        let mut data = rod_data_of(&next);
+        data.remove(&"pos".into());
+        data.remove(&"found".into());
+        data.insert(
+            "distance".into(),
+            Tag::Int(i32::from(crate::divination::DIST_NOT_FOUND)),
+        );
+        write_rod_data(&mut next, data);
+        *event.result = Some(next);
+        return;
+    };
+    let (linked_block, linked_tag) = rod_link_of(event.stack);
+    if linked_block.is_none() && linked_tag.is_none() {
+        return;
+    }
+    let creative = player.is_creative(&*host).unwrap_or(false);
+    let damage = event.stack.damage();
+    if !creative && damage >= rod.uses {
+        // Upstream breaks the equipped rod once its damage reaches the max.
+        if let Some(slot) = rod_hand_slot(&*host, player, event.hand) {
+            let _ = player.set_inventory_slot(&mut *host, slot, None);
+        }
+        return;
+    }
+    let found = scan_for_link(
+        host,
+        player,
+        linked_block.as_deref(),
+        linked_tag.as_deref(),
+        rod.range,
+    );
+    let mut next = event.stack.clone();
+    let mut data = rod_data_of(&next);
+    match &found {
+        Some((pos, id)) => {
+            let position = player.entity().position(&*host).unwrap_or([0.0; 3]);
+            let bucket =
+                crate::divination::distance_bucket(position[0], position[2], pos[0], pos[2]);
+            data.insert(
+                "pos".into(),
+                Tag::List(vec![Tag::Int(pos[0]), Tag::Int(pos[1]), Tag::Int(pos[2])]),
+            );
+            data.insert("found".into(), Tag::String(id.as_str().into()));
+            data.insert("distance".into(), Tag::Int(i32::from(bucket)));
+        }
+        None => {
+            data.remove(&"pos".into());
+            data.remove(&"found".into());
+            data.insert(
+                "distance".into(),
+                Tag::Int(i32::from(crate::divination::DIST_NOT_FOUND)),
+            );
+        }
+    }
+    write_rod_data(&mut next, data);
+    if !creative {
+        next.set_damage(damage + 1);
+    }
+    let _ = write_held(host, player, event.hand, &next);
+    // Belt and braces: the result replacement is the same stack write by
+    // the hook's own contract, so the search record lands either way.
+    *event.result = Some(next);
+    let group = host.item_cooldown_group(event.stack);
+    let _ = player.set_item_cooldown(&mut *host, &group, rod.duration);
+    if let Some((pos, id)) = &found {
+        feedback(
+            host,
+            format!("Found {id} at [{}, {}, {}].", pos[0], pos[1], pos[2]),
+        );
+    }
+}
+
+/// Scan expanding cube shells around the player's block for the nearest
+/// matching block within `range` (upstream's ±range cube, nearest wins).
+fn scan_for_link(
+    host: &dyn Host,
+    player: PlayerRef,
+    linked_block: Option<&str>,
+    linked_tag: Option<&str>,
+    range: i32,
+) -> Option<([i32; 3], String)> {
+    let level = player.level(host)?;
+    let position = player.entity().position(host)?;
+    let centre = [
+        position[0].floor() as i32,
+        position[1].floor() as i32,
+        position[2].floor() as i32,
+    ];
+    let ore_tag = linked_block.map(crate::divination::ore_tag_of);
+    let mut candidates: Vec<(i32, i32, i32, String)> = Vec::new();
+    let mut shell: i32 = 0;
+    loop {
+        for dx in -shell..=shell {
+            for dy in -shell..=shell {
+                for dz in -shell..=shell {
+                    if dx.abs().max(dy.abs()).max(dz.abs()) != shell {
+                        continue;
+                    }
+                    let pos = [centre[0] + dx, centre[1] + dy, centre[2] + dz];
+                    let Some(block) = level.block(host, pos) else {
+                        continue;
+                    };
+                    let id = block.id(host);
+                    let in_ore_tag = ore_tag.as_ref().is_some_and(|tag| {
+                        id.contains("_ore") && host.block_in_tag(block, tag) == Some(true)
+                    });
+                    let in_linked_tag =
+                        linked_tag.is_some_and(|tag| host.block_in_tag(block, tag) == Some(true));
+                    if crate::divination::block_matches_link(
+                        linked_block,
+                        linked_tag,
+                        &id,
+                        in_ore_tag,
+                        in_linked_tag,
+                    ) {
+                        candidates.push((pos[0], pos[1], pos[2], id));
+                    }
+                }
+            }
+        }
+        if let Some((best_pos, _)) = crate::divination::nearest(
+            candidates
+                .iter()
+                .map(|(x, y, z, id)| (*x, *y, *z, id.as_str())),
+            position[0],
+            position[1],
+            position[2],
+        ) {
+            let dx = f64::from(best_pos[0]) + 0.5 - position[0];
+            let dy = f64::from(best_pos[1]) + 0.5 - position[1];
+            let dz = f64::from(best_pos[2]) + 0.5 - position[2];
+            if f64::from(shell) > (dx * dx + dy * dy + dz * dz).sqrt() {
+                let (_, id) = crate::divination::nearest(
+                    candidates
+                        .iter()
+                        .map(|(x, y, z, id)| (*x, *y, *z, id.as_str())),
+                    position[0],
+                    position[1],
+                    position[2],
+                )?;
+                return Some((best_pos, id.to_string()));
+            }
+        }
+        shell += 1;
+        if shell > range {
+            return crate::divination::nearest(
+                candidates
+                    .iter()
+                    .map(|(x, y, z, id)| (*x, *y, *z, id.as_str())),
+                position[0],
+                position[1],
+                position[2],
+            )
+            .map(|(pos, id)| (pos, id.to_string()));
+        }
+    }
+}
+
+/// Pre-attuned rods take their link when crafted (`DivinationRodRecipe.
+/// assemble` upstream): the amethyst rod links budding amethyst; a sulfur
+/// rod links whatever its sulfur's source translates to. The take has
+/// already happened, so the taken stack is rewritten in place.
+pub fn rod_item_crafted(host: &mut dyn ServerHost, event: &mut ItemCraftedEvent<'_>) {
+    let result_id = event.stack.item().id(&*host);
+    if crate::divination::rod_for(&result_id).is_none() {
+        return;
+    }
+    let link = if result_id == "theurgy:amethyst_divination_rod" {
+        Some(crate::divination::Link::Block("minecraft:budding_amethyst"))
+    } else {
+        event
+            .inputs
+            .iter()
+            .flatten()
+            .find_map(|stack| crate::divination::sulfur_link(&stack.item().id(&*host)))
+    };
+    let Some(link) = link else {
+        return;
+    };
+    let Some(player) = host.player(event.player) else {
+        return;
+    };
+    let Some(slots) = player.inventory_slots(&*host) else {
+        return;
+    };
+    for (slot, carried) in slots {
+        if carried.item().id(&*host) != result_id {
+            continue;
+        }
+        let (linked_block, linked_tag) = rod_link_of(&carried);
+        if linked_block.is_some() || linked_tag.is_some() {
+            continue;
+        }
+        let mut next = carried.clone();
+        let mut data = rod_data_of(&next);
+        match link {
+            crate::divination::Link::Block(block) => {
+                data.insert("linked_block".into(), Tag::String(block.into()));
+            }
+            crate::divination::Link::Tag(tag) => {
+                data.insert("linked_tag".into(), Tag::String(tag.into()));
+            }
+        }
+        write_rod_data(&mut next, data);
+        let _ = player.set_inventory_slot(&mut *host, slot, Some(next));
+        return;
+    }
+}
+
+/// `/theurgy rod`: the selected main-hand stack's rod state in upstream's
+/// tooltip words (`linked_to`, `last_result`, `no_link`), plus the raw
+/// distance bucket the model predicate would show.
+fn rod_readout(host: &dyn Host, player: PlayerRef) -> String {
+    let Some(selected) = player.selected_slot(host) else {
+        return "no divination rod held".to_string();
+    };
+    let Some(slots) = player.inventory_slots(host) else {
+        return "no divination rod held".to_string();
+    };
+    let Some(stack) = slots
+        .iter()
+        .find(|(slot, _)| usize::try_from(*slot).ok() == Some(selected))
+        .map(|(_, stack)| stack)
+    else {
+        return "no divination rod held".to_string();
+    };
+    let id = stack.item().id(host);
+    if crate::divination::rod_for(&id).is_none() {
+        return "no divination rod held".to_string();
+    }
+    let data = rod_data_of(stack);
+    let (linked_block, linked_tag) = rod_link_of(stack);
+    let distance = match data.get(&"distance".into()) {
+        Some(Tag::Int(value)) => *value,
+        _ => i32::from(crate::divination::DIST_SEARCHING),
+    };
+    let link = match (linked_block, linked_tag) {
+        (Some(block), _) => block,
+        (None, Some(tag)) => tag,
+        (None, None) => {
+            return format!(
+                "{id}: The divination rod is not attuned to any material, distance {distance}."
+            );
+        }
+    };
+    match (rod_pos_of(&data), rod_data_string(&data, "found")) {
+        (Some(pos), Some(found)) => format!(
+            "{id}: Found {found} at [{}, {}, {}], distance {distance}.",
+            pos[0], pos[1], pos[2]
+        ),
+        _ => format!("{id}: The divination rod is attuned to {link}, distance {distance}."),
+    }
 }
 
 #[cfg(test)]

@@ -348,7 +348,16 @@
     "theurgy:crystallized_lava",
     "theurgy:copper_wire",
     "theurgy:sal_ammoniac_ore",
-    "theurgy:deepslate_sal_ammoniac_ore"
+    "theurgy:deepslate_sal_ammoniac_ore",
+    "theurgy:divination_rod_t1",
+    "theurgy:divination_rod_t2",
+    "theurgy:divination_rod_t3",
+    "theurgy:divination_rod_t4",
+    "theurgy:sulfur_attuned_divination_rod_abundant",
+    "theurgy:sulfur_attuned_divination_rod_common",
+    "theurgy:sulfur_attuned_divination_rod_rare",
+    "theurgy:sulfur_attuned_divination_rod_precious",
+    "theurgy:amethyst_divination_rod"
   ],
   "title": "Theurgy"
 }

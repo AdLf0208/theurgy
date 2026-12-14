@@ -19,6 +19,7 @@ pub mod accumulation;
 pub mod caloric;
 pub mod digestion;
 pub mod distillation;
+pub mod divination;
 pub mod fermentation;
 pub mod incubation;
 pub mod liquefaction;
@@ -30,9 +31,11 @@ pub mod support;
 
 use mod_api::{
     self, BlockEntityEvent, BlockEntityPart, BlockEntityTickEvent, BlockEntityTicksEvent,
-    BlockPart, Compound, ExpDropEvent, Flow, Hooks, Host, InteractionResult, LevelHost, LevelSide,
-    RegisterCommandsEvent, Registrar, RegistrationContext, RunModCommandEvent, ServerHost,
-    UseItemOnEvent, UseWithoutItemEvent,
+    BlockPart, ClientHost, Compound, ExpDropEvent, Flow, Hooks, Host, HostSide, InteractionResult,
+    ItemCraftedEvent, ItemPart, LevelHost, LevelSide, LivingEntityUseItemFinishEvent,
+    RegisterCommandsEvent, Registrar, RegistrationContext, ReleaseUsingEvent, RunModCommandEvent,
+    ServerHost, UseAnimation, UseAnimationEvent, UseDurationEvent, UseItemEvent, UseItemOnEvent,
+    UseOnEvent, UseWithoutItemEvent,
 };
 
 #[derive(Default)]
@@ -58,6 +61,25 @@ impl Hooks for Mod {
         event: &mut RunModCommandEvent<'_>,
     ) -> Flow {
         support::run_command(host, event)
+    }
+
+    /// A finished divination search (the rods' 40-tick use ran out): scan,
+    /// record, wear and report — server side only.
+    fn living_entity_use_item_finish(
+        &self,
+        host: HostSide<'_>,
+        event: &mut LivingEntityUseItemFinishEvent<'_>,
+    ) {
+        let HostSide::Server(host) = host else {
+            return;
+        };
+        support::rod_use_finished(host, event);
+    }
+
+    /// A taken crafting result: pre-attuned rods take their link here
+    /// (upstream stamps it in the recipe's `assemble`).
+    fn item_crafted(&self, host: &mut dyn ServerHost, event: &mut ItemCraftedEvent<'_>) {
+        support::rod_item_crafted(host, event);
     }
 }
 
@@ -887,5 +909,51 @@ pub(crate) struct SalAmmoniacOrePart;
 impl BlockPart for SalAmmoniacOrePart {
     fn exp_drop(&self, _: &dyn LevelHost, event: &mut ExpDropEvent<'_>) -> Option<i32> {
         Some(ores::experience_at(event.pos.x, event.pos.y, event.pos.z))
+    }
+}
+
+/// The divination rods (0.2.16): one stateless Part on all nine rod items —
+/// shift-click attunement on a block, the air use that searches, the
+/// 40-tick duration and the early-release distance. The rod's settings and
+/// attunement come from the stack itself ([`divination`]).
+pub(crate) struct DivinationRodPart;
+
+#[mod_api::horizon_part]
+impl ItemPart for DivinationRodPart {
+    fn use_on(&self, host: HostSide<'_>, event: &mut UseOnEvent<'_>) -> Option<InteractionResult> {
+        let HostSide::Server(host) = host else {
+            return None;
+        };
+        support::rod_use_on(host, event)
+    }
+
+    fn use_item(
+        &self,
+        host: HostSide<'_>,
+        event: &mut UseItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        let HostSide::Server(host) = host else {
+            return None;
+        };
+        support::rod_use_item(host, event)
+    }
+
+    fn use_duration(&self, host: &dyn Host, event: &mut UseDurationEvent<'_>) {
+        support::rod_use_duration(host, event);
+    }
+
+    /// The raised-rod pose while searching. The engine starts a mod
+    /// item's timed use only with an animation answer (the BHC hearts
+    /// and coffee cup both set one); upstream starts its use explicitly
+    /// with the default animation, so this is the port's substitute.
+    fn use_animation(&self, _host: &dyn ClientHost, event: &mut UseAnimationEvent<'_>) {
+        *event.animation = UseAnimation::Bow;
+    }
+
+    fn release_using(&self, host: HostSide<'_>, event: &mut ReleaseUsingEvent<'_>) {
+        let HostSide::Server(host) = host else {
+            return;
+        };
+        support::rod_release_using(host, event);
     }
 }

@@ -87,6 +87,15 @@ REQUESTED = [
     "theurgy:raw_materials/mercury/high",
     "theurgy:raw_materials/mercury/low",
     "theurgy:raw_materials/mercury/medium",
+    # Named by the divination rods' crafting recipes (0.2.16):
+    # the blaze rod (t4), the purple dye (amethyst rod) and the gold
+    # nugget (t2).
+    "c:rods/blaze",
+    "c:dyes/purple",
+    "c:nuggets/gold",
+    # Named (as a block tag) by the rods' t2 allowed-blocks tag (0.2.16);
+    # resolved here as an item tag and shipped as the block tag too.
+    "c:obsidians",
 ]
 
 

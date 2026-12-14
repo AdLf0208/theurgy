@@ -42,7 +42,9 @@ node and fluid/item extractor and inserter pairs move substance between
 any two wired blocks, 5,000 mB or one stack every second — and the sal
 ammoniac ores (0.2.15, below) close the apparatus gap: stone and
 deepslate ore blocks dropping sal ammoniac crystals (2-5 XP), generated
-throughout the overworld.
+throughout the overworld — and the divination rods (0.2.16, below) close
+the item gap beside them: nine rods that dowse for their attuned block
+within 96 blocks.
 The gap list below is the rest of the mod.
 
 ## Class + tier and the approach
@@ -188,8 +190,10 @@ The gap list below is the rest of the mod.
   incubation in 0.2.9, reformation in 0.2.10 with catalysation's two recipes,
   and accumulation in 0.2.11, below).
 - **The other items**:
-  jars, divination rods (4 tiers × 4 attunements), filters,
-  ceramic jars. (The 284 liquefaction sulfurs and the
+  jars, filters, ceramic jars. (The nine divination rods shipped in
+  0.2.16, below — four generic tiers, the amethyst rod and four
+  sulfur-attuned rods; there are no mercury/salt/niter rods in the jar.)
+  (The 284 liquefaction sulfurs and the
   generated sal ammoniac bucket shipped in 0.2.6, below; purified gold in 0.2.8;
   mercury crystal registered in 0.2.9 so the mercuries tag holds only
   registered members; sal ammoniac crystal, crystallized water and
@@ -2192,21 +2196,183 @@ appends this green slice to retained PR #1993.
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-port
 
+## Divination rods (0.2.16, pin `11cd443`)
+
+The nine rods close the item gap beside the ores. Jar-first derivation
+(`evidence/theurgy/divinationrods/jar-inventory.log`, javap dumps in the
+same folder) corrected the brief's premise: there are **no**
+mercury/salt/niter rods in the jar — the nine are four generic tiers
+(`divination_rod_t1..t4`, manually attunable by shift-click), the
+amethyst rod (pre-attuned to `minecraft:budding_amethyst`) and four
+sulfur-attuned rods (`common`/`abundant`/`rare`/`precious`, attuned at
+craft from the sulfur's source). Every rod: range 96, use duration 40
+ticks, uses (max damage) t1 8 / t2 16 / t3 32 / t4 128 / abundant 16 /
+common 16 / rare 32 / precious 32 / amethyst 16; mining tiers STONE /
+IRON / DIAMOND / NETHERITE for t1–t4 (the attune gate reads the tier's
+`needs_*_tool` block tag), STONE for the pre-attuned five.
+
+Behaviour (upstream `DivinationRodItem`): shift-click a block attunes
+when the tier gate, the rod's allowed-blocks tag and its (empty)
+disallowed tag pass, in that order — refusals are tier-too-low /
+not-allowed / disallowed, and pre-attuned rods refuse manual
+attunement outright. Right-click in air with a link starts the 40-tick
+search (distance bucket 8, searching); finishing scans the ±96 cube for
+the nearest linked block (a linked block also matches its
+`c:ores/<stem>` tag members and its deepslate variant; a linked tag
+matches its block-tag members), records position + horizontal distance
+bucket (0–6 by jar thresholds, 7 not found), wears one use and starts
+the 40-tick cooldown. Sulfur rods take their link at craft time from
+the sulfur stack's source (item or tag), translated source-item/tag →
+block/block-tag by upstream's stem rules — derived statically here into
+197 sulfur links (3 ambiguous by file order, 87 untranslated; counted
+in `tools/divination_links.json`).
+
+### Surface verdict and code shape
+
+Present at `11cd443`, **no part `blocked(<symbol>)`** except the model
+predicate poses below: one stateless `ItemPart` (`DivinationRodPart`)
+on all nine rods — `use_on` attune, `use_item` start/no-link,
+`use_duration` 40, `use_animation` Bow, `release_using` early distance
+— plus `Hooks::living_entity_use_item_finish` (the synchronous scan)
+and `Hooks::item_crafted` (the craft-time stamp). State lives in
+`minecraft:custom_data` under `theurgy_divination` (linked_block /
+linked_tag / pos / found / distance); `/theurgy rod` is the readout in
+upstream's tooltip words. Pure rules in `src/divination.rs` (10 tests:
+rod census, bucket thresholds, refusal order, ore-tag/deepslate rules,
+tag/item translation, the sal-ammoniac link, scan matching, nearest
+pick); `runtime.rs` byte-identical (`0d88a37d…`) throughout. Content
+via `tools/assemble_content.py`: nine items on the `minecraft:stick`
+template with `max_damage` = uses and a 2.0 s `minecraft:consumable`
+component (the engine's timed-use synthesis — a Part's duration answer
+alone never started the use client-side in attempts 37–83; BHC hearts
+and the coffee cup are the stick-template precedents), frame-0
+models/textures, lang names, nine shaped recipes, the four
+`divination_rod_t{1..4}_{allowed,disallowed}_blocks` tag files and the
+four nested `alchemical_sulfurs/<tier>` item tags.
+
+Deviations, recorded: the scan runs synchronously at finish on the
+server (upstream scans progressively on the client over the 40 ticks;
+its result projectile, sounds and particles are not ported); the
+distance model predicates (tint/searching frames driven by
+`theurgy:divination_distance`) are `blocked(model predicate on custom
+component)` — frame 0 ships; the sulfur rods' custom
+`theurgy:divination_rod` recipe type ships as
+`minecraft:crafting_shaped` with the attunement stamped by
+`item_crafted` instead of at assembly (the amethyst result component
+is dropped for the same reason); upstream's tooltip "Found" line is
+the port's `/theurgy rod` readout + finish feedback.
+
+### Coverage
+
+| Family | State | Proof |
+|---|---|---|
+| nine rod items register | tested | in game phase T: all nine ids giveable, counted in inventory |
+| t1 shift-attune to iron ore | tested | in game phase T (`attuned to minecraft:iron_ore, distance 8` parsed) |
+| tier-too-low refusal (diamond ore on t1) | tested | in game phase T (still attuned to iron, parsed); unit refusal-order census |
+| held search reports the placed target | tested | in game phase T (`Found minecraft:iron_ore at [280, 101, 0], distance 0`, inventory components `{distance:0, found, linked_block, pos:[280,101,0]}` parsed) |
+| removed target reports nothing | tested | in game phase T: coal-attuned t1, coal removed → `attuned to minecraft:coal_ore, distance 7`, no Found (parsed absence) |
+| out-of-range target reports nothing | tested | in game phase T: coal ore 98 blocks away, read back loaded → no Found, distance 7 |
+| unlinked rod answers no-link | tested | in game phase T (`not attuned to any material` parsed on t2) |
+| pre-attuned rod refuses manual attunement | tested | in game phase T (common sulfur rod shift-click on iron ore → still unattuned) |
+| abundant sulfur rod crafts at the table | tested | in game phase T craft leg (grid filled per the jar pattern, result slot = abundant rod, sulfur −1 and glass −2 consumed, grid emptied — parsed counts) |
+| sulfur rod searches its stamped link | tested | in game phase T (`Found theurgy:sal_ammoniac_ore at [280, 101, 6], distance 0` — proves the `item_crafted` stamp to the `c:ores/sal_ammoniac` tag link) |
+| t2–t4 tiers, amethyst + common/rare/precious sulfur rods | carried, unit-tested; not each searched in game | one generic (t1) and one sulfur (abundant) rod are searched in game; the other seven share the same Part and pure rules (census/translation/link unit tests, dialect-checked recipes) — stated scope |
+| distance model poses (tint/searching frames) | blocked(model predicate on custom component) | frame 0 only |
+| progressive client scan, projectile, sounds, particles | not ported | synchronous server scan at finish (deviation above) |
+| A–S regressions (nine processes, caloric, logistics, ores) | tested | in game phases A–S unchanged in the same run |
+
+### Harness defects found by this slice (no product defect)
+
+Attempts 37–88 chased a search that had already landed. Four harness
+defects, all fixed in `tools/e2e.sh` (evidence: `probe-marker1.txt`,
+`probe-tags1.txt`, `probe-craft5.txt`, attempts 89–96):
+
+1. **`rod_line` read the oldest message, not the newest.** `ctl
+   messages` is newest-first (the engine's `recent_lines` takes from
+   the front), so `grep '^theurgy:' | tail -1` returned the attune
+   readout for every later check and every search "failed" with
+   distance 8 while the Found line sat in the window. Now `head -1`.
+   The predecessor's staged marker verdicts (41/42/43 in the respawn
+   brief) appear in no log — distances read only 0/5/8 — so they were
+   re-derived: `probe-marker1` shows finish dispatching, the scan
+   finding the ore, and the Found readout landing.
+2. **Gold ore is not t1-attunable.** 26.3's `needs_iron_tool` tag
+   contains gold ore, so t1 correctly refuses it (attempt91). The
+   removed/out-of-range legs now use coal ore (attunable by t1,
+   `#c:ores` member, not in `needs_iron_tool`).
+3. **Craft placements misread the pattern's row 1.** `" RG"` places
+   R@104/G@105; the leg placed R@103/G@104, so the grid never matched
+   (the jar pattern is ` GS / RG / R ` at slots 101/102/104/105/106).
+   Verified first in isolation (`probe-craft5/9`: wrong placements
+   fail, correct ones craft t1 and, as a control, a vanilla axe).
+4. **A crafting menu does not open under `--headless`.** Interact
+   leaves the screen on inventory and `ctl screen` never answers
+   usefully (attempts 94–95; `probe-craft1`). The craft leg now
+   relaunches the same world `--offscreen` (the dialect leg's
+   precedent and the control leg's quit/relaunch pattern).
+
+### Verification (0.2.16, pin `11cd443`)
+
+TDD red first: `cargo-test-red.log` (117 passed, 9 divination
+failures on stubs). Ladder in `build-slot.sh` leases,
+`CARGO_INCREMENTAL=0`, lock-free: unit/clippy/fmt/package forwarded
+to the remote runner with `BUILD_LOCAL` unset (the forwarded `fits`
+step failed on the remote (no SDK release for the build, logged in
+`sdk-package18.log`), so the package step alone re-ran scoped-local
+with `BUILD_LOCAL=1` — local bytes identical to the remote build);
+in-game legs on the launcher-built export with `BUILD_LOCAL` unset.
+
+| Step | Result | Evidence |
+|---|---|---|
+| `cargo test --offline` (forwarded) | **127 passed; 0 failed**, `TEST_EXIT:0` (117 previous + 10 divination) | `…/divinationrods/sdk-test3.log`, `sdk-test-fmt4.log` |
+| `cargo clippy --all-targets --offline -- -D warnings` (forwarded) | `CLIPPY_EXIT:0` (one pre-existing `nonminimal_bool` at the accumulator empty-hand check rewritten boolean-identically for the remote toolchain) | `…/sdk-clippy-fmt3.log` |
+| `cargo fmt --check` (forwarded) | `FMT_EXIT:0` | same |
+| generators | `assemble_content.py --check` (1048 content files match the jar), `gen_recipes.py --check` (86+45+358+286+31+287+631+4 match the jar), `gen_divination.py --check` (197 links, 3 ambiguous, 87 untranslated; the generator now emits rustfmt's per-entry form so the check survives `cargo fmt`) | `…/gen-checks3.log` |
+| dialect | `check_261_dialect.py` tree + package: 124 files ok | `…/dialect-check3.log` |
+| `cargo horizon-mod build` (twice, lock-free, remote then local) | byte-identical (`cmp`), `CHECK_EXIT:0`, `FITS_EXIT:0` (`11cd443 made for`, local after the logged forwarded fits failure) | `…/sdk-package18.log`, `…/sdk-package19.log` |
+| `cargo horizon-mod check` | `theurgy 0.2.16 (native-mod, format native-1/11cd4438…/e59da909…, for 26.3)`, **618,056 B**, SHA-256 `fc0116b41b64368911b516bb85118c0b344d085a0dc828267c63664517fc6947` | same |
+| `verify-sdk-package.py theurgy` | **1/1**, exit 0 (1,070 entries, runtime byte-identical) | `…/verify-sdk-package3.log` |
+| `tools/e2e.sh` (default) | **PASS** + `EXIT:0` — phases A–S unchanged; T: attune iron, tier refusal on diamond, held search `Found minecraft:iron_ore at [280, 101, 0], distance 0` (components parsed), coal attune + removed/98-block legs read attuned-to-coal distance 7 with no Found, unlinked and pre-attuned refusals parse, abundant rod crafted (sulfur −1, glass −2) and searches `Found theurgy:sal_ammoniac_ore at [280, 101, 6], distance 0` | `…/e2e-default.log` (attempt96; attempts 21–95 kept, four build-stub attempts renamed `.txt`) |
+| `tools/e2e.sh` `SELFTEST=1` | **FAIL** + `EXIT:1` (fails at E's flipped count, `expected 8` got 9; T's expectation flips to the coal report too) | `…/e2e-selftest.log` |
+| `python3 ports/tools/check-slice.py theurgy --strict` | exit 0 | run in session |
+| `python3 ports/tools/check-e2e-logs.py theurgy --strict` | exit 0 | run in session |
+
+Package 0.2.16: **618,056 B**, SHA-256
+`fc0116b41b64368911b516bb85118c0b344d085a0dc828267c63664517fc6947`
+(1,070 entries; delivered at `ports/theurgy/theurgy.hmod`; the in-game
+legs ran on the same product source). The slice was finished by an
+adoption respawn after two provider-outage deaths: predecessor work
+adopted where logs proved it (jar gate, pure rules, content, glue,
+attunement in game, 0.2.16 bump, the consumable-duration candidate),
+re-derived where it did not (the marker verdict, the search legs, the
+craft leg). No publishing here, per the brief: the orchestrator
+appends this version to retained PR #1993.
+
+**Changelog 0.2.16:** adds the nine divination rods — four attunable
+generic tiers, the amethyst rod and four sulfur-attuned rods — with
+shift-click attunement (tier/allowed-tag gates in upstream's order),
+the 40-tick held search over a ±96 cube reporting the nearest linked
+block and its distance bucket, early-release and not-found readings,
+durability wear and cooldown, and craft-time attunement for the
+pre-attuned rods. Deviations from upstream: the scan runs at finish
+on the server instead of progressively on the client, the distance
+model poses are not carried (frame 0), and the sulfur recipe type
+ships as shaped crafting with the link stamped at craft time.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-port
+
 ## Next slice
 
-**Divination rods** — the next gap line ("The other items: jars,
-divination rods (4 tiers × 4 attunements), filters, ceramic jars"):
-`theurgy:divination_rod_mercury|salt|sulfur|niter` across four material
-tiers, jar-first (item registrations, rod behaviours — what each rod
-reads: nearest matching block/item within its range, the attunement
-tags, charge/durability rules, the mercury/salt/sulfur/niter families
-it senses). Tier fit: `logic` beside the shipped ore/tag surface — the
-rods sense exactly the blocks and items this port now registers (ores,
-sulfurs, niters), and their readout is the same parsed-text shape as
-`/theurgy info`. In-game assertion: hold each rod tier, point it at a
-placed target of its attunement (a sal ammoniac ore for the sulfur rod,
-a mercury shard source for mercury) and assert the parsed reply names
-the target and distance; a wrong-attunement rod and an out-of-range
-target read nothing (differential); nine-process + caloric + logistics
-+ ore regressions green in the same run, `SELFTEST=1` ending `FAIL` +
+**Jars, filters and ceramic jars** — the remaining items gap line
+("The other items: jars, filters, ceramic jars"): jar-first inventory
+of the remaining jar item registrations (ids, recipes, use semantics —
+storage/containment, filtering behaviour), then gate per part against
+the pin (item carry + recipes expected; container/filter behaviour
+against the shipped tank/container surface). Tier fit: `logic` beside
+the shipped process surface. In-game assertion: craft or give each
+carried jar/filter, use it on its jar-defined target (fill/filter
+through the shipped tank surface where the jar says so), and assert
+the parsed contents/count before and after; an out-of-family use
+reads nothing; all prior families (nine processes, caloric, logistics,
+ores, rods) green in the same run, `SELFTEST=1` ending `FAIL` +
 `EXIT:1`.

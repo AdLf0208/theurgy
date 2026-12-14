@@ -339,12 +339,21 @@
   "item.theurgy.alchemical_sulfur_yam": "Alchemical Sulfur Yam",
   "item.theurgy.alchemical_sulfur_zinc": "Alchemical Sulfur Zinc",
   "item.theurgy.alchemical_sulfur_zucchini": "Alchemical Sulfur Zucchini",
+  "item.theurgy.amethyst_divination_rod": "Divination Rod: Amethyst",
   "item.theurgy.copper_wire": "Mercurial Copper Wire",
   "item.theurgy.crystallized_lava": "Crystallized Lava",
   "item.theurgy.crystallized_water": "Crystallized Water",
+  "item.theurgy.divination_rod_t1": "Glass Divination Rod",
+  "item.theurgy.divination_rod_t2": "Iron Divination Rod",
+  "item.theurgy.divination_rod_t3": "Diamond Divination Rod",
+  "item.theurgy.divination_rod_t4": "Netherite Divination Rod",
   "item.theurgy.fermentation_starter": "Fermentation Starter",
   "item.theurgy.mercury_crystal": "Mercury Crystal",
   "item.theurgy.mercury_shard": "Mercury Shard",
   "item.theurgy.purified_gold": "Purified Gold",
-  "item.theurgy.sal_ammoniac_crystal": "Sal Ammoniac Crystal"
+  "item.theurgy.sal_ammoniac_crystal": "Sal Ammoniac Crystal",
+  "item.theurgy.sulfur_attuned_divination_rod_abundant": "Divination Rod: Abundant Materials",
+  "item.theurgy.sulfur_attuned_divination_rod_common": "Divination Rod: Common Materials",
+  "item.theurgy.sulfur_attuned_divination_rod_precious": "Divination Rod: Precious Materials",
+  "item.theurgy.sulfur_attuned_divination_rod_rare": "Divination Rod: Rare Materials"
 }

@@ -555,6 +555,13 @@
   ],
   "source": "NeoForge 1.21.x generated c: tag"
  },
+ "c:dyes/purple": {
+  "known": true,
+  "members": [
+   "minecraft:purple_dye"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
  "c:eggs": {
   "known": true,
   "members": [
@@ -1153,6 +1160,21 @@
   ],
   "source": "NeoForge 1.21.x generated c: tag"
  },
+ "c:nuggets/gold": {
+  "known": true,
+  "members": [
+   "minecraft:gold_nugget"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:obsidians": {
+  "known": true,
+  "members": [
+   "minecraft:crying_obsidian",
+   "minecraft:obsidian"
+  ],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
  "c:ores": {
   "known": true,
   "members": [
@@ -1597,6 +1619,13 @@
  "c:raw_materials/zinc": {
   "known": false,
   "members": [],
+  "source": "NeoForge 1.21.x generated c: tag"
+ },
+ "c:rods/blaze": {
+  "known": true,
+  "members": [
+   "minecraft:blaze_rod"
+  ],
   "source": "NeoForge 1.21.x generated c: tag"
  },
  "c:rods/wooden": {
