@@ -730,7 +730,7 @@ what was not:
 | Re-pin to `11cd4438…` + version bump | `[native] horizon = "11cd4438f756aa5ed1fb90802dfde0cf7a9e38be"`, version `0.3.1`. No source change was needed for the new SDK: the tree compiles and its 152 unit tests pass at the pin |
 | The licence file is the ShareAlike text under a CC-BY-4.0 name | Checked against upstream at the carried commit `33b959c9…`: its `LICENSES/CC-BY-4.0.txt` (SHA-256 `5e436ff8…`) is the Attribution-ShareAlike text and its README says CC-BY-SA-4.0. The file is now `LICENSES/CC-BY-SA-4.0.txt` and `LICENSE-CC-BY-SA-4.0`, and every document says CC-BY-SA-4.0 for the Theurgy assets. `LICENSE-CC-BY-4.0` / `LICENSES/CC-BY-4.0.txt` stay as the genuine Attribution text, for the Modonomicon and CodeDefinedGUI sprites only (`LICENSE-NOTICE.md`) |
 | `cargo fmt` + clippy to zero | `cargo fmt` applied (formatting only); 27 clippy findings fixed. `cargo clippy --all-targets --offline -- -D warnings` exits 0 and `cargo fmt --check` is clean. Three `#[allow(clippy::too_many_arguments)]` remain, each with its reason (`engine::machines::tick_machine`, `logistics::transfer_{items,fluids}_filtered`) |
-| Ship the scenario suites and re-run them on the final bytes | **Not done.** The suites (`scenarios/*.mjs`) and their runner belong to the source repository, `ReenkyPig-Studio/theurgy-horizon`, and drive its own build (`tools/native.mjs`); the adapted runner used for the 0.3.0 runs is not in this tree. Nothing was run in the game for 0.3.1, at either pin. `RECEIPT.md` and `README.md` now say so instead of repeating 34/34 |
+| Ship the scenario suites and re-run them on the final bytes | Done: `scenarios/` (33 suites) and their runner (`tools/game.mjs`, `tools/scenarios.sh`) are in the tree, and all 33 passed on a game of `11cd443` built with the 0.3.1 archive (`RECEIPT.md`). Five suites had to be changed first, and one was dropped: see "The scenario suites at 0.3.1" below |
 | `notes.md` in English | The "Gaps (§8)" table is translated; `notes.md` holds no Cyrillic. (`assets/theurgy/lang/ru_ru.json` and the Cyrillic glyph providers of `font/hermetica.json` are content, not prose) |
 | Keep `theurgy:alchemical_salt` | Registered again (`data/theurgy/horizon/item/alchemical_salt.json`, `assets/theurgy/items/alchemical_salt.json`, a name in both languages). Theurgy 1.120.1 has no such item — it has the four typed salts — so it is in no recipe, no tag and not in the creative tab: it exists so a world that holds the published 0.2.x item keeps it |
 
@@ -768,13 +768,46 @@ the commit (LF, the bytes any checkout on Linux or with `autocrlf=false` has), n
 working tree. The 0.3.0 receipt's digest was of a working-tree build, so a clean checkout may
 not reproduce it.
 
+### The scenario suites at 0.3.1
+
+The suites come from the source repository, `ReenkyPig-Studio/theurgy-horizon` (MIT), where they
+drive a game that repository builds itself. Here the game is the launcher's: `horizon-launcher
+native-build` compiles the mod against the prebuilt game of the pin, and `tools/game.mjs` has the
+launcher's Play start it (`THEURGY_LAUNCHER`), because a game of December 2026 refuses to start
+from a folder "not registered by the launcher". `horizon-ctl` then drives the control socket.
+
+The first run at `11cd443` failed five suites. None of the five was a fault of the mod at the new
+pin. Each is recorded here, because a changed test proves less than an unchanged one:
+
+| Suite | What failed | Cause | Change |
+|---|---|---|---|
+| `worldgen` | no `minecraft:deepslate` within 64 blocks after `tp 10 -20 0` | `horizon-ctl tp` at `11cd443` answers ok and leaves the player in place when the target is inside rock (`command tp @s` moves it), so the probes searched around the surface | the step uses the vanilla command. The deepslate ore is then found (793 within 64 blocks at seed 42) |
+| `review-fixes` | "no container there" at the sided distiller | the fixture put a hopper where the distiller's upper half belongs. Since 0.3.0 (`f8dad45`) a half without its partner is removed, as a door's is | the upper half is placed and the hopper stands on it. The upper half answers with the lower half's handlers, which the suite then checks |
+| `render` | `theurgy_probe` answered nothing; then the silhouettes did not match | the suite turns `send_command_feedback` off for the pictures, and `11cd443` honours it for a mod's command. Removing a double-high fixture breaks it with particles and a drop, which got into the background picture. The 0.3.0 references had clouds drifting through the mask and, for the distiller, the floor that 0.3.0 still culled | feedback is on around the probe; drops are removed and particles left to fade; clouds are off; the eleven references were accepted again after looking at each picture |
+| `filter-ui` | the clicks hit nothing | written for the filter screens before 0.3.0 replaced them with CodeDefinedGUI's layout (`0ea7bc2`) | rewritten for that layout: ghost item, deny, respect components, confirm, removal; then a reference item and its first attribute as a rule. The advanced JSON editor it used to type into no longer exists |
+| `recipes` | the catalog did not open | the R key that opened the recipe catalog was removed in 0.3.0 (`f8dad45`): Theurgy has no such key | not shipped. `src/recipe_client.rs` is unreachable code since then |
+
+### The merge of `main`
+
+`main` moved from 0.2.4 to 0.2.16 while this branch stood, with its own machines on Theurgy
+1.78.0 content. The two trees conflict in 905 paths (889 added on both sides). The branch merges
+`main` keeping its own tree in every one of them (`git merge -s ours`), so that the pull request
+applies: merging it replaces `main`'s implementation with this one. What that drops from `main`:
+
+- `src/{accumulation,caloric,digestion,distillation,divination,fermentation,liquefaction,ores,support}.rs`
+  and `main`'s `incubation.rs`, `logistics.rs` and `reformation.rs`. This branch has these
+  subsystems in its own modules.
+- `main`'s single-block machines. Here the apparatus is double-high (`half=lower|upper`), as in
+  Theurgy 1.120.1.
+- 35 flat `data/theurgy/recipe/*.json` and six `data/minecraft/tags/item/*.json` of `main`. The
+  same recipes are under `recipe/crafting/` here, and the six tags restate vanilla ones.
+- `data/theurgy/neoforge/biome_modifier/add_sal_ammoniac_ore.json` (the ore is declared through
+  `declare_biome_modifier` here) and `main`'s `tools/` generators for its 1.78.0 data.
+
+A world saved with 0.2.x holds single-block machines and 1.78.0 items. Apart from keeping
+`theurgy:alchemical_salt`, nothing was done to carry such a world over, and none was loaded.
+
 ### Not addressed
 
-- `main` moved from 0.2.4 to 0.2.16 while this branch stood: it now has its own distillation,
-  liquefaction, fermentation, digestion, incubation, reformation, accumulation, caloric,
-  logistics, ores and divination, on Theurgy 1.78.0 content. A merge of `main` into this branch
-  conflicts in 905 paths (889 add/add). That is a choice between two implementations, for the
-  repository's owner, and this branch does not make it: it stays the 1.120.1 line, whether it
-  lands as `theurgy` 0.3.x or under another id.
-- The double-high apparatus of 1.120.1 (`half=lower|upper`) is kept; `main`'s single-block
-  machines are the 1.78.0 shape.
+- Worlds saved with `main`'s 0.2.x (above).
+- `src/recipe_client.rs`, unreachable since 0.3.0, is still in the tree.

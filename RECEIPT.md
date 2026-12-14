@@ -4,14 +4,15 @@
 |---|---|
 | version | `0.3.1` |
 | file | `theurgy.hmod` |
-| bytes | 5,727,455 |
-| sha256 | `fa6c05270ad73883c8d85df82a854dc01cd4e5cdf4b098ad544373cd514b76e1` |
-| source | commit `99c13dfa686dca952f20ab06e710d22780637b27` of branch `full-port`, as `git archive` gives it (LF line ends) — not a working tree |
+| bytes | 5,727,831 |
+| sha256 | `e48690a510453432a6919e1df6670b8b1748d374a1fa461fc9b329d1181a7a20` |
+| source | commit `ed1d605a4502a24a8a804efe069c019b618a334a` of branch `full-port`, as `git archive` gives it (LF line ends) — not a working tree |
 | game | 26.3 |
 | horizon | `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be` |
 | horizon-mixins | `e59da9094f0c2fdda6c627fe9eff22dec6a906f0` |
 
-This file is not part of the archive, so the commit that adds this receipt builds the same bytes.
+Neither this file, `notes.md`, `scenarios/` nor `tools/` is part of the archive, so the later commits of the
+branch (this receipt, the merge of `main`) build the same bytes.
 
 ## Verification of these exact bytes
 
@@ -26,21 +27,52 @@ and a `cargo-horizon-mod` built from `horizon-rust/horizon` at `11cd4438…` (wh
 | `cargo clippy --all-targets --offline -- -D warnings` (clippy 0.1.99) | exit 0, no warnings |
 | `cargo fmt --check` (rustfmt 1.10.0) | clean, exit 0 |
 | `rm -f Cargo.lock && cargo horizon-mod build`, twice | byte-identical (`cmp`) |
-| `cargo horizon-mod check theurgy.hmod` | `theurgy 0.3.1 (native-mod, format native-1/11cd4438…/e59da909…, for 26.3)`, 5727455 bytes, the SHA-256 above, exit 0 |
+| `cargo horizon-mod check theurgy.hmod` | `theurgy 0.3.1 (native-mod, format native-1/11cd4438…/e59da909…, for 26.3)`, 5727831 bytes, the SHA-256 above, exit 0 |
 | `cargo horizon-mod fits theurgy.hmod --build 11cd4438f756aa5ed1fb90802dfde0cf7a9e38be` | `11cd443  made for`, exit 0 |
+
+## In the game, on these bytes
+
+Run on 2026-12-14 on a Horizon game of the pinned build with this archive compiled in:
+
+- the game: `nightly-2026-12-06-11cd443` from Horizon's mirror (`horizon-windows-x64.zip`, SHA-256
+  `1a0dd54a0746cdd0a5495f98ce4a5249e8b25e6e3fe67228a18b2ea8ae8cbde8`, as its `SHA256SUMS` lists);
+- the mod: the archive above, unpacked, built with `horizon-launcher native-build` (launcher 0.2.109,
+  route `prebuilt-api`, Rust 1.99.1) into `native-11cd443-c852c08cd85b`; its `native-mods.json` names
+  `theurgy 0.3.1` on `11cd4438…` and `horizon_theurgy.dll` SHA-256
+  `e5e209fa719e4b93909b6638e371a9cdcb11239e9999ec086280e5bfbc82b822`;
+- started by the launcher's Play (integrated server, Windows x64) and driven with that build's
+  `horizon-ctl`: `tools/scenarios.sh`, every suite in a fresh game home.
+
+**33 of 33 suites passed** in one run. The number after a suite is its count of recorded observations.
+
+| | Suites |
+|---|---|
+| No window (`--headless`), 23 | `all` 70, `interactions` 39, `fluids` 81, `vat-interactions` 83, `reformation` 131, `flux` 33, `incubation-chaos` 7, `items` 16, `tools` 35, `divination` 28, `logistics` 32, `logistics-advanced` 116, `wire-graph` 65, `filters` 24, `filter-matching` 144, `standard-attributes` 295, `special-attributes` 95, `attribute-filters` 91, `content-rules` 16, `worldgen` 16, `config-attunement` 10, `persistence` 30, `review-fixes` 130 |
+| Window and GPU, 10 | `render` 220, `wire-render` 21, `sal-fluid` 23, `book` 65, `filter-ui` 46, `wand` 45, `tooltips` 20, `client` 15, `client-features` 37, `item-icons` 13 |
+
+What this run is not:
+
+- The suites are not those of the 0.3.0 receipt unchanged. Four were changed to get here
+  (`worldgen`, `review-fixes`, `render`, `filter-ui`) and one was dropped (`recipes`, with the R-key
+  recipe catalog it tested, which 0.3.0 removed; the 0.3.0 receipt counted it). The failures, their
+  causes and the changes are in `notes.md`, "The scenario suites at 0.3.1".
+- `render`'s eleven silhouette references were accepted again in this work, from pictures of this
+  same mod, after looking at each. The suite then passed on a fresh game against them. That shows
+  the pictures are stable and are what was looked at; it is no longer a comparison with the 0.3.0
+  pictures.
+- Before those changes the first runs at this pin failed in `worldgen`, `review-fixes`, `render`,
+  `filter-ui` and `recipes`. Ten more suites failed once because the disk filled up, and passed
+  when run again.
 
 ## Not verified
 
-- **Nothing was run in the game for 0.3.1.** The mod was not loaded in a Horizon build at
-  `11cd443`, and no scenario suite was run on these bytes. Compiling, unit tests, `check` and
-  `fits` do not show that the mod behaves in the game at this pin.
-- The 34 in-game scenarios named in the 0.3.0 receipt below were run on an earlier 0.3.0 build at
-  Horizon `0a875da`. Their suites (`scenarios/*.mjs`) are in the source repository,
-  `ReenkyPig-Studio/theurgy-horizon`, not in this tree, so that result cannot be reproduced from
-  this repository and is kept below only as history.
-- `theurgy:alchemical_salt` (added back in 0.3.1) was not looked at in the game: its declaration
-  follows the four typed salts'.
-- Java-server `differential-*.mjs` suites: not run, as before.
+- `theurgy:alchemical_salt` (added back in 0.3.1) was not looked at in the game: no suite names it,
+  and its declaration follows the four typed salts'.
+- The `/theurgy` commands, which the 0.3.0 receipt lists beside its suites, were not run on their
+  own; the suites use `theurgy_probe` throughout.
+- Java-server `differential-*.mjs` suites: not run and not shipped (they need a NeoForge server).
+- A dedicated server, a second player, Linux and macOS: not run.
+- Everything listed under "Not checked in game" in the 0.3.0 receipt below is still not checked.
 
 ## History: the 0.3.0 receipt (Horizon `0a875da`), kept as written
 
