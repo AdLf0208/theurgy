@@ -1243,7 +1243,7 @@ pub fn finish_using(host_ref: &mut dyn ServerHost, event: &mut LivingEntityUseIt
         if result_stack.count() > 1 {
             let left = result_stack.count() - 1;
             let _ = result_stack.set_count(left);
-            let _ = result_stack.clear_damage();
+            result_stack.clear_damage();
             *event.result = Some(result_stack);
         } else {
             *event.result = None;
@@ -1282,7 +1282,7 @@ pub fn finish_using(host_ref: &mut dyn ServerHost, event: &mut LivingEntityUseIt
         let _ = player.set_item_cooldown(host_ref, &group, duration);
         if !player.is_creative(&*host_ref).unwrap_or(false) {
             let next_dmg = result_stack.damage().saturating_add(1);
-            let _ = result_stack.set_damage(next_dmg);
+            result_stack.set_damage(next_dmg);
         }
     }
     *event.result = Some(result_stack);
@@ -1452,7 +1452,7 @@ fn wand_use_on(
         1 if connector => {
             if let Some(be) = host_ref.block_entity(level, pos) {
                 let mut nbt = be.data(&*host_ref).unwrap_or_default();
-                let current = nbt.get(&"enabled".into()).is_none() || host::bool(&nbt, "enabled");
+                let current = !nbt.contains_key(&"enabled".into()) || host::bool(&nbt, "enabled");
                 nbt.insert("enabled".into(), Tag::Byte(i8::from(!current)));
                 let _ = be.merge_data(host_ref, nbt);
                 host_ref.block_entity_sync(pos);

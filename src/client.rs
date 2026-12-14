@@ -67,7 +67,9 @@ static SELECTION_TO_CLIENT: OnceLock<ToClient<SelectionPayload>> = OnceLock::new
 fn selection_outlines(payload: &SelectionPayload) -> Vec<([f64; 6], u32)> {
     payload
         .boxes
-        .chunks_exact(6)
+        .as_chunks::<6>()
+        .0
+        .iter()
         .zip(&payload.colors)
         .map(|(b, color)| (std::array::from_fn(|i| b[i]), *color as u32 & 0x00FF_FFFF))
         .collect()
@@ -395,7 +397,7 @@ enum BookOp {
         argb: u32,
     },
     Text {
-        text: Text,
+        text: Box<Text>,
         at: [f32; 2],
         shadow: bool,
         /// The glyphs' own scale about `at` (`scale_since`).
@@ -487,7 +489,7 @@ impl BookCanvas<'_> {
                     shadow,
                     scale,
                 } => {
-                    let _ = draw.gui_paint(&book_text_draws(text, at, shadow, scale));
+                    let _ = draw.gui_paint(&book_text_draws(*text, at, shadow, scale));
                 }
                 BookOp::PushClip(rect) => {
                     let _ = draw.push_clip(rect);
@@ -536,7 +538,7 @@ impl book::Canvas for BookCanvas<'_> {
 
     fn text(&mut self, runs: &[book::Run], at: [f32; 2], shadow: bool) {
         self.ops.push(BookOp::Text {
-            text: book_text(runs),
+            text: Box::new(book_text(runs)),
             at,
             shadow,
             scale: 1.0,

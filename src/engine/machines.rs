@@ -35,6 +35,7 @@ pub struct ProcessResult {
 
 /// Atomic item/fluid machine tick, following CraftingBehaviour.tickServer.
 /// No item or fluid is committed if any extraction/output check fails.
+#[allow(clippy::too_many_arguments)] // mirrors upstream's tick: the machine's whole state, by part
 pub fn tick_machine<F>(
     kind: &str,
     state: &mut Crafting,

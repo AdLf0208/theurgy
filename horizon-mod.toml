@@ -1,11 +1,12 @@
 # Theurgy for Horizon — full SDK package (mod API 0.2).
 #
 # Ported from Theurgy 1.120.1 (klikli-dev/theurgy, release/v26.3-1.120.1):
-# the Rust code is MIT, the carried upstream assets are CC-BY-4.0 (see LICENSES/,
-# REUSE.toml, LICENSE-NOTICE.md and THIRD_PARTY_NOTICES.md).
+# the Rust code is MIT, the carried Theurgy assets are CC-BY-SA-4.0 — the licence text
+# upstream ships at that tag is the Attribution-ShareAlike one, whatever its file name says
+# (see LICENSES/, LICENSE-NOTICE.md and THIRD_PARTY_NOTICES.md).
 id = "theurgy"
 name = "Theurgy"
-version = "0.3.0"
+version = "0.3.1"
 description = "Classical alchemy: replicate and transmute matter — calcination, distillation, liquefaction, fermentation, digestion, incubation, reformation, mercury flux, logistics, divination tools and the Hermetica."
 authors = ["klikli-dev (upstream)", "Theurgy Horizon contributors"]
 api = "0.2"
@@ -14,5 +15,5 @@ capabilities = ["registries"]
 
 [native]
 game = "26.3"
-horizon = "0a875da91dbb0fdcb7ba8c42c11341aa229af51a"
+horizon = "11cd4438f756aa5ed1fb90802dfde0cf7a9e38be"
 mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"

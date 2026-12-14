@@ -461,7 +461,7 @@ pub fn stack_from_template(host_ref: &dyn Host, tag: &Tag) -> Option<ItemStack> 
         if let Some(Tag::Int(dmg)) = components.get(&"minecraft:damage".into())
             && *dmg > 0
         {
-            let _ = stack.set_damage(*dmg as u32);
+            stack.set_damage(*dmg as u32);
         }
         let mut patch = Compound::new();
         for (k, v) in components {

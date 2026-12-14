@@ -1,10 +1,10 @@
-# Provenance & Architecture Findings — Theurgy 0.3.0
+# Provenance & Architecture Findings — Theurgy 0.3.1
 
 ## Upstream source
 
 - **Original mod**: `klikli-dev/theurgy`, tag `release/v26.3-1.120.1` (commit `33b959c9ed0da1de2aff649e9728c1a03470b1bd`), Minecraft Java 26.3 NeoForge.
 - **Port source repository**: `ReenkyPig-Studio/theurgy-horizon` (branch `horizon/26.3`, originally built against Horizon `fdc87ae…` in the legacy `.hnmod` / `horizon-mixin.toml` format).
-- **Target SDK package**: `AdLf0208/theurgy`, flat SDK layout (`api = "0.2"`), pinned to Horizon `0a875da91dbb0fdcb7ba8c42c11341aa229af51a` and mixins `e59da9094f0c2fdda6c627fe9eff22dec6a906f0`.
+- **Target SDK package**: `AdLf0208/theurgy`, flat SDK layout (`api = "0.2"`), pinned to Horizon `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be` and mixins `e59da9094f0c2fdda6c627fe9eff22dec6a906f0`.
 
 ## Key architectural upgrades in the SDK port
 

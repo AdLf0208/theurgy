@@ -645,11 +645,11 @@ Plus pure engine core: `native/theurgy/engine/src/*.rs` → `src/engine/{mod,cra
 
 ### Gaps (§8)
 
-| Подсистема | Чего нет в API | Что сделано взамен | Hook request (да/нет) |
+| Subsystem | Missing from the API | Done instead | Hook request (yes/no) |
 |---|---|---|---|
-| `portal.rs` (`logistics_nexus` Portal bone) | `BlockEntityDrawContext` не имеет метода для `END_PORTAL_LAYER` (`rendertype_end_portal`) квадов | На грани кости `Portal` рисуется тёмный квад `block/obsidian` с тинтом `0x201040` (`src/render.rs`; прошёл `render.mjs` IoU ≥ 0.85) | да (опциональный `BlockEntityDrawContext::end_portal_quad`) |
-| `book.rs` (`scale_since` для текста) | `DrawContext` / `GuiDraw` не имеет произвольной 2D-матрицы масштабирования для произвольных `DrawContext` вызовов | Позиции и размеры спрайтов/предметов/заливок масштабируются в `BookCanvas::scale_since`; текст сохраняет масштабированную позицию (`book.mjs` 65/65 PASS) | нет (косметично) |
-| Lint-утилиты / Java differential | В bundled toolchain нет `cargo-clippy`/`rustfmt`; отдельный Java NeoForge сервер для `differential-*.mjs` не поднимался | Проверено `RUSTFLAGS="-D warnings" cargo test --all-targets --offline`, сборка release без предупреждений, `build`/`check`/`fits` и все 34 живых игровых сценария | нет (ограничение локального окружения) |
+| `portal.rs` (`logistics_nexus` Portal bone) | `BlockEntityDrawContext` has no method for `END_PORTAL_LAYER` (`rendertype_end_portal`) quads | A dark `block/obsidian` quad tinted `0x201040` is drawn on the `Portal` bone's face (`src/render.rs`; passed `render.mjs` at IoU ≥ 0.85) | yes (an optional `BlockEntityDrawContext::end_portal_quad`) |
+| `book.rs` (`scale_since` for text) | `DrawContext` / `GuiDraw` has no arbitrary 2D scaling matrix for arbitrary `DrawContext` calls | Positions and sizes of sprites, items and fills are scaled in `BookCanvas::scale_since`; text keeps its scaled position (`book.mjs` 65/65 PASS) | no (cosmetic) |
+| Lint tools / Java differential | The launcher's bundled toolchain has no `cargo-clippy` or `rustfmt`; no separate Java NeoForge server was started for `differential-*.mjs` | Checked with `RUSTFLAGS="-D warnings" cargo test --all-targets --offline`, a release build with no warnings, `build`/`check`/`fits` and all 34 live in-game scenarios. Since 0.3.1 clippy and rustfmt are run from a separate Rust 1.99.1 install and are clean (see "0.3.1" below) | no (a limit of the local environment) |
 
 ### In-game bugs caught and fixed during live verification on Horizon `0a875da`
 
@@ -719,3 +719,62 @@ of the `prebuilt-api` route. Staging the package with the launcher's generated
 with that call, and replacing `horizon_theurgy.dll` plus `horizon-native-mods/theurgy/{assets,data}`
 in a copy of the installed `native-0a875da-*` version (and the library's sha256 in its
 `native-mods.json`) gives a game with the working tree in about 15 seconds.
+
+## 0.3.1 — answers to the PR #1 review (2026-12-14)
+
+The review of `AdLf0208/theurgy#1` (2026-12-10) listed six things. What was done for each, and
+what was not:
+
+| Review item | Done |
+|---|---|
+| Re-pin to `11cd4438…` + version bump | `[native] horizon = "11cd4438f756aa5ed1fb90802dfde0cf7a9e38be"`, version `0.3.1`. No source change was needed for the new SDK: the tree compiles and its 152 unit tests pass at the pin |
+| The licence file is the ShareAlike text under a CC-BY-4.0 name | Checked against upstream at the carried commit `33b959c9…`: its `LICENSES/CC-BY-4.0.txt` (SHA-256 `5e436ff8…`) is the Attribution-ShareAlike text and its README says CC-BY-SA-4.0. The file is now `LICENSES/CC-BY-SA-4.0.txt` and `LICENSE-CC-BY-SA-4.0`, and every document says CC-BY-SA-4.0 for the Theurgy assets. `LICENSE-CC-BY-4.0` / `LICENSES/CC-BY-4.0.txt` stay as the genuine Attribution text, for the Modonomicon and CodeDefinedGUI sprites only (`LICENSE-NOTICE.md`) |
+| `cargo fmt` + clippy to zero | `cargo fmt` applied (formatting only); 27 clippy findings fixed. `cargo clippy --all-targets --offline -- -D warnings` exits 0 and `cargo fmt --check` is clean. Three `#[allow(clippy::too_many_arguments)]` remain, each with its reason (`engine::machines::tick_machine`, `logistics::transfer_{items,fluids}_filtered`) |
+| Ship the scenario suites and re-run them on the final bytes | **Not done.** The suites (`scenarios/*.mjs`) and their runner belong to the source repository, `ReenkyPig-Studio/theurgy-horizon`, and drive its own build (`tools/native.mjs`); the adapted runner used for the 0.3.0 runs is not in this tree. Nothing was run in the game for 0.3.1, at either pin. `RECEIPT.md` and `README.md` now say so instead of repeating 34/34 |
+| `notes.md` in English | The "Gaps (§8)" table is translated; `notes.md` holds no Cyrillic. (`assets/theurgy/lang/ru_ru.json` and the Cyrillic glyph providers of `font/hermetica.json` are content, not prose) |
+| Keep `theurgy:alchemical_salt` | Registered again (`data/theurgy/horizon/item/alchemical_salt.json`, `assets/theurgy/items/alchemical_salt.json`, a name in both languages). Theurgy 1.120.1 has no such item — it has the four typed salts — so it is in no recipe, no tag and not in the creative tab: it exists so a world that holds the published 0.2.x item keeps it |
+
+### Clippy fixes that are more than a rewrite of the same expression
+
+- `client.rs`: `BookOp::Text` boxes its `Text` (`large_enum_variant`: 429 bytes against 60).
+- `hud.rs`: a tank's capacity is passed as the `i32` it already is (the `i32::try_from` was a
+  no-op at this SDK).
+- `book.rs`, `machines.rs`, `reformation.rs`, `render.rs`: type aliases (`Measure`, `VatSignals`,
+  `Selection`, `AnimationTracks`, `Trails`) for `type_complexity`.
+
+### Where the SDK for `11cd4438…` comes from
+
+On 2026-12-14 `https://github.com/horizon-rust/horizon/releases/download/sdk-11cd4438…/SHA256SUMS`
+answers **404**, and the release list has no `sdk-11cd4438…` (it has `sdk-7ec3f5b4…`,
+`sdk-f1bb66f3…`, `sdk-0a875da9…` and older — the `0a875da` SDK answers 200 again). Horizon's
+mirror serves it: `HORIZON_SDK_BASE=https://dl.playhorizon.dev`. The mirror's SDK is signed with
+the second release key (`crates/horizon-release-sign/release-keys.txt`, added 2026-12-06), so a
+`cargo-horizon-mod` older than that refuses it ("signature doesn't match Horizon's release
+key"); the one used here was built from `horizon-rust/horizon` at `11cd4438…` itself
+(`cargo build --locked --release -p cargo-horizon-mod`). No signature check was bypassed.
+
+### Toolchain
+
+The launcher's Rust 1.99.1 has no clippy or rustfmt. A separate rustup install of the same
+`1.99.1-x86_64-pc-windows-gnu` with the `clippy` and `rustfmt` components ran the lints
+(`clippy 0.1.99`, `rustfmt 1.10.0-stable`).
+
+### The archive is built from the commit's bytes
+
+The working tree this port is developed in is a Windows checkout with `core.autocrlf=true`:
+2,558 of its text files have CRLF line ends where the commit has LF, and `cargo horizon-mod
+build` packs the files as they lie. The 0.3.1 archive is therefore built from `git archive` of
+the commit (LF, the bytes any checkout on Linux or with `autocrlf=false` has), not from that
+working tree. The 0.3.0 receipt's digest was of a working-tree build, so a clean checkout may
+not reproduce it.
+
+### Not addressed
+
+- `main` moved from 0.2.4 to 0.2.16 while this branch stood: it now has its own distillation,
+  liquefaction, fermentation, digestion, incubation, reformation, accumulation, caloric,
+  logistics, ores and divination, on Theurgy 1.78.0 content. A merge of `main` into this branch
+  conflicts in 905 paths (889 add/add). That is a choice between two implementations, for the
+  repository's owner, and this branch does not make it: it stays the 1.120.1 line, whether it
+  lands as `theurgy` 0.3.x or under another id.
+- The double-high apparatus of 1.120.1 (`half=lower|upper`) is kept; `main`'s single-block
+  machines are the 1.78.0 shape.

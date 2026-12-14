@@ -154,8 +154,7 @@ pub fn snapshot_of(block: &str, pos: [i32; 3], nbt: &Compound, data: &[i32]) -> 
         out.flux = vec![amount.clamp(0, capacity), capacity];
     }
     if let Some(tanks) = registry::fluids(block) {
-        for (index, capacity) in tanks.tanks.iter().enumerate() {
-            let capacity = i32::try_from(*capacity).unwrap_or(i32::MAX);
+        for (index, &capacity) in tanks.tanks.iter().enumerate() {
             let tank = host::tank_from_nbt(nbt, index, capacity);
             out.fluids.push(tank.fluid.unwrap_or_default());
             out.amounts.push(tank.amount);
@@ -289,9 +288,9 @@ pub fn fill(template: &str, values: &[(String, u32)], base: u32) -> Line {
         literal.push_str(&rest[..at]);
         let after = &rest[at + 1..];
         let digits = after.bytes().take_while(u8::is_ascii_digit).count();
-        let (index, skip) = if after.starts_with('%') {
+        let (index, skip) = if let Some(escaped) = after.strip_prefix('%') {
             literal.push('%');
-            rest = &after[1..];
+            rest = escaped;
             continue;
         } else if after.starts_with('s') {
             next += 1;

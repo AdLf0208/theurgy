@@ -232,13 +232,13 @@ impl<'a> TickHarness<'a> {
         // input_changed(time) only after find_recipe succeeds; mirror it exactly so
         // the two paths cannot drift.
         let expected_time = selected.map(|r| r.time.max(0));
-        if let Some(time) = expected_time {
-            if self.state.total_time != time {
-                counters.total_time_lookups += 1;
-                counters.recipe_scans += recipes.len() as u64;
-                self.state.input_changed(time);
-                counters.state_resets += 1;
-            }
+        if let Some(time) = expected_time
+            && self.state.total_time != time
+        {
+            counters.total_time_lookups += 1;
+            counters.recipe_scans += recipes.len() as u64;
+            self.state.input_changed(time);
+            counters.state_resets += 1;
         }
         // canCraft(recipe) reuses that holder; it is a pure simulated insert.
         let can_craft = selected.is_some_and(|r| self.can_craft(r));
@@ -261,11 +261,11 @@ impl<'a> TickHarness<'a> {
             counters.total_time_lookups += 1;
             counters.recipe_scans += recipes.len() as u64;
             // craft(pRecipe): one host plan build, then the atomic commit.
-            if let Some(recipe) = selected {
-                if let Some(plan) = plan_for(kind, recipe) {
-                    counters.plan_calls += 1;
-                    buffer.write(&plan.inputs);
-                }
+            if let Some(recipe) = selected
+                && let Some(plan) = plan_for(kind, recipe)
+            {
+                counters.plan_calls += 1;
+                buffer.write(&plan.inputs);
             }
             counters.commits += 1;
             crafted_now = commit_selected(self, selected);
@@ -827,8 +827,7 @@ mod tests {
         );
         assert_eq!(m.counters.recipe_scans, m.counters.all_lookups() * rows);
         assert_eq!(
-            m.counters.lookups,
-            m.ticks - 0,
+            m.counters.lookups, m.ticks,
             "getRecipe runs once per tick only"
         );
         assert_eq!(

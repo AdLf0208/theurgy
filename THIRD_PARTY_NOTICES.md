@@ -4,8 +4,8 @@
 
 - Upstream: `klikli-dev/theurgy`, `release/v26.3-1.120.1`, commit `33b959c9ed0da1de2aff649e9728c1a03470b1bd`.
 - Code and assets retain the upstream `LICENSES/` directory and `REUSE.toml` in the generated content addon.
-- GeckoLib models, animations, book pages, translations and other assets retain their original attribution; CC-BY-4.0 assets are not relicensed.
-- `data/theurgy/hermetica.json` derives from the Theurgy Hermetica book data (CC-BY-4.0, © klikli-dev); its page images are Theurgy's own `assets/theurgy/textures/gui/book/*.png`.
+- GeckoLib models, animations, book pages, translations and other assets retain their original attribution; Theurgy's assets stay under the licence upstream ships for them, CC-BY-SA-4.0 (`LICENSE-NOTICE.md`), and are not relicensed.
+- `data/theurgy/hermetica.json` derives from the Theurgy Hermetica book data (CC-BY-SA-4.0, © klikli-dev); its page images are Theurgy's own `assets/theurgy/textures/gui/book/*.png`.
 
 ## Modonomicon 2.19.0
 

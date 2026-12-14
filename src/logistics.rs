@@ -197,11 +197,7 @@ pub fn leaf_nodes_of(
         .collect()
 }
 
-pub fn insert_targets<'a>(
-    nodes: &'a [LeafNode],
-    extractor: Pos,
-    kind: CapabilityKind,
-) -> Vec<&'a LeafNode> {
+pub fn insert_targets(nodes: &[LeafNode], extractor: Pos, kind: CapabilityKind) -> Vec<&LeafNode> {
     nodes
         .iter()
         .filter(|n| n.kind == kind && n.mode == LeafNodeMode::Insert && n.pos != extractor)
@@ -781,6 +777,7 @@ fn connected_probes(dim: &str, nexus_id: Option<&str>, wired: &[Pos]) -> Vec<Pos
 }
 
 /// Transactional filtered item transfer via `ITEMS` capability + `move_resources`.
+#[allow(clippy::too_many_arguments)] // both endpoints with their sides and filters
 fn transfer_items_filtered(
     host_ref: &mut dyn ServerHost,
     level: LevelRef,
@@ -839,6 +836,7 @@ fn transfer_items_filtered(
 }
 
 /// Transactional filtered fluid transfer via `FLUIDS` capability + `move_resources`.
+#[allow(clippy::too_many_arguments)] // both endpoints with their sides and filters
 fn transfer_fluids_filtered(
     host_ref: &mut dyn ServerHost,
     level: LevelRef,

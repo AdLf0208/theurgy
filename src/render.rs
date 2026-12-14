@@ -630,7 +630,9 @@ struct AnimationTrack {
     last_seen: f32,
 }
 
-static ANIMATION_TRACKS: LazyLock<Mutex<HashMap<(String, [i32; 3]), AnimationTrack>>> =
+/// Animation tracks by dimension and block position.
+type AnimationTracks = HashMap<(String, [i32; 3]), AnimationTrack>;
+static ANIMATION_TRACKS: LazyLock<Mutex<AnimationTracks>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 fn animation_id_at(
@@ -1537,11 +1539,13 @@ pub fn trail_glows(
         .collect()
 }
 
+/// Trails by emitter position: the game time they were submitted at, and their glows.
+type Trails = HashMap<[i32; 3], (i64, Vec<Glow>)>;
+
 /// The trails of the emitters in view, by emitter position, with the game time they were
 /// submitted at. A block entity's draw context has only lit, textured geometry; the glows are
 /// drawn from here as unlit blended world geometry (`draw_trails`).
-static TRAILS: LazyLock<Mutex<HashMap<[i32; 3], (i64, Vec<Glow>)>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
+static TRAILS: LazyLock<Mutex<Trails>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// The four corners of a square of half side `half` around `center` that faces `camera`:
 /// upright, or stood on a corner when `diamond`.

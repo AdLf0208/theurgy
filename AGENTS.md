@@ -1,7 +1,7 @@
 # Working on this Horizon mod (SDK layout, mod API 0.2)
 
 This is one flat `.hmod` SDK package: `horizon-mod.toml` is the only manifest and
-identity (`id = "theurgy"`, `version = "0.3.0"`, `api = "0.2"`, `[native]` pins).
+identity (`id = "theurgy"`, `version = "0.3.1"`, `api = "0.2"`, `[native]` pins).
 `Cargo.toml` depends only on `horizon-mod-api` from `.horizon/sdk/` (gitignored,
 never packed); `mod_api::serde_json` is re-exported directly by `horizon-mod-api`.
 

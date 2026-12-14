@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! Sal ammoniac fluid registration, model hook, accumulator and tank ticks.
 //!
-//! Horizon 0a875da natively simulates and meshes world fluids declared in
+//! Horizon natively simulates and meshes world fluids declared in
 //! `data/theurgy/horizon/fluid/sal_ammoniac.json` + `register_fluid_models`,
 //! so no water-conversion hack or mesher mixin is required.
 

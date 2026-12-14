@@ -330,9 +330,7 @@ pub fn interact_with_item(
             continue;
         }
 
-        let Some(player) = host_ref.player(player_id) else {
-            return None;
-        };
+        let player = host_ref.player(player_id)?;
         let player_slot = match hand {
             Hand::Main => player.selected_slot(&*host_ref).unwrap_or(0) as u32,
             Hand::Off => 40,

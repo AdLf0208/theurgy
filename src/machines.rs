@@ -39,9 +39,11 @@ struct VatSignal {
     analog: i32,
 }
 
-static VAT_SIGNALS: OnceLock<RwLock<HashMap<(String, [i32; 3]), VatSignal>>> = OnceLock::new();
+/// Vat signals by dimension and block position.
+type VatSignals = HashMap<(String, [i32; 3]), VatSignal>;
+static VAT_SIGNALS: OnceLock<RwLock<VatSignals>> = OnceLock::new();
 
-fn vat_signals() -> &'static RwLock<HashMap<(String, [i32; 3]), VatSignal>> {
+fn vat_signals() -> &'static RwLock<VatSignals> {
     VAT_SIGNALS.get_or_init(|| RwLock::new(HashMap::new()))
 }
 
@@ -295,10 +297,9 @@ fn plan_for(
     let result = recipe.json.get("result")?;
     let id = if let Some(s) = result.get("id").and_then(Value::as_str) {
         s.to_owned()
-    } else if let Some(s) = result.as_str() {
-        s.to_owned()
     } else {
-        return None;
+        let s = result.as_str()?;
+        s.to_owned()
     };
     let count = result.get("count").and_then(Value::as_u64).unwrap_or(1) as u32;
     if count == 0 {
@@ -601,16 +602,17 @@ pub fn tick(
     ]);
 
     if !is_heat_consumer(kind) {
-        if !fields.nbt.contains_key(&"randomSlowTickOffset".into()) {
-            let offset = (pos[0]
-                .wrapping_mul(31)
-                .wrapping_add(pos[1].wrapping_mul(17))
-                .wrapping_add(pos[2]))
-            .rem_euclid(20);
-            fields
-                .nbt
-                .insert("randomSlowTickOffset".into(), Tag::Int(offset));
-        }
+        fields
+            .nbt
+            .entry("randomSlowTickOffset".into())
+            .or_insert_with(|| {
+                let offset = (pos[0]
+                    .wrapping_mul(31)
+                    .wrapping_add(pos[1].wrapping_mul(17))
+                    .wrapping_add(pos[2]))
+                .rem_euclid(20);
+                Tag::Int(offset)
+            });
         let offset = host::int(&fields.nbt, "randomSlowTickOffset", 0);
         let now = level.game_time(&*host_ref).unwrap_or(0);
         let redstone_signal = level.best_neighbor_signal(&*host_ref, pos).unwrap_or(0);

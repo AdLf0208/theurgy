@@ -729,13 +729,12 @@ fn rich(s: &str, rgb: u32) -> Vec<Run> {
     styled(&spans, rgb, false)
 }
 
+/// Measures a run of formatted pieces, in the page's own units.
+type Measure<'a> = dyn Fn(&[(String, Fmt)]) -> f32 + 'a;
+
 /// Cuts a word wider than a whole line into pieces that fit (`avail` wide each), by character:
 /// a URL has no space to wrap at, and would otherwise run past the page's edge.
-fn cut_word(
-    word: &[(String, Fmt)],
-    avail: f32,
-    measure: &dyn Fn(&[(String, Fmt)]) -> f32,
-) -> Vec<Vec<(String, Fmt)>> {
+fn cut_word(word: &[(String, Fmt)], avail: f32, measure: &Measure<'_>) -> Vec<Vec<(String, Fmt)>> {
     let mut pieces: Vec<Vec<(String, Fmt)>> = Vec::new();
     let mut current: Vec<(String, Fmt)> = Vec::new();
     for (text, f) in word {
@@ -2644,11 +2643,11 @@ fn click_entry(ui: &mut BookUi, w: f32, h: f32, mouse: [f32; 2], button: i32) {
     } else if button == 0 && inside(mouse, next) {
         flip(ui, false);
     } else if button == 0 {
-        for side in 0..2 {
+        for (side, page_x) in PAGE_X.iter().enumerate() {
             let count = pages(ui)
                 .get(ui.spread + side)
                 .map_or(0, |p| images(p).len());
-            let [bp, bn] = image_buttons([o[0] + PAGE_X[side], o[1] + PAGE_TOP]);
+            let [bp, bn] = image_buttons([o[0] + page_x, o[1] + PAGE_TOP]);
             if count > 1 && inside(mouse, bp) && ui.image[side] > 0 {
                 ui.image[side] -= 1;
             } else if count > 1 && inside(mouse, bn) && ui.image[side] + 1 < count {
@@ -2924,7 +2923,7 @@ mod tests {
     // The text column stays clear of the spine's ornament and the page's outer border.
     #[test]
     fn page_text_keeps_clear_of_the_page_art() {
-        assert!(PAGE_W - BODY_MARGIN <= 116.0);
+        const { assert!(PAGE_W - BODY_MARGIN <= 116.0) };
         assert_eq!(TITLE_WIDTH, PAGE_W - BODY_MARGIN);
     }
 

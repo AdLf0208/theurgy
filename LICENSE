@@ -22,6 +22,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 This file covers the port's **code** (the Rust rewrite). The carried upstream
-**assets** (models, textures, lang, data) are CC-BY-4.0 — see
-`LICENSE-CC-BY-4.0` and the allocation table in `LICENSE-NOTICE.md`.
+**assets** (models, textures, lang, data) are CC-BY-SA-4.0 — see
+`LICENSE-CC-BY-SA-4.0` and the allocation table in `LICENSE-NOTICE.md`.
 Port to Horizon by AdLf0208. Original: https://github.com/klikli-dev/theurgy

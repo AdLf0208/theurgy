@@ -1,0 +1,8 @@
+{
+  "template": "minecraft:diamond",
+  "components": {
+    "minecraft:item_name": {
+      "translate": "item.theurgy.alchemical_salt"
+    }
+  }
+}

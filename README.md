@@ -1,10 +1,10 @@
-# Theurgy — Horizon SDK port (`0.3.0`)
+# Theurgy — Horizon SDK port (`0.3.1`)
 
-Full native Horizon SDK port (`api = "0.2"`, Minecraft 26.3, pinned Horizon `0a875da91dbb0fdcb7ba8c42c11341aa229af51a`) of **Theurgy 1.120.1** (`klikli-dev/theurgy`, `release/v26.3-1.120.1`).
+Full native Horizon SDK port (`api = "0.2"`, Minecraft 26.3, pinned Horizon `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`) of **Theurgy 1.120.1** (`klikli-dev/theurgy`, `release/v26.3-1.120.1`).
 
 - **Rust code (`src/`, manifests)**: MIT (`LICENSE`, `LICENSE-MIT`, `LICENSES/MIT.txt`).
-- **Upstream assets & data (`assets/`, `data/`)**: CC-BY-4.0 (`LICENSE-CC-BY-4.0`, `LICENSES/CC-BY-4.0.txt`), with third-party notices in [`LICENSE-NOTICE.md`](LICENSE-NOTICE.md) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
-- **Status**: compiles cleanly with `-D warnings` (0 warnings in both test and release builds), **119 unit tests passing**, **34/34 in-game scenarios passing** on Horizon `0a875da` (headless + Vulkan GPU GUI, including 3D render-reference silhouettes, Hermetica book, filter UI, wand, native sal ammoniac world fluid, worldgen, reformation, incubation chaos, logistics, filters, persistence, and `/theurgy` commands), and deterministic `cargo horizon-mod build` / `check` / `fits` passing. See [`notes.md`](notes.md) for the complete transfer map, bug fixes, and remaining API gap (`portal.rs`).
+- **Upstream assets & data (`assets/`, `data/`)**: CC-BY-SA-4.0 (`LICENSE-CC-BY-SA-4.0`, `LICENSES/CC-BY-SA-4.0.txt`) — the text upstream ships at the tag is the ShareAlike one — with the allocation and third-party notices (Modonomicon and CodeDefinedGUI sprites, CC-BY-4.0) in [`LICENSE-NOTICE.md`](LICENSE-NOTICE.md) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+- **Status** (0.3.1, pin `11cd443`): `cargo test` with `-D warnings` (**152 unit tests**), `cargo clippy --all-targets -- -D warnings` and `cargo fmt --check` are clean, and `cargo horizon-mod build` (twice, byte-identical) / `check` / `fits` at the pin pass on the bytes in [`RECEIPT.md`](RECEIPT.md). **Not re-run in the game at this pin**: the 34 in-game scenarios (headless + Vulkan GUI) passed on an earlier 0.3.0 build at Horizon `0a875da`; their suites live in the source repository ([`ReenkyPig-Studio/theurgy-horizon`](https://github.com/ReenkyPig-Studio/theurgy-horizon), `scenarios/*.mjs`) and are not in this tree, so that result is history, not a claim about 0.3.1. See [`notes.md`](notes.md) for the transfer map, bug fixes, and the remaining API gap (`portal.rs`).
 
 ## What is ported
 
@@ -19,7 +19,7 @@ Full native Horizon SDK port (`api = "0.2"`, Minecraft 26.3, pinned Horizon `0a8
 ## Layout
 
 ```
-horizon-mod.toml        manifest: id "theurgy", version 0.3.0, api "0.2", [native] pins
+horizon-mod.toml        manifest: id "theurgy", version 0.3.1, api "0.2", [native] pins
 Cargo.toml              only dependency: horizon-mod-api (re-exports serde_json)
 src/
   lib.rs                single #[mod_api::horizon_mod] impl Hooks
@@ -34,14 +34,17 @@ src/
   logistics.rs, filter.rs
   render.rs, model_data.rs, book.rs, client.rs, recipe_client.rs, filter_client.rs
 assets/ data/           Theurgy 1.120.1 (26.3) content + worldgen feature + world fluid declaration
-theurgy.hmod            built deterministic SDK package (see RECEIPT.md)
 ```
 
 ## Build & validate
 
 ```sh
 RUSTFLAGS="-D warnings" cargo test --all-targets --offline
+cargo clippy --all-targets --offline -- -D warnings
+cargo fmt --check
 rm -f Cargo.lock && cargo horizon-mod build
 cargo horizon-mod check target/horizon-mod/theurgy.hmod
-cargo horizon-mod fits target/horizon-mod/theurgy.hmod --build 0a875da
+cargo horizon-mod fits target/horizon-mod/theurgy.hmod --build 11cd4438f756aa5ed1fb90802dfde0cf7a9e38be
 ```
+
+The signed SDK for `11cd4438…` is no longer among the GitHub releases of `horizon-rust/horizon` (its `sdk-11cd4438…` assets answer 404); Horizon's mirror still serves it. Run the `cargo horizon-mod` commands with `HORIZON_SDK_BASE=https://dl.playhorizon.dev` (the mirror lists no releases, so `fits` takes the build's full sha), using a `cargo-horizon-mod` built at `11cd443` or later: the mirror's SDK is signed with the release key added on 2026-12-06 (`crates/horizon-release-sign/release-keys.txt`), which an older tool refuses.

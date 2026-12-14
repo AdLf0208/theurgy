@@ -94,7 +94,10 @@ fn output_fits(existing: Option<&ItemStack>, result: &ItemStack, max_stack: u32)
     }
 }
 
-fn read_selection(nbt: &Compound) -> (Vec<[i32; 3]>, Option<[i32; 3]>, Option<[i32; 3]>) {
+/// An emitter's selected source pedestals, target pedestal and result pedestal.
+type Selection = (Vec<[i32; 3]>, Option<[i32; 3]>, Option<[i32; 3]>);
+
+fn read_selection(nbt: &Compound) -> Selection {
     let mut sources = Vec::new();
     for pos in selection::read_points(nbt, "sourcePedestals") {
         if !sources.contains(&pos) {
@@ -175,7 +178,7 @@ pub fn tick(
                 }
                 let stack = pedestal_item(&*host_ref, level, *source, SOURCE)?;
                 (stack.count() >= count && recipes::matches_value(&*host_ref, ingredient, &stack))
-                    .then(|| SourceUse {
+                    .then_some(SourceUse {
                         pos: *source,
                         count,
                         expected: stack,
@@ -199,7 +202,7 @@ pub fn tick(
         };
         // ReformationRecipe.assemble copies target components to the result.
         if target_stack.damage() > 0 {
-            let _ = result_stack.set_damage(target_stack.damage());
+            result_stack.set_damage(target_stack.damage());
         }
         if let Some(comps) = target_stack.components() {
             let _ = result_stack.apply_components(comps.as_nbt());
