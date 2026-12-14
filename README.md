@@ -4,7 +4,7 @@ Full native Horizon SDK port (`api = "0.2"`, Minecraft 26.3, pinned Horizon `11c
 
 - **Rust code (`src/`, manifests)**: MIT (`LICENSE`, `LICENSE-MIT`, `LICENSES/MIT.txt`).
 - **Upstream assets & data (`assets/`, `data/`)**: CC-BY-SA-4.0 (`LICENSE-CC-BY-SA-4.0`, `LICENSES/CC-BY-SA-4.0.txt`) — the text upstream ships at the tag is the ShareAlike one — with the allocation and third-party notices (Modonomicon and CodeDefinedGUI sprites, CC-BY-4.0) in [`LICENSE-NOTICE.md`](LICENSE-NOTICE.md) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
-- **Status** (0.3.1, pin `11cd443`): `cargo test` with `-D warnings` (**152 unit tests**), `cargo clippy --all-targets -- -D warnings` and `cargo fmt --check` are clean, and `cargo horizon-mod build` (twice, byte-identical) / `check` / `fits` at the pin pass on the bytes in [`RECEIPT.md`](RECEIPT.md). **Not re-run in the game at this pin**: the 34 in-game scenarios (headless + Vulkan GUI) passed on an earlier 0.3.0 build at Horizon `0a875da`; their suites live in the source repository ([`ReenkyPig-Studio/theurgy-horizon`](https://github.com/ReenkyPig-Studio/theurgy-horizon), `scenarios/*.mjs`) and are not in this tree, so that result is history, not a claim about 0.3.1. See [`notes.md`](notes.md) for the transfer map, bug fixes, and the remaining API gap (`portal.rs`).
+- **Status**: what was checked on the published bytes — unit tests, clippy, rustfmt, `cargo horizon-mod build`/`check`/`fits`, and the in-game scenario suites of [`scenarios/`](scenarios/) on a Horizon game of the pinned build — is recorded with its results in [`RECEIPT.md`](RECEIPT.md), next to what was not checked. See [`notes.md`](notes.md) for the transfer map, bug fixes, and the remaining API gap (`portal.rs`).
 
 ## What is ported
 
@@ -48,3 +48,16 @@ cargo horizon-mod fits target/horizon-mod/theurgy.hmod --build 11cd4438f756aa5ed
 ```
 
 The signed SDK for `11cd4438…` is no longer among the GitHub releases of `horizon-rust/horizon` (its `sdk-11cd4438…` assets answer 404); Horizon's mirror still serves it. Run the `cargo horizon-mod` commands with `HORIZON_SDK_BASE=https://dl.playhorizon.dev` (the mirror lists no releases, so `fits` takes the build's full sha), using a `cargo-horizon-mod` built at `11cd443` or later: the mirror's SDK is signed with the release key added on 2026-12-06 (`crates/horizon-release-sign/release-keys.txt`), which an older tool refuses.
+
+## In-game scenarios
+
+`scenarios/*.mjs` drive a real game (integrated server; a window only for the suites that read pixels or send window input) through `horizon-ctl`: they place the apparatus, feed it, wait, reload the world and read blocks, containers, NBT and screenshots back. `tools/game.mjs` runs one suite in its own game home under `.local/`, `tools/scenarios.sh` runs them all. They come from the source repository, [`ReenkyPig-Studio/theurgy-horizon`](https://github.com/ReenkyPig-Studio/theurgy-horizon) (MIT), adapted to a game built by the launcher. Its `differential-*` suites, which need a Java NeoForge server beside the game, are not here.
+
+```bash
+horizon-launcher native-build . --trust-native-code     # the pinned game with this mod: versions/native-<build>-<hash>
+export THEURGY_GAME_VERSION=<launcher data>/versions/native-<build>-<hash>
+export THEURGY_LAUNCHER=<path to horizon-launcher>      # its Play starts the game (a signed-in account that owns Minecraft)
+tools/scenarios.sh                                      # or: headless | gui | <suite>...
+```
+
+Node.js 20 or later, no packages. Neither `scenarios/` nor `tools/` is packed into `theurgy.hmod`.
