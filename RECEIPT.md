@@ -1,4 +1,52 @@
-# Package receipt — theurgy 0.3.0
+# Package receipt — theurgy 0.3.1
+
+| field | value |
+|---|---|
+| version | `0.3.1` |
+| file | `theurgy.hmod` |
+| bytes | 5,727,455 |
+| sha256 | `fa6c05270ad73883c8d85df82a854dc01cd4e5cdf4b098ad544373cd514b76e1` |
+| source | commit `99c13dfa686dca952f20ab06e710d22780637b27` of branch `full-port`, as `git archive` gives it (LF line ends) — not a working tree |
+| game | 26.3 |
+| horizon | `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be` |
+| horizon-mixins | `e59da9094f0c2fdda6c627fe9eff22dec6a906f0` |
+
+This file is not part of the archive, so the commit that adds this receipt builds the same bytes.
+
+## Verification of these exact bytes
+
+Run on 2026-12-14 in an export of the source commit (`git -c core.autocrlf=false archive`), on
+Windows x64, Rust `1.99.1-x86_64-pc-windows-gnu`, with `HORIZON_SDK_BASE=https://dl.playhorizon.dev`
+and a `cargo-horizon-mod` built from `horizon-rust/horizon` at `11cd4438…` (why: `notes.md`,
+"Where the SDK for `11cd4438…` comes from").
+
+| Check | Result |
+|---|---|
+| `RUSTFLAGS="-D warnings" cargo test --all-targets --offline` | **152 passed**, 0 failed, exit 0 |
+| `cargo clippy --all-targets --offline -- -D warnings` (clippy 0.1.99) | exit 0, no warnings |
+| `cargo fmt --check` (rustfmt 1.10.0) | clean, exit 0 |
+| `rm -f Cargo.lock && cargo horizon-mod build`, twice | byte-identical (`cmp`) |
+| `cargo horizon-mod check theurgy.hmod` | `theurgy 0.3.1 (native-mod, format native-1/11cd4438…/e59da909…, for 26.3)`, 5727455 bytes, the SHA-256 above, exit 0 |
+| `cargo horizon-mod fits theurgy.hmod --build 11cd4438f756aa5ed1fb90802dfde0cf7a9e38be` | `11cd443  made for`, exit 0 |
+
+## Not verified
+
+- **Nothing was run in the game for 0.3.1.** The mod was not loaded in a Horizon build at
+  `11cd443`, and no scenario suite was run on these bytes. Compiling, unit tests, `check` and
+  `fits` do not show that the mod behaves in the game at this pin.
+- The 34 in-game scenarios named in the 0.3.0 receipt below were run on an earlier 0.3.0 build at
+  Horizon `0a875da`. Their suites (`scenarios/*.mjs`) are in the source repository,
+  `ReenkyPig-Studio/theurgy-horizon`, not in this tree, so that result cannot be reproduced from
+  this repository and is kept below only as history.
+- `theurgy:alchemical_salt` (added back in 0.3.1) was not looked at in the game: its declaration
+  follows the four typed salts'.
+- Java-server `differential-*.mjs` suites: not run, as before.
+
+## History: the 0.3.0 receipt (Horizon `0a875da`), kept as written
+
+Everything below is about the 0.3.0 archive, not about the 0.3.1 bytes above. That archive was
+built from a Windows working tree (CRLF line ends in the text files), so its digest may not be
+reproducible from a clean checkout.
 
 | field | value |
 |---|---|
@@ -11,7 +59,7 @@
 | horizon | `0a875da91dbb0fdcb7ba8c42c11341aa229af51a` |
 | horizon-mixins | `e59da9094f0c2fdda6c627fe9eff22dec6a906f0` |
 
-## Verification of these exact bytes
+### Verification of these exact bytes (0.3.0)
 
 - `RUSTFLAGS="-D warnings" cargo test --all-targets --offline`: **152 passed**, 0 failed, 0 warnings.
 - `cargo horizon-mod check ./theurgy.hmod`: exit 0.
@@ -19,7 +67,7 @@
 - **In-game verification on Horizon `0a875da` (integrated server + Vulkan GPU GUI via `horizon-ctl`)**: **34/34 scenarios + `/theurgy` commands PASS** (`all`, `interactions`, `fluids`, `sal-fluid`, `vat-interactions`, `reformation`, `flux`, `incubation-chaos`, `items`, `tools`, `divination`, `wand`, `logistics`, `logistics-advanced`, `wire-graph`, `filters`, `filter-matching`, `filter-ui`, `standard-attributes`, `special-attributes`, `attribute-filters`, `content-rules`, `worldgen`, `config-attunement`, `persistence`, `review-fixes`, `recipes`, `tooltips`, `client`, `client-features`, `book`, `item-icons`, `wire-render`, `render`).
 - Not run: `cargo clippy` / `cargo fmt --check` (not bundled in the launcher Rust 1.99.1 toolchain) and Java-server `differential-*.mjs` suites (no live NeoForge Java server running). See `notes.md`.
 
-## Changes after the 34/34 receipt
+### Changes after the 34/34 receipt
 
 The 34/34 scenario run above is of the earlier build. This `theurgy.hmod` adds the fixes for the
 0.3.0 bug list; the scenario suites were not re-run on it. Each fix below was checked by hand on
@@ -66,7 +114,7 @@ Not checked in game:
   Hermetica's English fallback; the mercury catalyst's own inventory is spilled on break, not
   kept in the item as upstream's loot table does.
 
-## Second bug list (rod, tanks, selection, wand, filters, tool wear, visuals)
+### Second bug list (rod, tanks, selection, wand, filters, tool wear, visuals)
 
 The bytes above also carry the fixes for the second 0.3.0 bug list. The scenario suites were
 not re-run. Each line below was checked on these sources in the game itself: the working tree
