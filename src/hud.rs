@@ -141,8 +141,10 @@ pub fn snapshot_of(block: &str, pos: [i32; 3], nbt: &Compound, data: &[i32]) -> 
             out.progress = progress_percent(total - left, total);
         }
     } else if crafts(block) && data.get(4).copied().unwrap_or(0) != 0 {
-        out.progress =
-            progress_percent(host::int(nbt, "progress", 0), host::int(nbt, "totalTime", 0));
+        out.progress = progress_percent(
+            host::int(nbt, "progress", 0),
+            host::int(nbt, "totalTime", 0),
+        );
     }
     if let Some(capacity) = flux::hud_capacity(block) {
         let amount = match nbt.get(&"mercuryFluxHandler".into()) {
@@ -209,7 +211,11 @@ struct Watch {
     wait: u32,
 }
 
-static WATCH: Mutex<Watch> = Mutex::new(Watch { pos: None, snapshot: None, wait: 0 });
+static WATCH: Mutex<Watch> = Mutex::new(Watch {
+    pos: None,
+    snapshot: None,
+    wait: 0,
+});
 
 fn watch() -> std::sync::MutexGuard<'static, Watch> {
     WATCH.lock().unwrap_or_else(|error| error.into_inner())
@@ -238,7 +244,11 @@ pub fn client_tick(host_ref: &mut dyn ClientHost) {
     let ask = {
         let mut watch = watch();
         if watch.pos != target {
-            *watch = Watch { pos: target, snapshot: None, wait: 0 };
+            *watch = Watch {
+                pos: target,
+                snapshot: None,
+                wait: 0,
+            };
         }
         match target {
             Some(pos) if watch.wait == 0 => {
@@ -287,7 +297,13 @@ pub fn fill(template: &str, values: &[(String, u32)], base: u32) -> Line {
             next += 1;
             (next - 1, 1)
         } else if digits > 0 && after[digits..].starts_with("$s") {
-            (after[..digits].parse::<usize>().unwrap_or(1).saturating_sub(1), digits + 2)
+            (
+                after[..digits]
+                    .parse::<usize>()
+                    .unwrap_or(1)
+                    .saturating_sub(1),
+                digits + 2,
+            )
         } else {
             literal.push('%');
             rest = after;
@@ -314,7 +330,9 @@ fn translated(host_ref: &dyn ClientHost, key: &str, values: &[(String, u32)], ba
 }
 
 fn word(host_ref: &dyn ClientHost, key: &str) -> String {
-    host_ref.translate(key).unwrap_or_else(|| key.rsplit('.').next().unwrap_or(key).to_owned())
+    host_ref
+        .translate(key)
+        .unwrap_or_else(|| key.rsplit('.').next().unwrap_or(key).to_owned())
 }
 
 /// A block's display name as the language has it (`block.<namespace>.<path>`).
@@ -343,7 +361,10 @@ fn snapshot_lines(host_ref: &dyn ClientHost, snapshot: &HudSnapshotPayload) -> V
         lines.push(translated(
             host_ref,
             "theurgy.misc.crafting_progress",
-            &[(progress_bar(snapshot.progress), GREEN), (snapshot.progress.to_string(), GRAY)],
+            &[
+                (progress_bar(snapshot.progress), GREEN),
+                (snapshot.progress.to_string(), GRAY),
+            ],
             GRAY,
         ));
     }
@@ -381,14 +402,19 @@ fn held_stacks(host_ref: &dyn ClientHost, pos: [i32; 3]) -> Option<Vec<ItemStack
     let level = host_ref.local_player()?.level(host_ref)?;
     let (entity_pos, _) = interactions::resolve_entity_pos(host_ref, level, pos)?;
     let entity = host_ref.block_entity(level, entity_pos)?;
-    let mut stacks: Vec<ItemStack> =
-        (0..4).filter_map(|slot| entity.item_slot(host_ref, slot).ok().flatten()).collect();
+    let mut stacks: Vec<ItemStack> = (0..4)
+        .filter_map(|slot| entity.item_slot(host_ref, slot).ok().flatten())
+        .collect();
     // A client's copy has no slots of its own: the server mirrors them into `Items`.
     if stacks.is_empty()
         && let Some(nbt) = entity.data(host_ref)
         && let Some(Tag::List(items)) = nbt.get(&"Items".into())
     {
-        stacks.extend(items.iter().filter_map(|item| filter::stack_from_template(host_ref, item)));
+        stacks.extend(
+            items
+                .iter()
+                .filter_map(|item| filter::stack_from_template(host_ref, item)),
+        );
     }
     Some(stacks)
 }
@@ -399,7 +425,10 @@ fn line_text(line: &Line) -> String {
 
 fn draw_line(draw: &mut dyn DrawContext, line: &Line, at: [f32; 2], scale: f32) {
     let mut x = 0.0;
-    let mut draws = vec![GuiDraw::Push(vec![PoseOp::Translate(at[0], at[1]), PoseOp::Scale(scale, scale)])];
+    let mut draws = vec![GuiDraw::Push(vec![
+        PoseOp::Translate(at[0], at[1]),
+        PoseOp::Scale(scale, scale),
+    ])];
     for (text, color) in line {
         draws.push(GuiDraw::Text {
             text: Text::literal(text.clone()),
@@ -433,7 +462,10 @@ fn draw_in_world(host_ref: &dyn ClientHost, draw: &mut dyn DrawContext) {
             lines.extend(snapshot_lines(host_ref, snapshot));
         }
     }
-    let widths: Vec<f32> = lines.iter().map(|line| draw.text_width(&line_text(line))).collect();
+    let widths: Vec<f32> = lines
+        .iter()
+        .map(|line| draw.text_width(&line_text(line)))
+        .collect();
     let (line_height, stack_step, pad, top) = (10.0, 18.0, 4.0, 4.0);
     let widest = widths.iter().copied().fold(0.0_f32, f32::max);
     let row_width = stacks.len() as f32 * stack_step;
@@ -445,16 +477,28 @@ fn draw_in_world(host_ref: &dyn ClientHost, draw: &mut dyn DrawContext) {
     // A tooltip's frame: dark fill inside a one pixel purple border.
     draw.fill([left, top, box_width, box_height], 0xF010_0010);
     draw.fill_gradient([left, top, 1.0, box_height], 0x5050_00FF, 0x5028_007F);
-    draw.fill_gradient([left + box_width - 1.0, top, 1.0, box_height], 0x5050_00FF, 0x5028_007F);
+    draw.fill_gradient(
+        [left + box_width - 1.0, top, 1.0, box_height],
+        0x5050_00FF,
+        0x5028_007F,
+    );
     draw.fill([left, top, box_width, 1.0], 0x5050_00FF);
     draw.fill([left, top + box_height - 1.0, box_width, 1.0], 0x5028_007F);
     for (index, line) in lines.iter().enumerate() {
-        draw_line(draw, line, [left + pad, top + pad + index as f32 * line_height], 1.0);
+        draw_line(
+            draw,
+            line,
+            [left + pad, top + pad + index as f32 * line_height],
+            1.0,
+        );
     }
     for (index, stack) in stacks.iter().enumerate() {
         draw.item_stack(
             stack,
-            [left + pad + index as f32 * stack_step, top + pad + text_height],
+            [
+                left + pad + index as f32 * stack_step,
+                top + pad + text_height,
+            ],
             16.0,
         );
     }
@@ -509,7 +553,13 @@ fn wand_line(host_ref: &dyn ClientHost, stack: &ItemStack) -> Line {
                 let now = host::int(nbt, "directionOverride", facing);
                 let next = items::next_direction(now);
                 let name = |dir: i32| {
-                    word(host_ref, &format!("theurgy.side.{}", host::dir_to_facing_name(dir.clamp(0, 5) as u8)))
+                    word(
+                        host_ref,
+                        &format!(
+                            "theurgy.side.{}",
+                            host::dir_to_facing_name(dir.clamp(0, 5) as u8)
+                        ),
+                    )
                 };
                 translated(
                     host_ref,
@@ -524,30 +574,60 @@ fn wand_line(host_ref: &dyn ClientHost, stack: &ItemStack) -> Line {
             let mut line = translated(host_ref, &key("switch_logistics_enabled"), &[], ITEM_HUD);
             if let Some((_, _, nbt)) = connector {
                 let enabled = nbt.get(&"enabled".into()).is_none() || host::bool(nbt, "enabled");
-                let state = if enabled { (word(host_ref, &key("enabled")), GREEN) } else { (word(host_ref, &key("disabled")), RED) };
-                line.extend(translated(host_ref, &key("switch_logistics_enabled.hud"), &[state], ITEM_HUD));
+                let state = if enabled {
+                    (word(host_ref, &key("enabled")), GREEN)
+                } else {
+                    (word(host_ref, &key("disabled")), RED)
+                };
+                line.extend(translated(
+                    host_ref,
+                    &key("switch_logistics_enabled.hud"),
+                    &[state],
+                    ITEM_HUD,
+                ));
             }
             line
         }
-        2 => translated(host_ref, &key("select_frequency"), &[(frequency.to_string(), GREEN)], ITEM_HUD),
+        2 => translated(
+            host_ref,
+            &key("select_frequency"),
+            &[(frequency.to_string(), GREEN)],
+            ITEM_HUD,
+        ),
         3 => match connector {
             Some((_, _, nbt)) => {
                 let now = host::int(nbt, "frequency", 0);
                 translated(
                     host_ref,
                     &key("set_selected_frequency.with_target"),
-                    &[(now.to_string(), current(now != frequency)), (frequency.to_string(), GREEN)],
+                    &[
+                        (now.to_string(), current(now != frequency)),
+                        (frequency.to_string(), GREEN),
+                    ],
                     ITEM_HUD,
                 )
             }
-            None => translated(host_ref, &key("set_selected_frequency"), &[(frequency.to_string(), GREEN)], ITEM_HUD),
+            None => translated(
+                host_ref,
+                &key("set_selected_frequency"),
+                &[(frequency.to_string(), GREEN)],
+                ITEM_HUD,
+            ),
         },
-        _ => match target.as_ref().filter(|(_, block, _)| block == "theurgy:mercury_capacitor") {
+        _ => match target
+            .as_ref()
+            .filter(|(_, block, _)| block == "theurgy:mercury_capacitor")
+        {
             Some((hit, _, nbt)) => {
-                let face = hit_face([hit.block_x, hit.block_y, hit.block_z], [hit.x, hit.y, hit.z]);
+                let face = hit_face(
+                    [hit.block_x, hit.block_y, hit.block_z],
+                    [hit.x, hit.y, hit.z],
+                );
                 let side = items::face_direction_upper(face);
                 let now = match nbt.get(&"sideModes".into()) {
-                    Some(Tag::Compound(modes)) => host::int(modes, side, items::default_side_mode(side)),
+                    Some(Tag::Compound(modes)) => {
+                        host::int(modes, side, items::default_side_mode(side))
+                    }
                     _ => items::default_side_mode(side),
                 };
                 let next = (now + 1).rem_euclid(4);
@@ -559,7 +639,13 @@ fn wand_line(host_ref: &dyn ClientHost, stack: &ItemStack) -> Line {
                     host_ref,
                     &key("cycle_capacitor_side.with_target"),
                     &[
-                        (word(host_ref, &format!("theurgy.side.{}", side.to_ascii_lowercase())), AQUA),
+                        (
+                            word(
+                                host_ref,
+                                &format!("theurgy.side.{}", side.to_ascii_lowercase()),
+                            ),
+                            AQUA,
+                        ),
                         (mode(now), current(now != next)),
                         (mode(next), GREEN),
                     ],
@@ -583,7 +669,12 @@ fn draw_item_hud(host_ref: &dyn ClientHost, draw: &mut dyn DrawContext, scale: f
     let height = draw.size()[1];
     for (index, line) in lines.iter().enumerate() {
         let from_bottom = 2.0 + (lines.len() - index) as f32 * 9.0;
-        draw_line(draw, line, [2.0 * scale, height - from_bottom * scale], scale);
+        draw_line(
+            draw,
+            line,
+            [2.0 * scale, height - from_bottom * scale],
+            scale,
+        );
     }
 }
 
@@ -597,7 +688,11 @@ pub fn gui_layer_draw(host_ref: &dyn ClientHost, event: &mut GuiLayerDrawEvent<'
     }
     let settings = config::get();
     if settings.enable_item_hud {
-        draw_item_hud(host_ref, &mut *event.draw, settings.hud_scale.clamp(0.25, 3.0));
+        draw_item_hud(
+            host_ref,
+            &mut *event.draw,
+            settings.hud_scale.clamp(0.25, 3.0),
+        );
     }
     if settings.enable_in_world_hud {
         draw_in_world(host_ref, &mut *event.draw);
@@ -615,9 +710,15 @@ mod tests {
     #[test]
     fn templates_fill_positional_and_sequential_holes() {
         let values = [("1100".to_owned(), GRAY), ("2000".to_owned(), GRAY)];
-        assert_eq!(plain(&fill("%1$s / %2$smB", &values, GRAY)), "1100 / 2000mB");
+        assert_eq!(
+            plain(&fill("%1$s / %2$smB", &values, GRAY)),
+            "1100 / 2000mB"
+        );
         assert_eq!(plain(&fill("%2$s of %1$s", &values, GRAY)), "2000 of 1100");
-        assert_eq!(plain(&fill("Set %s to %s", &values, GRAY)), "Set 1100 to 2000");
+        assert_eq!(
+            plain(&fill("Set %s to %s", &values, GRAY)),
+            "Set 1100 to 2000"
+        );
         let bar = [("█░".to_owned(), GREEN), ("15".to_owned(), GRAY)];
         let line = fill("Crafting: %1$s %2$s%%", &bar, GRAY);
         assert_eq!(plain(&line), "Crafting: █░ 15%");
@@ -644,9 +745,19 @@ mod tests {
         let mut nbt = Compound::new();
         nbt.insert("progress".into(), Tag::Short(30));
         nbt.insert("totalTime".into(), Tag::Short(120));
-        let idle = snapshot_of("theurgy:calcination_oven", [1, 2, 3], &nbt, &[0, 0, 0, 0, 0, 0]);
+        let idle = snapshot_of(
+            "theurgy:calcination_oven",
+            [1, 2, 3],
+            &nbt,
+            &[0, 0, 0, 0, 0, 0],
+        );
         assert_eq!(idle.progress, -1);
-        let busy = snapshot_of("theurgy:calcination_oven", [1, 2, 3], &nbt, &[0, 0, 0, 0, 1, 1]);
+        let busy = snapshot_of(
+            "theurgy:calcination_oven",
+            [1, 2, 3],
+            &nbt,
+            &[0, 0, 0, 0, 1, 1],
+        );
         assert_eq!(busy.progress, 25);
         assert_eq!([busy.x, busy.y, busy.z], [1, 2, 3]);
         assert!(busy.flux.is_empty() && busy.fluids.is_empty());

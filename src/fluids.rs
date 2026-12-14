@@ -50,7 +50,10 @@ fn item_type_hash(host_ref: &dyn Host, stack: Option<&ItemStack>) -> i32 {
 
 pub fn fluid_field(value: Option<&Value>) -> Option<(String, i32)> {
     let value = value?;
-    let id = value.get("ingredient").or_else(|| value.get("id"))?.as_str()?;
+    let id = value
+        .get("ingredient")
+        .or_else(|| value.get("id"))?
+        .as_str()?;
     let amount = value.get("amount")?.as_i64()?.clamp(0, i64::from(i32::MAX)) as i32;
     Some((id.to_owned(), amount))
 }
@@ -113,11 +116,7 @@ fn fill_below(
     let ok = host_ref
         .transaction(|host_ref, tx| {
             let inserted = cap.insert(host_ref, tx, 0, &resource, want);
-            if inserted == want {
-                Ok(())
-            } else {
-                Err(())
-            }
+            if inserted == want { Ok(()) } else { Err(()) }
         })
         .is_ok();
     if ok {
@@ -482,7 +481,9 @@ mod tests {
             Some(("minecraft:lava".into(), 1000))
         );
         assert_eq!(
-            fluid_field(Some(&json!({"ingredient":"#minecraft:water","amount":1000}))),
+            fluid_field(Some(
+                &json!({"ingredient":"#minecraft:water","amount":1000})
+            )),
             Some(("#minecraft:water".into(), 1000))
         );
     }

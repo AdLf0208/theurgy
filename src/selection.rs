@@ -170,7 +170,12 @@ pub fn sulfuric_summary(sources: usize, targets: usize, results: usize) -> &'sta
 }
 
 /// `displaySummary`: what the placed emitter ended up linked to.
-fn summary_message(host_ref: &dyn Host, level: LevelRef, kind: Emitter, selection: &Pending) -> Text {
+fn summary_message(
+    host_ref: &dyn Host,
+    level: LevelRef,
+    kind: Emitter,
+    selection: &Pending,
+) -> Text {
     let key = format!("theurgy.behaviour.selection.summary.{}", emitter_name(kind));
     let red = colored("red");
     let white = colored("white");
@@ -266,16 +271,38 @@ pub fn set_outlines(outlines: Vec<([f64; 6], u32)>) {
 
 /// The twelve edges of an axis-aligned box, as `(from, to)` corners.
 pub fn box_edges(b: [f64; 6]) -> [([f64; 3], [f64; 3]); 12] {
-    let corner = |i: usize| [b[(i & 1) * 3], b[1 + ((i >> 1) & 1) * 3], b[2 + ((i >> 2) & 1) * 3]];
+    let corner = |i: usize| {
+        [
+            b[(i & 1) * 3],
+            b[1 + ((i >> 1) & 1) * 3],
+            b[2 + ((i >> 2) & 1) * 3],
+        ]
+    };
     // Each edge joins two corners that differ in exactly one axis bit.
-    let pairs = [(0, 1), (2, 3), (4, 5), (6, 7), (0, 2), (1, 3), (4, 6), (5, 7), (0, 4), (1, 5), (2, 6), (3, 7)];
+    let pairs = [
+        (0, 1),
+        (2, 3),
+        (4, 5),
+        (6, 7),
+        (0, 2),
+        (1, 3),
+        (4, 6),
+        (5, 7),
+        (0, 4),
+        (1, 5),
+        (2, 6),
+        (3, 7),
+    ];
     pairs.map(|(from, to)| (corner(from), corner(to)))
 }
 
 /// Client `submit_custom_geometry`: the coloured outlines of the selected blocks, drawn only
 /// while an emitter is in the main hand.
 pub fn draw_outlines(host_ref: &dyn ClientHost, event: &mut SubmitCustomGeometryEvent<'_>) {
-    let outlines = OUTLINES.lock().unwrap_or_else(|error| error.into_inner()).clone();
+    let outlines = OUTLINES
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .clone();
     if outlines.is_empty() {
         return;
     }
@@ -288,7 +315,13 @@ pub fn draw_outlines(host_ref: &dyn ClientHost, event: &mut SubmitCustomGeometry
         .iter()
         .flat_map(|(bounds, color)| {
             box_edges(*bounds).map(|(from, to)| {
-                WorldLine::new(from, to, 0xFF00_0000 | color, OUTLINE_WIDTH, WorldDepth::Tested)
+                WorldLine::new(
+                    from,
+                    to,
+                    0xFF00_0000 | color,
+                    OUTLINE_WIDTH,
+                    WorldDepth::Tested,
+                )
             })
         })
         .collect();
@@ -395,7 +428,11 @@ pub fn tick(host_ref: &mut dyn ServerHost) {
     }
     let mut changed: Vec<u128> = Vec::new();
     for (player_id, kind) in keys {
-        let held = ItemPlace::PlayerHand { player: player_id, hand: Hand::Main }.stack(host_ref);
+        let held = ItemPlace::PlayerHand {
+            player: player_id,
+            hand: Hand::Main,
+        }
+        .stack(host_ref);
         let holding = held.as_ref().and_then(|stack| emitter(&*host_ref, stack)) == Some(kind);
         let level = host_ref.player(player_id).and_then(|p| p.level(&*host_ref));
         let Some(level) = level.filter(|_| holding) else {
@@ -415,9 +452,15 @@ pub fn tick(host_ref: &mut dyn ServerHost) {
             continue;
         };
         let before = (selection.points.len(), selection.target, selection.result);
-        selection.points.retain(|point| valid(point, Some("SOURCE")));
-        selection.target = selection.target.filter(|point| valid(point, Some("TARGET")));
-        selection.result = selection.result.filter(|point| valid(point, Some("RESULT")));
+        selection
+            .points
+            .retain(|point| valid(point, Some("SOURCE")));
+        selection.target = selection
+            .target
+            .filter(|point| valid(point, Some("TARGET")));
+        selection.result = selection
+            .result
+            .filter(|point| valid(point, Some("RESULT")));
         if before != (selection.points.len(), selection.target, selection.result) {
             changed.push(player_id);
         }
@@ -429,10 +472,7 @@ pub fn tick(host_ref: &mut dyn ServerHost) {
 }
 
 /// `SelectionBehaviour.onLeftClickBlock`: remove only a previously selected point.
-pub fn left_click_block(
-    host_ref: &mut dyn ServerHost,
-    event: &mut LeftClickBlockEvent,
-) -> Flow {
+pub fn left_click_block(host_ref: &mut dyn ServerHost, event: &mut LeftClickBlockEvent) -> Flow {
     if event.cancelled {
         return Flow::Continue;
     }
@@ -443,14 +483,12 @@ pub fn left_click_block(
         return Flow::Continue;
     };
     let selected_slot = player.selected_slot(&*host_ref).unwrap_or(0) as u32;
-    let held = player
-        .inventory_slots(&*host_ref)
-        .and_then(|slots| {
-            slots
-                .into_iter()
-                .find(|(slot, _)| *slot == selected_slot)
-                .map(|(_, stack)| stack)
-        });
+    let held = player.inventory_slots(&*host_ref).and_then(|slots| {
+        slots
+            .into_iter()
+            .find(|(slot, _)| *slot == selected_slot)
+            .map(|(_, stack)| stack)
+    });
     let Some(kind) = held.as_ref().and_then(|s| emitter(&*host_ref, s)) else {
         return Flow::Continue;
     };
@@ -574,14 +612,20 @@ pub fn placed(
         return;
     };
     // Placing with nothing selected still reports "has no target", as upstream does.
-    let mut selection = lock_pending().remove(&(player_id, kind)).unwrap_or_default();
+    let mut selection = lock_pending()
+        .remove(&(player_id, kind))
+        .unwrap_or_default();
     let range = if kind == Emitter::Sulfuric { 16 } else { 8 };
     let before = selection.count();
     selection
         .points
         .retain(|point| closer_than(pos, *point, range));
-    selection.target = selection.target.filter(|point| closer_than(pos, *point, range));
-    selection.result = selection.result.filter(|point| closer_than(pos, *point, range));
+    selection.target = selection
+        .target
+        .filter(|point| closer_than(pos, *point, range));
+    selection.result = selection
+        .result
+        .filter(|point| closer_than(pos, *point, range));
     // `SelectionBehaviour.onPlace`: points out of range are dropped and counted; otherwise
     // the summary says what the emitter is now linked to.
     let removed = before - selection.count();
@@ -655,11 +699,23 @@ mod tests {
 
     #[test]
     fn points_are_coloured_by_what_they_are() {
-        assert_eq!(point_color(Emitter::Sulfuric, "theurgy:reformation_source_pedestal"), 0xFF00FF);
-        assert_eq!(point_color(Emitter::Sulfuric, "theurgy:reformation_target_pedestal"), 0x0000FF);
-        assert_eq!(point_color(Emitter::Sulfuric, "theurgy:reformation_result_pedestal"), 0x008000);
+        assert_eq!(
+            point_color(Emitter::Sulfuric, "theurgy:reformation_source_pedestal"),
+            0xFF00FF
+        );
+        assert_eq!(
+            point_color(Emitter::Sulfuric, "theurgy:reformation_target_pedestal"),
+            0x0000FF
+        );
+        assert_eq!(
+            point_color(Emitter::Sulfuric, "theurgy:reformation_result_pedestal"),
+            0x008000
+        );
         assert_eq!(point_color(Emitter::Caloric, "theurgy:distiller"), 0xDDC166);
-        assert_eq!(point_color(Emitter::Mercury, "theurgy:mercury_capacitor"), 0xDDC166);
+        assert_eq!(
+            point_color(Emitter::Mercury, "theurgy:mercury_capacitor"),
+            0xDDC166
+        );
     }
 
     #[test]
@@ -674,7 +730,10 @@ mod tests {
 
     #[test]
     fn an_outline_is_the_bounds_of_the_whole_shape() {
-        let boxes = [[0.25, 0.0, 0.25, 0.75, 0.5, 0.75], [0.0, 0.5, 0.0, 1.0, 1.0, 1.0]];
+        let boxes = [
+            [0.25, 0.0, 0.25, 0.75, 0.5, 0.75],
+            [0.0, 0.5, 0.0, 1.0, 1.0, 1.0],
+        ];
         assert_eq!(union_bounds(&boxes), Some([0.0, 0.0, 0.0, 1.0, 1.0, 1.0]));
         assert_eq!(union_bounds(&[]), None);
         let edges = box_edges([0.0, 0.0, 0.0, 1.0, 2.0, 3.0]);

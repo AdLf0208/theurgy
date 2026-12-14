@@ -96,7 +96,12 @@ pub fn open(host_ref: &mut dyn ClientHost) -> bool {
 fn panel(width: f32, height: f32) -> [f32; 4] {
     let w = 360.0f32.min((width - 16.0).max(240.0));
     let h = 240.0f32.min((height - 16.0).max(180.0));
-    [((width - w) / 2.0).max(4.0), ((height - h) / 2.0).max(4.0), w, h]
+    [
+        ((width - w) / 2.0).max(4.0),
+        ((height - h) / 2.0).max(4.0),
+        w,
+        h,
+    ]
 }
 
 fn inside(point: [f32; 2], rect: [f32; 4]) -> bool {
@@ -165,7 +170,12 @@ pub fn render(
         let Some(recipe) = ui.recipes.get(selected) else {
             return false;
         };
-        draw.text("< Back", [rect[0] + 9.0, rect[1] + 44.0], 0xFFFF_FFFF, false);
+        draw.text(
+            "< Back",
+            [rect[0] + 9.0, rect[1] + 44.0],
+            0xFFFF_FFFF,
+            false,
+        );
         draw.text(
             &recipe.id,
             [rect[0] + 60.0, rect[1] + 44.0],
@@ -245,9 +255,7 @@ pub fn click(host_ref: &dyn ClientHost, screen: &ScreenView<'_>, button: i32) ->
         ui.page = 0;
         return true;
     }
-    if ui.selected.is_some()
-        && inside(screen.mouse, [rect[0] + 8.0, rect[1] + 40.0, 44.0, 16.0])
-    {
+    if ui.selected.is_some() && inside(screen.mouse, [rect[0] + 8.0, rect[1] + 40.0, 44.0, 16.0]) {
         ui.selected = None;
         return true;
     }

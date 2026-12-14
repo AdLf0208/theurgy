@@ -3,8 +3,8 @@
 //! and the reload-stable recipe cache.
 
 use mod_api::{
-    Command, CommandArgument, CommandArgumentValue, CommandSource, Compound, Flow, Host,
-    ItemStack, LevelRef, RunModCommandEvent, ServerHost, Text,
+    Command, CommandArgument, CommandArgumentValue, CommandSource, Compound, Flow, Host, ItemStack,
+    LevelRef, RunModCommandEvent, ServerHost, Text,
 };
 
 use crate::{host, recipes, registry};
@@ -39,7 +39,12 @@ fn info_position(arguments: &[CommandArgument]) -> Option<[i32; 3]> {
         })
 }
 
-fn may_read(host_ref: &dyn ServerHost, source: &CommandSource, level: LevelRef, pos: [i32; 3]) -> bool {
+fn may_read(
+    host_ref: &dyn ServerHost,
+    source: &CommandSource,
+    level: LevelRef,
+    pos: [i32; 3],
+) -> bool {
     let op = source.permission().level() >= LEVEL_ADMINS;
     match source {
         CommandSource::Player { player, .. } => {
@@ -103,9 +108,7 @@ fn readout(host_ref: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> Str
                 host::int(&data, "remainingLitTime", 0),
             )
         }
-        "theurgy:calcination_oven"
-        | "theurgy:distiller"
-        | "theurgy:liquefaction_cauldron" => {
+        "theurgy:calcination_oven" | "theurgy:distiller" | "theurgy:liquefaction_cauldron" => {
             let input = entity.item_slot(&*host_ref, 0).ok().flatten();
             let output = entity.item_slot(&*host_ref, 1).ok().flatten();
             let heat_cache = slots.get(6).copied().unwrap_or(0);
@@ -134,7 +137,8 @@ fn readout(host_ref: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> Str
         }
         _ => {
             let energy = host::int(&data, "mercuryFlux", 0);
-            format!("{id} at {pos:?}: progress {}/{}, flux {energy}, t={now}",
+            format!(
+                "{id} at {pos:?}: progress {}/{}, flux {energy}, t={now}",
                 host::int(&data, "progress", 0),
                 host::int(&data, "totalTime", 0),
             )
@@ -197,7 +201,10 @@ pub fn run(host_ref: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>) ->
                         .as_ref()
                         .map(|s| format!("{} x{}", s.item().id(&*host_ref), s.count()))
                         .unwrap_or_else(|| "?".to_owned());
-                    format!("{item} calcines to {out} for {count} of it in {} ticks.", r.time)
+                    format!(
+                        "{item} calcines to {out} for {count} of it in {} ticks.",
+                        r.time
+                    )
                 }
                 None => format!("{item} has no calcination recipe."),
             };

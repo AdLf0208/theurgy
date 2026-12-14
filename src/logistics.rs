@@ -582,8 +582,7 @@ pub fn wire_use_on(
         );
         return true;
     };
-    if stored_dim != dim || stored == pos || items::manhattan(stored, pos) > items::WIRE_MAX_RANGE
-    {
+    if stored_dim != dim || stored == pos || items::manhattan(stored, pos) > items::WIRE_MAX_RANGE {
         return true;
     }
     if let Some(owner) = find_wire(dim, stored, pos) {
@@ -634,7 +633,9 @@ pub fn filter_use_on(
         }
         let given = host_ref.transaction(|host_ref, _tx| {
             let player = host_ref.player(player_id).ok_or(())?;
-            player.give_stack(host_ref, existing.clone()).map_err(|_| ())
+            player
+                .give_stack(host_ref, existing.clone())
+                .map_err(|_| ())
         });
         if given.is_ok() {
             nbt.remove(&"filter".into());
@@ -691,7 +692,13 @@ pub fn filter_use_on(
 // Network queries & filtered transactional transfers
 // ---------------------------------------------------------------------------
 
-fn wire_network(host_ref: &dyn Host, level: LevelRef, dim: &str, start: Pos, own_nbt: &Compound) -> Vec<Pos> {
+fn wire_network(
+    host_ref: &dyn Host,
+    level: LevelRef,
+    dim: &str,
+    start: Pos,
+    own_nbt: &Compound,
+) -> Vec<Pos> {
     let mut edges = wire_records(own_nbt);
     if let Ok(guard) = nodes_map().read()
         && let Some(dim_map) = guard.get(dim)
@@ -701,10 +708,8 @@ fn wire_network(host_ref: &dyn Host, level: LevelRef, dim: &str, start: Pos, own
         }
     }
     edges.retain(|(a, b)| {
-        host::block_id_at(host_ref, level, *a)
-            .is_some_and(|id| items::is_wire_endpoint(&id))
-            && host::block_id_at(host_ref, level, *b)
-                .is_some_and(|id| items::is_wire_endpoint(&id))
+        host::block_id_at(host_ref, level, *a).is_some_and(|id| items::is_wire_endpoint(&id))
+            && host::block_id_at(host_ref, level, *b).is_some_and(|id| items::is_wire_endpoint(&id))
     });
     reachable_nodes(start, &edges)
 }
@@ -721,7 +726,10 @@ fn collect_network(
     let snapshot: Vec<(Pos, IndexedNode)> = nodes_map()
         .read()
         .ok()
-        .and_then(|m| m.get(dim).map(|d| d.iter().map(|(&p, n)| (p, n.clone())).collect()))
+        .and_then(|m| {
+            m.get(dim)
+                .map(|d| d.iter().map(|(&p, n)| (p, n.clone())).collect())
+        })
         .unwrap_or_default();
 
     let mut out = Vec::new();
@@ -732,8 +740,8 @@ fn collect_network(
         let Some((mode, kind)) = block_kind(&node.block_id) else {
             continue;
         };
-        let connected = wired.contains(&p)
-            || (nexus_id.is_some() && node.nexus_id.as_deref() == nexus_id);
+        let connected =
+            wired.contains(&p) || (nexus_id.is_some() && node.nexus_id.as_deref() == nexus_id);
         if !connected || node.frequency != frequency || !node.enabled {
             continue;
         }
@@ -761,8 +769,8 @@ fn connected_probes(dim: &str, nexus_id: Option<&str>, wired: &[Pos]) -> Vec<Pos
             if node.block_id != "theurgy:logistics_capability_probe" {
                 continue;
             }
-            let connected = wired.contains(&p)
-                || (nexus_id.is_some() && node.nexus_id.as_deref() == nexus_id);
+            let connected =
+                wired.contains(&p) || (nexus_id.is_some() && node.nexus_id.as_deref() == nexus_id);
             if connected {
                 probes.push(p);
             }
@@ -851,12 +859,11 @@ fn transfer_fluids_filtered(
     };
 
     // Infinite world fluid source blocks (water, lava, sal ammoniac).
-    let world_fluid = host::block_id_at(&*host_ref, level, source).and_then(|block| match block
-        .as_str()
-    {
-        "minecraft:water" | "minecraft:lava" | "theurgy:sal_ammoniac" => Some(block),
-        _ => None,
-    });
+    let world_fluid =
+        host::block_id_at(&*host_ref, level, source).and_then(|block| match block.as_str() {
+            "minecraft:water" | "minecraft:lava" | "theurgy:sal_ammoniac" => Some(block),
+            _ => None,
+        });
     if let Some(fluid_id) = world_fluid {
         if !filter::allows_fluid(&*host_ref, source_filter, &fluid_id)
             || !filter::allows_fluid(&*host_ref, sink_filter, &fluid_id)
@@ -982,9 +989,10 @@ fn restore_attached_target_if_empty(
         entity.data[8] = 1;
         return;
     }
-    entity
-        .nbt
-        .insert("targets".into(), Tag::List(vec![Tag::Long(wire_pos_long(target))]));
+    entity.nbt.insert(
+        "targets".into(),
+        Tag::List(vec![Tag::Long(wire_pos_long(target))]),
+    );
     if entity.data.len() <= 8 {
         entity.data.resize(9, 0);
     }
@@ -1083,8 +1091,8 @@ pub fn tick(
             write_state(&mut entity.nbt, &state);
             return;
         }
-        let idx = (host::int(&entity.nbt, "roundRobinIndex", 0) + 1)
-            .rem_euclid(probes.len() as i32) as usize;
+        let idx = (host::int(&entity.nbt, "roundRobinIndex", 0) + 1).rem_euclid(probes.len() as i32)
+            as usize;
         host::set_int(&mut entity.nbt, "roundRobinIndex", idx as i32);
         let probe = probes[idx];
         let probe_facing = facing_of(&*host_ref, level, probe);
@@ -1168,9 +1176,7 @@ pub fn tick(
         (LeafNodeMode::Extract, CapabilityKind::Fluid) => {
             let sinks: Vec<_> = network
                 .iter()
-                .filter(|(_, m, k, _, _)| {
-                    *m == LeafNodeMode::Insert && *k == CapabilityKind::Fluid
-                })
+                .filter(|(_, m, k, _, _)| *m == LeafNodeMode::Insert && *k == CapabilityKind::Fluid)
                 .collect();
             if !sinks.is_empty() {
                 let idx = (host::int(&entity.nbt, "distributor", 0) + 1)
@@ -1188,7 +1194,9 @@ pub fn tick(
                     *sink_dir,
                     own_filter.as_ref(),
                     sink_filter.as_ref(),
-                    state.extraction_amount.clamp(1, MAX_FLUID_EXTRACTION_AMOUNT) as u32,
+                    state
+                        .extraction_amount
+                        .clamp(1, MAX_FLUID_EXTRACTION_AMOUNT) as u32,
                 );
                 if moved > 0 {
                     host::set_int(&mut entity.nbt, "lastTransfer", moved as i32);
@@ -1199,9 +1207,7 @@ pub fn tick(
             let sinks: Vec<(Pos, u8)> = network
                 .iter()
                 .filter(|(p, m, k, _, _)| {
-                    *p != pos
-                        && *m == LeafNodeMode::Insert
-                        && *k == CapabilityKind::MercuryFlux
+                    *p != pos && *m == LeafNodeMode::Insert && *k == CapabilityKind::MercuryFlux
                 })
                 .map(|(p, _, _, d, _)| (attached(*p, *d), *d))
                 .collect();
@@ -1210,19 +1216,16 @@ pub fn tick(
                 let shares = distribute_evenly(total, sinks.len());
                 let mut moved_total = 0;
                 for ((sink, face), amount) in sinks.iter().zip(shares) {
-                    if level.block_property(&*host_ref, *sink, "enabled").as_deref()
+                    if level
+                        .block_property(&*host_ref, *sink, "enabled")
+                        .as_deref()
                         == Some("false")
                     {
                         continue;
                     }
                     let incoming = flux::FluxDir::from_index(*face as usize);
-                    let moved = flux::insert_mercury_flux_at(
-                        host_ref,
-                        level,
-                        *sink,
-                        incoming,
-                        amount,
-                    );
+                    let moved =
+                        flux::insert_mercury_flux_at(host_ref, level, *sink, incoming, amount);
                     if moved > 0 {
                         state.flux_buffer -= moved;
                         moved_total += moved;
@@ -1435,7 +1438,10 @@ mod tests {
         let mut wire = Compound::new();
         wire.insert("from".into(), Tag::Long(wire_pos_long([40, 80, 40])));
         wire.insert("to".into(), Tag::Long(wire_pos_long([47, 80, 40])));
-        nbt.insert(WIRE_CONNECTIONS.into(), Tag::List(vec![Tag::Compound(wire)]));
+        nbt.insert(
+            WIRE_CONNECTIONS.into(),
+            Tag::List(vec![Tag::Compound(wire)]),
+        );
         assert_eq!(wire_records(&nbt), vec![([40, 80, 40], [47, 80, 40])]);
     }
 
@@ -1448,7 +1454,10 @@ mod tests {
         assert!(!on_slow_tick(5, 16, 20));
         assert!(on_slow_tick(0, -20, 20));
         assert!(!on_slow_tick(0, 0, 0));
-        assert_eq!(slow_tick_offset([1, 2, 3], 20), slow_tick_offset([1, 2, 3], 20));
+        assert_eq!(
+            slow_tick_offset([1, 2, 3], 20),
+            slow_tick_offset([1, 2, 3], 20)
+        );
         assert!(slow_tick_offset([0, 0, 0], 20) < 20);
     }
 
@@ -1473,7 +1482,10 @@ mod tests {
         ];
         let nodes = leaf_nodes_of("a", &cands);
         assert_eq!(nodes.len(), 2);
-        assert_eq!(insert_targets(&nodes, [9, 9, 9], CapabilityKind::Item).len(), 1);
+        assert_eq!(
+            insert_targets(&nodes, [9, 9, 9], CapabilityKind::Item).len(),
+            1
+        );
 
         let mut nbt = Compound::new();
         let state = LogisticsState {

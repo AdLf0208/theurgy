@@ -12,9 +12,9 @@ use std::sync::{LazyLock, Mutex, OnceLock};
 use mod_api::serde_json::{self, Value};
 use mod_api::{
     BlockEntityDrawContext, BlockEntityRenderBoundingBoxEvent, BlockEntitySubmitEvent,
-    BlockEntityUpdateTagEvent, BlockState, ClientHost, Compound, CubeFace, Host,
-    ModBlockEntity, ModBlockEntityView, StandaloneModelsEvent, SubmitCustomGeometryEvent, Tag,
-    WorldDepth, WorldQuad,
+    BlockEntityUpdateTagEvent, BlockState, ClientHost, Compound, CubeFace, Host, ModBlockEntity,
+    ModBlockEntityView, StandaloneModelsEvent, SubmitCustomGeometryEvent, Tag, WorldDepth,
+    WorldQuad,
 };
 
 use crate::engine::recipes::Tank;
@@ -500,7 +500,10 @@ fn parse_geo_model(text: &str) -> Option<GeoModelFile> {
         .iter()
         .map(|g| {
             let description = g.get("description").map(|d| GeoDescription {
-                texture_width: d.get("texture_width").and_then(Value::as_f64).map(|n| n as f32),
+                texture_width: d
+                    .get("texture_width")
+                    .and_then(Value::as_f64)
+                    .map(|n| n as f32),
                 texture_height: d
                     .get("texture_height")
                     .and_then(Value::as_f64)
@@ -842,7 +845,11 @@ fn geo_cube_faces(
         cube.origin[1] / 16.0,
         cube.origin[2] / 16.0,
     ];
-    let (x0, y0, z0) = (origin[0] - inflate, origin[1] - inflate, origin[2] - inflate);
+    let (x0, y0, z0) = (
+        origin[0] - inflate,
+        origin[1] - inflate,
+        origin[2] - inflate,
+    );
     let (x1, y1, z1) = (
         origin[0] + size[0] / 16.0 + inflate,
         origin[1] + size[1] / 16.0 + inflate,
@@ -856,12 +863,42 @@ fn geo_cube_faces(
     let top_right_front = [x1, y1, z1];
     let bottom_left_front = [x1, y0, z0];
     let bottom_right_front = [x1, y0, z1];
-    let west = [top_right_back, top_left_back, bottom_left_back, bottom_right_back];
-    let east = [top_left_front, top_right_front, bottom_right_front, bottom_left_front];
-    let north = [top_left_back, top_left_front, bottom_left_front, bottom_left_back];
-    let south = [top_right_front, top_right_back, bottom_right_back, bottom_right_front];
-    let up = [top_right_back, top_right_front, top_left_front, top_left_back];
-    let down = [bottom_left_back, bottom_left_front, bottom_right_front, bottom_right_back];
+    let west = [
+        top_right_back,
+        top_left_back,
+        bottom_left_back,
+        bottom_right_back,
+    ];
+    let east = [
+        top_left_front,
+        top_right_front,
+        bottom_right_front,
+        bottom_left_front,
+    ];
+    let north = [
+        top_left_back,
+        top_left_front,
+        bottom_left_front,
+        bottom_left_back,
+    ];
+    let south = [
+        top_right_front,
+        top_right_back,
+        bottom_right_back,
+        bottom_right_front,
+    ];
+    let up = [
+        top_right_back,
+        top_right_front,
+        top_left_front,
+        top_left_back,
+    ];
+    let down = [
+        bottom_left_back,
+        bottom_left_front,
+        bottom_right_front,
+        bottom_right_back,
+    ];
     let box_uvs = matches!(cube.uv, GeoUv::Array(_));
     let mut faces = Vec::with_capacity(6);
     for direction in ["west", "east", "north", "south", "up", "down"] {
@@ -879,12 +916,36 @@ fn geo_cube_faces(
             },
         };
         let vertices = match direction {
-            "west" => if mirror { east } else { west },
-            "east" => if mirror { west } else { east },
+            "west" => {
+                if mirror {
+                    east
+                } else {
+                    west
+                }
+            }
+            "east" => {
+                if mirror {
+                    west
+                } else {
+                    east
+                }
+            }
             "north" => north,
             "south" => south,
-            "up" => if mirror && !box_uvs { down } else { up },
-            _ => if mirror && !box_uvs { up } else { down },
+            "up" => {
+                if mirror && !box_uvs {
+                    down
+                } else {
+                    up
+                }
+            }
+            _ => {
+                if mirror && !box_uvs {
+                    up
+                } else {
+                    down
+                }
+            }
         };
         let left = uv[0] / texture_width * 16.0;
         let right = (uv[0] + uv_size[0]) / texture_width * 16.0;
@@ -1005,9 +1066,20 @@ fn render_bone(
         draw.translate(cube_pivot);
         rotate_zyx(draw, geo_rotation(cube.rotation));
         draw.translate(cube_pivot.map(|v| -v));
-        for face in geo_cube_faces(cube, bone.inflate, bone.mirror, texture_width, texture_height) {
+        for face in geo_cube_faces(
+            cube,
+            bone.inflate,
+            bone.mirror,
+            texture_width,
+            texture_height,
+        ) {
             if portal {
-                let _ = draw.quad("block/obsidian", face.corners, [0.0, 0.0, 16.0, 16.0], 0x201040);
+                let _ = draw.quad(
+                    "block/obsidian",
+                    face.corners,
+                    [0.0, 0.0, 16.0, 16.0],
+                    0x201040,
+                );
             } else {
                 let _ = draw.quad(texture, face.corners, face.uv, 0xFF_FFFF);
             }
@@ -1079,12 +1151,37 @@ pub(crate) fn vanilla_cube_faces(cube: &VanillaCube, tex_size: [f32; 2]) -> Vec<
     );
     let (v0, v1, v2) = (tv, tv + dz, tv + dz + dy);
     let polygons: [(&'static str, [usize; 4], [f32; 4], bool); 6] = [
-        ("down", [5, 4, 0, 1], [u1, v0, u2, v1], dx == 0.0 || dz == 0.0),
+        (
+            "down",
+            [5, 4, 0, 1],
+            [u1, v0, u2, v1],
+            dx == 0.0 || dz == 0.0,
+        ),
         ("up", [2, 3, 7, 6], [u2, v1, u3, v0], dx == 0.0 || dz == 0.0),
-        ("west", [0, 4, 7, 3], [u0, v1, u1, v2], dz == 0.0 || dy == 0.0),
-        ("north", [1, 0, 3, 2], [u1, v1, u2, v2], dx == 0.0 || dy == 0.0),
-        ("east", [5, 1, 2, 6], [u2, v1, u4, v2], dz == 0.0 || dy == 0.0),
-        ("south", [4, 5, 6, 7], [u4, v1, u5, v2], dx == 0.0 || dy == 0.0),
+        (
+            "west",
+            [0, 4, 7, 3],
+            [u0, v1, u1, v2],
+            dz == 0.0 || dy == 0.0,
+        ),
+        (
+            "north",
+            [1, 0, 3, 2],
+            [u1, v1, u2, v2],
+            dx == 0.0 || dy == 0.0,
+        ),
+        (
+            "east",
+            [5, 1, 2, 6],
+            [u2, v1, u4, v2],
+            dz == 0.0 || dy == 0.0,
+        ),
+        (
+            "south",
+            [4, 5, 6, 7],
+            [u4, v1, u5, v2],
+            dx == 0.0 || dy == 0.0,
+        ),
     ];
     let mut faces = Vec::new();
     for (direction, indices, [a, b, c, d], empty) in polygons {
@@ -1335,13 +1432,21 @@ fn submit_fluid_quads(
     let old_light = draw.light();
     draw.set_light(state.fluid_light as u32);
     for quad in fluid_quads(inset, state) {
-        let u0 = quad.uvs.iter().map(|uv| uv[0]).fold(f32::INFINITY, f32::min);
+        let u0 = quad
+            .uvs
+            .iter()
+            .map(|uv| uv[0])
+            .fold(f32::INFINITY, f32::min);
         let u1 = quad
             .uvs
             .iter()
             .map(|uv| uv[0])
             .fold(f32::NEG_INFINITY, f32::max);
-        let v0 = quad.uvs.iter().map(|uv| uv[1]).fold(f32::INFINITY, f32::min);
+        let v0 = quad
+            .uvs
+            .iter()
+            .map(|uv| uv[1])
+            .fold(f32::INFINITY, f32::min);
         let v1 = quad
             .uvs
             .iter()
@@ -1414,7 +1519,13 @@ const TRAIL_LIFE: i64 = 3;
 
 /// The motes of one leg from `from` to `to`, flowing with `phase` (0 to 1) and blending from
 /// `start` to `end` (`GlowTrailProjectile.colors`).
-pub fn trail_glows(from: [f64; 3], to: [f64; 3], start: [f32; 3], end: [f32; 3], phase: f32) -> Vec<Glow> {
+pub fn trail_glows(
+    from: [f64; 3],
+    to: [f64; 3],
+    start: [f32; 3],
+    end: [f32; 3],
+    phase: f32,
+) -> Vec<Glow> {
     (0..TRAIL_MOTES)
         .map(|step| {
             let t = (step as f32 / TRAIL_MOTES as f32 + phase).fract();
@@ -1445,7 +1556,11 @@ pub fn billboard(center: [f64; 3], camera: [f64; 3], half: f64, diamond: bool) -
     // Right is across the view and the world's up; straight up or down has no such axis.
     let mut right = [look[2], 0.0, -look[0]];
     let across = (right[0] * right[0] + right[2] * right[2]).sqrt();
-    right = if across < 1.0e-6 { [1.0, 0.0, 0.0] } else { right.map(|v| v / across) };
+    right = if across < 1.0e-6 {
+        [1.0, 0.0, 0.0]
+    } else {
+        right.map(|v| v / across)
+    };
     let up = [
         right[1] * look[2] - right[2] * look[1],
         right[2] * look[0] - right[0] * look[2],
@@ -1456,15 +1571,28 @@ pub fn billboard(center: [f64; 3], camera: [f64; 3], half: f64, diamond: bool) -
     };
     if diamond {
         let reach = std::f64::consts::SQRT_2;
-        [corner(0.0, reach), corner(-reach, 0.0), corner(0.0, -reach), corner(reach, 0.0)]
+        [
+            corner(0.0, reach),
+            corner(-reach, 0.0),
+            corner(0.0, -reach),
+            corner(reach, 0.0),
+        ]
     } else {
-        [corner(-1.0, 1.0), corner(-1.0, -1.0), corner(1.0, -1.0), corner(1.0, 1.0)]
+        [
+            corner(-1.0, 1.0),
+            corner(-1.0, -1.0),
+            corner(1.0, -1.0),
+            corner(1.0, 1.0),
+        ]
     }
 }
 
 fn argb(alpha: f32, color: [f32; 3]) -> u32 {
     let channel = |v: f32| (v.clamp(0.0, 1.0) * 255.0) as u32;
-    (channel(alpha) << 24) | (channel(color[0]) << 16) | (channel(color[1]) << 8) | channel(color[2])
+    (channel(alpha) << 24)
+        | (channel(color[0]) << 16)
+        | (channel(color[1]) << 8)
+        | channel(color[2])
 }
 
 /// A mote as blended quads: a wide faint halo, a tighter one and a bright core.
@@ -1496,7 +1624,10 @@ pub fn draw_trails(event: &mut SubmitCustomGeometryEvent<'_>) {
             return;
         };
         trails.retain(|_, (seen, _)| (now - *seen).abs() <= TRAIL_LIFE);
-        trails.values().flat_map(|(_, glows)| glows.iter().copied()).collect()
+        trails
+            .values()
+            .flat_map(|(_, glows)| glows.iter().copied())
+            .collect()
     };
     if glows.is_empty() {
         return;
@@ -1549,12 +1680,19 @@ fn draw_reformation(
         _ => [0.0, 1.0, 0.0],
     };
     let emitter = std::array::from_fn(|axis| f64::from(pos[axis]) + 0.5 - normal[axis] * 0.5);
-    let target_from =
-        std::array::from_fn(|axis| f64::from(target[axis]) + 0.5 + if axis == 1 { 0.5 } else { 0.0 });
+    let target_from = std::array::from_fn(|axis| {
+        f64::from(target[axis]) + 0.5 + if axis == 1 { 0.5 } else { 0.0 }
+    });
     let phase = (draw.game_time().rem_euclid(40) as f32 + draw.partial()) / 40.0;
     // `GlowTrailProjectile`'s three legs and colours: emitter to target, target to each
     // source, each source to the result.
-    let mut glows = trail_glows(emitter, target_from, [1.0, 1.0, 1.0], [0.0, 0.0, 1.0], phase);
+    let mut glows = trail_glows(
+        emitter,
+        target_from,
+        [1.0, 1.0, 1.0],
+        [0.0, 0.0, 1.0],
+        phase,
+    );
     let result_to: [f64; 3] = std::array::from_fn(|axis| {
         f64::from(result[axis]) + 0.5 + if axis == 1 { 0.7 } else { 0.0 }
     });
@@ -1562,7 +1700,13 @@ fn draw_reformation(
         let source_from: [f64; 3] = std::array::from_fn(|axis| {
             f64::from(source[axis]) + 0.5 + if axis == 1 { 0.7 } else { 0.0 }
         });
-        glows.extend(trail_glows(target_from, source_from, [0.0, 0.0, 1.0], [1.0, 0.0, 1.0], phase));
+        glows.extend(trail_glows(
+            target_from,
+            source_from,
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 1.0],
+            phase,
+        ));
         glows.extend(trail_glows(
             source_from,
             result_to,
@@ -1576,11 +1720,7 @@ fn draw_reformation(
     }
 }
 
-fn draw_held_fit(
-    host_ref: &dyn ClientHost,
-    block: &str,
-    draw: &mut dyn BlockEntityDrawContext,
-) {
+fn draw_held_fit(host_ref: &dyn ClientHost, block: &str, draw: &mut dyn BlockEntityDrawContext) {
     let settings = config::get();
     if !settings.enable_held_stack_fit_outline {
         return;
@@ -1619,7 +1759,12 @@ fn draw_held_fit(
         ([0.0, 1.0 - w, 0.0], [w, 1.0, 1.0]),
         ([1.0 - w, 1.0 - w, 0.0], [1.0, 1.0, 1.0]),
     ] {
-        let _ = draw.cube(from.map(|v| v * 16.0), to.map(|v| v * 16.0), [face; 6], 0xFF_FFFF);
+        let _ = draw.cube(
+            from.map(|v| v * 16.0),
+            to.map(|v| v * 16.0),
+            [face; 6],
+            0xFF_FFFF,
+        );
     }
 }
 
@@ -1710,15 +1855,7 @@ pub fn submit(host_ref: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>)
         };
         for flat in bones.iter().filter(|bone| bone.parent.is_none()) {
             render_bone(
-                draw,
-                flat.bone,
-                &bones,
-                &hidden,
-                animation,
-                seconds,
-                texture,
-                width,
-                height,
+                draw, flat.bone, &bones, &hidden, animation, seconds, texture, width, height,
             );
         }
         draw.pop();
@@ -1738,7 +1875,11 @@ pub fn submit(host_ref: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>)
     ) {
         let tank_block = block == "theurgy:sal_ammoniac_tank";
         let capacity = if tank_block { 2_000 } else { 10_000 };
-        let tank = fluid_tank(entity, capacity, if tank_block { "tank" } else { "waterTank" });
+        let tank = fluid_tank(
+            entity,
+            capacity,
+            if tank_block { "tank" } else { "waterTank" },
+        );
         let fill = (tank.amount as f32 / tank.capacity.max(1) as f32).clamp(0.0, 1.0);
         let (block_height, cap_height, inset) = if tank_block {
             (15.0 / 16.0 - 2.0 / 128.0, 0.25, 2.0 / 16.0 + 2.0 / 128.0)
@@ -1778,7 +1919,9 @@ pub fn bounds(event: &mut BlockEntityRenderBoundingBoxEvent<'_>) {
     {
         let width = description.visible_bounds_width.unwrap_or(2.0);
         let height = description.visible_bounds_height.unwrap_or(2.5);
-        let offset = description.visible_bounds_offset.unwrap_or([0.0, 0.75, 0.0]);
+        let offset = description
+            .visible_bounds_offset
+            .unwrap_or([0.0, 0.75, 0.0]);
         *event.bounds = [
             -width / 2.0,
             offset[1] - 1.0,
@@ -1828,7 +1971,10 @@ mod tests {
     }
 
     fn face<'a>(faces: &'a [GeoFace], direction: &str) -> &'a GeoFace {
-        faces.iter().find(|f| f.direction == direction).expect(direction)
+        faces
+            .iter()
+            .find(|f| f.direction == direction)
+            .expect(direction)
     }
 
     fn close(a: f32, b: f32) -> bool {
@@ -1837,8 +1983,26 @@ mod tests {
 
     #[test]
     fn cauldron_quads_and_light_match_java() {
-        assert!(extract_cauldron(&nbt_with(None, None), 0xF0, 0, 0xFFFF_FFFF, SpriteBounds::FULL).empty);
-        assert!(extract_cauldron(&nbt_with(Some(("theurgy:sal_ammoniac", 0)), None), 0xF0, 0, 0xFFFF_FFFF, SpriteBounds::FULL).empty);
+        assert!(
+            extract_cauldron(
+                &nbt_with(None, None),
+                0xF0,
+                0,
+                0xFFFF_FFFF,
+                SpriteBounds::FULL
+            )
+            .empty
+        );
+        assert!(
+            extract_cauldron(
+                &nbt_with(Some(("theurgy:sal_ammoniac", 0)), None),
+                0xF0,
+                0,
+                0xFFFF_FFFF,
+                SpriteBounds::FULL
+            )
+            .empty
+        );
 
         let nbt = nbt_with(Some(("theurgy:sal_ammoniac", CAULDRON_CAPACITY / 2)), None);
         let s = extract_cauldron(&nbt, 0xF0, 0, 0xFFFF_FFFF, SpriteBounds::FULL);
@@ -1847,7 +2011,10 @@ mod tests {
         assert!((s.bottom_y + FLUID_HEIGHT * 0.5 - s.surface_y).abs() < 1e-4);
         assert_eq!(cauldron_quads(&s).len(), 5);
 
-        let over = nbt_with(Some(("theurgy:sal_ammoniac", CAULDRON_CAPACITY + 500)), Some(0xAABBCCDD));
+        let over = nbt_with(
+            Some(("theurgy:sal_ammoniac", CAULDRON_CAPACITY + 500)),
+            Some(0xAABBCCDD),
+        );
         assert_eq!(cauldron_color(&over, 0), 0xAABBCCDD);
         let s2 = extract_cauldron(&over, 0x500, 15, 0xFFFF_FFFF, SpriteBounds::FULL);
         assert_eq!((s2.fluid_light >> 4) & 0xF, 15);
@@ -1863,11 +2030,25 @@ mod tests {
             64.0,
         );
         assert_eq!(faces.len(), 6);
-        assert!(face(&faces, "west").corners.iter().all(|c| close(c[0], -3.0 / 16.0)));
-        assert!(face(&faces, "east").corners.iter().all(|c| close(c[0], -1.0 / 16.0)));
+        assert!(
+            face(&faces, "west")
+                .corners
+                .iter()
+                .all(|c| close(c[0], -3.0 / 16.0))
+        );
+        assert!(
+            face(&faces, "east")
+                .corners
+                .iter()
+                .all(|c| close(c[0], -1.0 / 16.0))
+        );
 
         let faces = geo_cube_faces(
-            &cube([-3.0, 15.1, -3.0], [6.0, 2.0, 6.0], GeoUv::Array([73.0, 0.0])),
+            &cube(
+                [-3.0, 15.1, -3.0],
+                [6.0, 2.0, 6.0],
+                GeoUv::Array([73.0, 0.0]),
+            ),
             None,
             None,
             128.0,
@@ -1886,12 +2067,30 @@ mod tests {
 
     #[test]
     fn a_trail_is_motes_flowing_from_one_end_to_the_other() {
-        let glows = trail_glows([0.0, 0.0, 0.0], [12.0, 0.0, 0.0], [1.0, 1.0, 1.0], [0.0, 0.0, 1.0], 0.0);
+        let glows = trail_glows(
+            [0.0, 0.0, 0.0],
+            [12.0, 0.0, 0.0],
+            [1.0, 1.0, 1.0],
+            [0.0, 0.0, 1.0],
+            0.0,
+        );
         assert_eq!(glows.len(), TRAIL_MOTES);
-        assert_eq!(glows[0], Glow { at: [0.0, 0.0, 0.0], color: [1.0, 1.0, 1.0] });
+        assert_eq!(
+            glows[0],
+            Glow {
+                at: [0.0, 0.0, 0.0],
+                color: [1.0, 1.0, 1.0]
+            }
+        );
         assert!((glows[6].at[0] - 6.0).abs() < 1.0e-6);
         // Half a cycle later every mote is half the leg further on, wrapping at its end.
-        let later = trail_glows([0.0, 0.0, 0.0], [12.0, 0.0, 0.0], [1.0, 1.0, 1.0], [0.0, 0.0, 1.0], 0.5);
+        let later = trail_glows(
+            [0.0, 0.0, 0.0],
+            [12.0, 0.0, 0.0],
+            [1.0, 1.0, 1.0],
+            [0.0, 0.0, 1.0],
+            0.5,
+        );
         assert!((later[0].at[0] - 6.0).abs() < 1.0e-6);
         assert!((later[6].at[0] - 0.0).abs() < 1.0e-6);
     }
@@ -1913,7 +2112,13 @@ mod tests {
                 }
             }
         }
-        let quads = glow_quads(&Glow { at: center, color: [0.0, 0.0, 1.0] }, [0.0, 64.0, 0.0]);
+        let quads = glow_quads(
+            &Glow {
+                at: center,
+                color: [0.0, 0.0, 1.0],
+            },
+            [0.0, 64.0, 0.0],
+        );
         assert_eq!(quads.len(), 5);
         // Halo first, faint; the core last, nearly opaque.
         assert!(quads[0].color >> 24 < 0x40 && quads[4].color >> 24 > 0xC0);
@@ -1946,10 +2151,22 @@ mod tests {
 
     #[test]
     fn digestion_vat_vanilla_parts_and_easing() {
-        assert_eq!(vanilla_cube_faces(&DIGESTION_SIDE[0], [16.0, 16.0]).len(), 1);
-        assert_eq!(vanilla_cube_faces(&DIGESTION_PLANE[0], [32.0, 32.0]).len(), 2);
-        assert_eq!(vanilla_cube_faces(&DIGESTION_NECK[1], [32.0, 32.0]).len(), 6);
-        assert!(close(ease("easeInOutCubic", 0.25, &[]), 4.0 * 0.25f32.powi(3)));
+        assert_eq!(
+            vanilla_cube_faces(&DIGESTION_SIDE[0], [16.0, 16.0]).len(),
+            1
+        );
+        assert_eq!(
+            vanilla_cube_faces(&DIGESTION_PLANE[0], [32.0, 32.0]).len(),
+            2
+        );
+        assert_eq!(
+            vanilla_cube_faces(&DIGESTION_NECK[1], [32.0, 32.0]).len(),
+            6
+        );
+        assert!(close(
+            ease("easeInOutCubic", 0.25, &[]),
+            4.0 * 0.25f32.powi(3)
+        ));
         assert_eq!(cauldron_bounding_box(), ([0.0; 3], [1.0; 3]));
         assert!(carries_model("theurgy:distiller"));
     }

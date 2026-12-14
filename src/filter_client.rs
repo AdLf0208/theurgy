@@ -160,7 +160,10 @@ fn layout(kind: Kind) -> Layout {
 
 /// The screen's top left corner in a GUI of `gui` pixels.
 fn origin(layout: &Layout, gui: [f32; 2]) -> [f32; 2] {
-    [((gui[0] - layout.size[0]) / 2.0).floor(), ((gui[1] - layout.size[1]) / 2.0).floor()]
+    [
+        ((gui[0] - layout.size[0]) / 2.0).floor(),
+        ((gui[1] - layout.size[1]) / 2.0).floor(),
+    ]
 }
 
 /// Where inventory slot `slot` (0 to 8 the hotbar, 9 to 35 the rows above it) is drawn.
@@ -175,7 +178,10 @@ fn inventory_slot_at(layout: &Layout, slot: usize) -> [f32; 2] {
 }
 
 fn list_slot_at(slot: usize) -> [f32; 2] {
-    [LIST_GRID[0] + (slot % 9) as f32 * SLOT, LIST_GRID[1] + (slot / 9) as f32 * SLOT]
+    [
+        LIST_GRID[0] + (slot % 9) as f32 * SLOT,
+        LIST_GRID[1] + (slot / 9) as f32 * SLOT,
+    ]
 }
 
 fn inside(point: [f32; 2], rect: [f32; 4]) -> bool {
@@ -207,10 +213,16 @@ enum Target {
 /// `point` is relative to the screen's top left corner.
 fn target_at(kind: Kind, point: [f32; 2]) -> Option<Target> {
     let layout = layout(kind);
-    if let Some(slot) = (0..36).find(|slot| inside(point, square(inventory_slot_at(&layout, *slot), SLOT))) {
+    if let Some(slot) =
+        (0..36).find(|slot| inside(point, square(inventory_slot_at(&layout, *slot), SLOT)))
+    {
         return Some(Target::Inventory(slot));
     }
-    if let Some(index) = layout.toggles.iter().position(|at| inside(point, square(*at, BUTTON))) {
+    if let Some(index) = layout
+        .toggles
+        .iter()
+        .position(|at| inside(point, square(*at, BUTTON)))
+    {
         return Some(Target::Toggle(index));
     }
     if inside(point, square(layout.reset, BUTTON)) {
@@ -257,7 +269,13 @@ fn kept_ghosts(host_ref: &dyn Host, stack: &ItemStack, component: &str) -> Vec<(
         .into_iter()
         .filter_map(|(slot, item)| {
             let stack = filter::stack_from_template(host_ref, &item)?;
-            Some((slot, Ghost { stack, source: GhostSource::Kept(slot) }))
+            Some((
+                slot,
+                Ghost {
+                    stack,
+                    source: GhostSource::Kept(slot),
+                },
+            ))
         })
         .collect()
 }
@@ -306,7 +324,11 @@ fn load(host_ref: &dyn ClientHost, stack: &ItemStack, hand: Hand) -> Option<Filt
             }
         }
         Kind::Attribute => {
-            let cfg = map(items::component_tag(host_ref, stack, filter::ATTRIBUTE_CONFIG));
+            let cfg = map(items::component_tag(
+                host_ref,
+                stack,
+                filter::ATTRIBUTE_CONFIG,
+            ));
             let mode = host::string(&cfg, "mode").unwrap_or_default();
             ui.mode = ATTRIBUTE_MODES.iter().position(|m| *m == mode).unwrap_or(0);
             if let Some(Tag::List(rules)) = cfg.get(&"rules".into()) {
@@ -426,19 +448,30 @@ fn candidates(host_ref: &dyn ClientHost, reference: Option<&ItemStack>) -> Vec<C
     let mut out = Vec::new();
     for (id, kind) in StandardKind::ALL {
         if filter::eval_standard(host_ref, &kind, stack) {
-            out.push(Candidate { type_id: "codedefinedgui:standard", value: id.to_owned() });
+            out.push(Candidate {
+                type_id: "codedefinedgui:standard",
+                value: id.to_owned(),
+            });
         }
     }
     for tag in known_item_tags() {
         if host::in_item_tag(host_ref, stack.item(), &tag) {
-            out.push(Candidate { type_id: "codedefinedgui:in_tag", value: tag });
+            out.push(Candidate {
+                type_id: "codedefinedgui:in_tag",
+                value: tag,
+            });
         }
     }
     let id = stack.item().id(host_ref);
     if let Some((namespace, _)) = id.split_once(':') {
-        out.push(Candidate { type_id: "codedefinedgui:added_by", value: namespace.to_owned() });
+        out.push(Candidate {
+            type_id: "codedefinedgui:added_by",
+            value: namespace.to_owned(),
+        });
     }
-    if let Some(Tag::Compound(levels)) = items::component_tag(host_ref, stack, "minecraft:enchantments") {
+    if let Some(Tag::Compound(levels)) =
+        items::component_tag(host_ref, stack, "minecraft:enchantments")
+    {
         // 26.3 stores the levels directly; older data nests them under `levels`.
         let levels = match levels.get(&"levels".into()) {
             Some(Tag::Compound(nested)) => nested.clone(),
@@ -452,12 +485,19 @@ fn candidates(host_ref: &dyn ClientHost, reference: Option<&ItemStack>) -> Vec<C
         }
     }
     if let Some(fluid) = filter::stack_fluid_id(host_ref, stack) {
-        out.push(Candidate { type_id: "codedefinedgui:has_fluid", value: fluid });
+        out.push(Candidate {
+            type_id: "codedefinedgui:has_fluid",
+            value: fluid,
+        });
     }
-    if let Some(Tag::String(name)) = items::component_tag(host_ref, stack, "minecraft:custom_name") {
+    if let Some(Tag::String(name)) = items::component_tag(host_ref, stack, "minecraft:custom_name")
+    {
         let name = name.to_string_lossy();
         if !name.trim().is_empty() {
-            out.push(Candidate { type_id: "codedefinedgui:has_name", value: name });
+            out.push(Candidate {
+                type_id: "codedefinedgui:has_name",
+                value: name,
+            });
         }
     }
     out
@@ -470,9 +510,10 @@ fn translated(key: &str, arguments: Vec<Text>) -> Text {
 /// `ItemAttributeType.describe`: a rule in words.
 fn describe(host_ref: &dyn ClientHost, type_id: &str, value: &str, inverted: bool) -> Text {
     let base = match type_id {
-        "codedefinedgui:standard" => {
-            translated(&format!("codedefinedgui.filter.attribute.standard.{value}"), Vec::new())
-        }
+        "codedefinedgui:standard" => translated(
+            &format!("codedefinedgui.filter.attribute.standard.{value}"),
+            Vec::new(),
+        ),
         "codedefinedgui:in_tag" => translated(
             "codedefinedgui.filter.attribute.in_tag",
             vec![Text::literal(format!("#{value}"))],
@@ -485,7 +526,10 @@ fn describe(host_ref: &dyn ClientHost, type_id: &str, value: &str, inverted: boo
             let (namespace, path) = value.split_once(':').unwrap_or(("minecraft", value));
             translated(
                 "codedefinedgui.filter.attribute.has_enchantment",
-                vec![translated(&format!("enchantment.{namespace}.{path}"), Vec::new())],
+                vec![translated(
+                    &format!("enchantment.{namespace}.{path}"),
+                    Vec::new(),
+                )],
             )
         }
         "codedefinedgui:has_fluid" | "codedefinedgui:fluid_contents" => translated(
@@ -507,7 +551,9 @@ fn describe(host_ref: &dyn ClientHost, type_id: &str, value: &str, inverted: boo
 
 /// `AttributeFilterMenu.canAddSelected`: a candidate already a rule, either way round, is not added again.
 fn can_add(rules: &[Rule], candidate: &Candidate) -> bool {
-    !rules.iter().any(|rule| rule.type_id == candidate.type_id && rule.value == candidate.value)
+    !rules
+        .iter()
+        .any(|rule| rule.type_id == candidate.type_id && rule.value == candidate.value)
 }
 
 /// The window of entries a selection tooltip lists around `selected`
@@ -528,22 +574,44 @@ fn sprite_name(name: &str) -> String {
 
 /// A whole sprite of `size` texels drawn at `at`, tinted.
 fn sprite(draw: &mut dyn DrawContext, name: &str, size: [f32; 2], at: [f32; 2], tint: Option<u32>) {
-    let _ = draw.sprite(&sprite_name(name), [0.0, 0.0, size[0], size[1]], [at[0], at[1], size[0], size[1]], tint);
+    let _ = draw.sprite(
+        &sprite_name(name),
+        [0.0, 0.0, size[0], size[1]],
+        [at[0], at[1], size[0], size[1]],
+        tint,
+    );
 }
 
 /// The spans of one axis of a nine-slice: `(texel start, texel length, pixel start, pixel length)`
 /// for the leading border, the stretched middle and the trailing border.
-fn nine_slice_spans(texture: f32, border: f32, start: f32, length: f32) -> [(f32, f32, f32, f32); 3] {
+fn nine_slice_spans(
+    texture: f32,
+    border: f32,
+    start: f32,
+    length: f32,
+) -> [(f32, f32, f32, f32); 3] {
     let edge = border.min(length / 2.0);
     [
         (0.0, edge, start, edge),
-        (border, texture - 2.0 * border, start + edge, length - 2.0 * edge),
+        (
+            border,
+            texture - 2.0 * border,
+            start + edge,
+            length - 2.0 * edge,
+        ),
         (texture - edge, edge, start + length - edge, edge),
     ]
 }
 
 /// A sprite with `border` texel edges stretched over `rect` (`gui.scaling: nine_slice`).
-fn nine_slice(draw: &mut dyn DrawContext, name: &str, texture: f32, border: f32, rect: [f32; 4], tint: u32) {
+fn nine_slice(
+    draw: &mut dyn DrawContext,
+    name: &str,
+    texture: f32,
+    border: f32,
+    rect: [f32; 4],
+    tint: u32,
+) {
     let name = sprite_name(name);
     for (v, vh, y, h) in nine_slice_spans(texture, border, rect[1], rect[3]) {
         for (u, uw, x, w) in nine_slice_spans(texture, border, rect[0], rect[2]) {
@@ -560,7 +628,13 @@ fn panel(draw: &mut dyn DrawContext, rect: [f32; 4], tint: u32) {
 
 /// A slot's frame around the item position `at`.
 fn slot_frame(draw: &mut dyn DrawContext, at: [f32; 2]) {
-    sprite(draw, "inventory_slot", [18.0, 18.0], [at[0] - 1.0, at[1] - 1.0], Some(SLOT_TINT));
+    sprite(
+        draw,
+        "inventory_slot",
+        [18.0, 18.0],
+        [at[0] - 1.0, at[1] - 1.0],
+        Some(SLOT_TINT),
+    );
 }
 
 /// `IconButtonWidget`: pressed while it is the chosen one (or cannot be used), lit under the mouse.
@@ -593,7 +667,13 @@ fn styled(text: Text, color: &str, italic: bool) -> Text {
 fn paint_text(draw: &mut dyn DrawContext, text: Text, at: [f32; 2], color: u32) {
     let _ = draw.gui_paint(&[
         GuiDraw::Push(vec![PoseOp::Translate(at[0], at[1])]),
-        GuiDraw::Text { text, x: 0, y: 0, color, shadow: false },
+        GuiDraw::Text {
+            text,
+            x: 0,
+            y: 0,
+            color,
+            shadow: false,
+        },
         GuiDraw::Pop,
     ]);
 }
@@ -603,7 +683,11 @@ fn button_tooltip(key: &str, detailed: bool, shift: bool) -> Vec<Text> {
     let mut lines = vec![translated(&format!("{key}.tooltip"), Vec::new())];
     if detailed {
         lines.push(if shift {
-            styled(translated(&format!("{key}.tooltip.shift"), Vec::new()), "gray", false)
+            styled(
+                translated(&format!("{key}.tooltip.shift"), Vec::new()),
+                "gray",
+                false,
+            )
         } else {
             translated("codedefinedgui.tooltip.show_extended", Vec::new())
         });
@@ -634,9 +718,18 @@ fn selection_tooltip(host_ref: &dyn ClientHost, ui: &FilterUi) -> Vec<Text> {
     }
     for index in start..end {
         let candidate = &ui.candidates[index];
-        let (prefix, color) = if index == selected { ("-> ", "white") } else { ("> ", "gray") };
+        let (prefix, color) = if index == selected {
+            ("-> ", "white")
+        } else {
+            ("> ", "gray")
+        };
         lines.push(styled(
-            Text::literal(prefix).append(describe(host_ref, candidate.type_id, &candidate.value, false)),
+            Text::literal(prefix).append(describe(
+                host_ref,
+                candidate.type_id,
+                &candidate.value,
+                false,
+            )),
             color,
             false,
         ));
@@ -645,7 +738,10 @@ fn selection_tooltip(host_ref: &dyn ClientHost, ui: &FilterUi) -> Vec<Text> {
         lines.push(more());
     }
     lines.push(styled(
-        translated("codedefinedgui.filter.attribute.scroll_to_select", Vec::new()),
+        translated(
+            "codedefinedgui.filter.attribute.scroll_to_select",
+            Vec::new(),
+        ),
         "dark_gray",
         true,
     ));
@@ -655,10 +751,16 @@ fn selection_tooltip(host_ref: &dyn ClientHost, ui: &FilterUi) -> Vec<Text> {
 /// `AttributeFilterDefinition.summary`: the mode and the first four rules.
 fn summary_tooltip(host_ref: &dyn ClientHost, ui: &FilterUi) -> Vec<Text> {
     if ui.rules.is_empty() {
-        return vec![translated("codedefinedgui.filter.attribute.no_rules", Vec::new())];
+        return vec![translated(
+            "codedefinedgui.filter.attribute.no_rules",
+            Vec::new(),
+        )];
     }
     let mode = translated(
-        &format!("codedefinedgui.filter.attribute.mode.{}", ATTRIBUTE_MODES[ui.mode]),
+        &format!(
+            "codedefinedgui.filter.attribute.mode.{}",
+            ATTRIBUTE_MODES[ui.mode]
+        ),
         Vec::new(),
     );
     let mut lines = vec![styled(
@@ -667,9 +769,12 @@ fn summary_tooltip(host_ref: &dyn ClientHost, ui: &FilterUi) -> Vec<Text> {
         false,
     )];
     for rule in ui.rules.iter().take(4) {
-        lines.push(
-            Text::literal("- ").append(describe(host_ref, &rule.type_id, &rule.value, rule.inverted)),
-        );
+        lines.push(Text::literal("- ").append(describe(
+            host_ref,
+            &rule.type_id,
+            &rule.value,
+            rule.inverted,
+        )));
     }
     if ui.rules.len() > 4 {
         lines.push(styled(
@@ -685,7 +790,10 @@ fn summary_tooltip(host_ref: &dyn ClientHost, ui: &FilterUi) -> Vec<Text> {
 }
 
 fn stack_tooltip(host_ref: &dyn ClientHost, stack: &ItemStack) -> Vec<Text> {
-    vec![Text::literal(item_name(host_ref, &stack.item().id(host_ref)))]
+    vec![Text::literal(item_name(
+        host_ref,
+        &stack.item().id(host_ref),
+    ))]
 }
 
 /// The toggle buttons of a screen: `(icon, lang key, whether it is the chosen one)`.
@@ -693,14 +801,38 @@ fn toggles(ui: &FilterUi) -> Vec<(&'static str, &'static str, bool)> {
     match ui.kind {
         Kind::List => vec![
             ("deny_list", "codedefinedgui.filter.list.mode.deny", ui.deny),
-            ("accept_list", "codedefinedgui.filter.list.mode.allow", !ui.deny),
-            ("respect_data_components", "codedefinedgui.filter.list.respect_data", ui.respect),
-            ("ignore_data_components", "codedefinedgui.filter.list.ignore_data", !ui.respect),
+            (
+                "accept_list",
+                "codedefinedgui.filter.list.mode.allow",
+                !ui.deny,
+            ),
+            (
+                "respect_data_components",
+                "codedefinedgui.filter.list.respect_data",
+                ui.respect,
+            ),
+            (
+                "ignore_data_components",
+                "codedefinedgui.filter.list.ignore_data",
+                !ui.respect,
+            ),
         ],
         Kind::Attribute => vec![
-            ("accept_list_or", "codedefinedgui.filter.attribute.mode.match_any", ui.mode == 0),
-            ("accept_list_and", "codedefinedgui.filter.attribute.mode.match_all", ui.mode == 1),
-            ("deny_list_alt", "codedefinedgui.filter.attribute.mode.deny", ui.mode == 2),
+            (
+                "accept_list_or",
+                "codedefinedgui.filter.attribute.mode.match_any",
+                ui.mode == 0,
+            ),
+            (
+                "accept_list_and",
+                "codedefinedgui.filter.attribute.mode.match_all",
+                ui.mode == 1,
+            ),
+            (
+                "deny_list_alt",
+                "codedefinedgui.filter.attribute.mode.deny",
+                ui.mode == 2,
+            ),
         ],
     }
 }
@@ -733,7 +865,11 @@ pub fn render(
     // The panel goes under the top bar, which hides its upper border.
     panel(draw, rect(layout.panel), BACKGROUND_TINT);
     let inventory = layout.inventory;
-    panel(draw, rect([inventory[0] - 8.0, inventory[1] - 8.0, 176.0, 90.0]), BACKGROUND_TINT);
+    panel(
+        draw,
+        rect([inventory[0] - 8.0, inventory[1] - 8.0, 176.0, 90.0]),
+        BACKGROUND_TINT,
+    );
     panel(draw, rect([0.0, 0.0, layout.size[0], 15.0]), TOP_BAR_TINT);
     let title_x = (layout.size[0] - draw.text_width(&ui.title)) / 2.0;
     draw.text(&ui.title, at([title_x.floor(), 4.0]), BLACK, false);
@@ -767,40 +903,71 @@ pub fn render(
             tooltip = Some(button_tooltip(key, true, shift));
         }
     }
-    icon_button(draw, at(layout.reset), "trash", true, hovered == Some(Target::Reset));
-    icon_button(draw, at(layout.confirm), "confirm", true, hovered == Some(Target::Confirm));
+    icon_button(
+        draw,
+        at(layout.reset),
+        "trash",
+        true,
+        hovered == Some(Target::Reset),
+    );
+    icon_button(
+        draw,
+        at(layout.confirm),
+        "confirm",
+        true,
+        hovered == Some(Target::Confirm),
+    );
     match hovered {
         Some(Target::Reset) => {
-            tooltip = Some(button_tooltip("codedefinedgui.filter.button.reset", false, shift));
+            tooltip = Some(button_tooltip(
+                "codedefinedgui.filter.button.reset",
+                false,
+                shift,
+            ));
         }
         Some(Target::Confirm) => {
-            tooltip = Some(button_tooltip("codedefinedgui.filter.button.done", false, shift));
+            tooltip = Some(button_tooltip(
+                "codedefinedgui.filter.button.done",
+                false,
+                shift,
+            ));
         }
         _ => {}
     }
 
-    let mut ghost_slot = |draw: &mut dyn DrawContext, pos: [f32; 2], ghost: Option<&Ghost>, over: bool| {
-        let pos = at(pos);
-        slot_frame(draw, pos);
-        if let Some(ghost) = ghost {
-            draw.gui_draw_item_with(&ghost.stack, pos, None);
-            if over && ui.carried.is_none() {
-                tooltip = Some(stack_tooltip(host_ref, &ghost.stack));
+    let mut ghost_slot =
+        |draw: &mut dyn DrawContext, pos: [f32; 2], ghost: Option<&Ghost>, over: bool| {
+            let pos = at(pos);
+            slot_frame(draw, pos);
+            if let Some(ghost) = ghost {
+                draw.gui_draw_item_with(&ghost.stack, pos, None);
+                if over && ui.carried.is_none() {
+                    tooltip = Some(stack_tooltip(host_ref, &ghost.stack));
+                }
             }
-        }
-        if over {
-            draw.fill(square(pos, 16.0), 0x80FF_FFFF);
-        }
-    };
+            if over {
+                draw.fill(square(pos, 16.0), 0x80FF_FFFF);
+            }
+        };
     match ui.kind {
         Kind::List => {
             for slot in 0..filter::LIST_SLOTS {
                 let ghost = ui.ghosts.get(slot).and_then(Option::as_ref);
-                ghost_slot(draw, list_slot_at(slot), ghost, hovered == Some(Target::ListSlot(slot)));
+                ghost_slot(
+                    draw,
+                    list_slot_at(slot),
+                    ghost,
+                    hovered == Some(Target::ListSlot(slot)),
+                );
             }
         }
         Kind::Attribute => {
-            ghost_slot(draw, REFERENCE, ui.reference.as_ref(), hovered == Some(Target::Reference));
+            ghost_slot(
+                draw,
+                REFERENCE,
+                ui.reference.as_ref(),
+                hovered == Some(Target::Reference),
+            );
             // The selected candidate, clipped to its box.
             let box_rect = rect(SELECTION);
             let _ = draw.sprite(
@@ -809,19 +976,37 @@ pub fn render(
                 box_rect,
                 Some(SLOT_TINT),
             );
-            let selected = ui.candidates.get(ui.selected.min(ui.candidates.len().saturating_sub(1)));
+            let selected = ui
+                .candidates
+                .get(ui.selected.min(ui.candidates.len().saturating_sub(1)));
             let label = match selected {
                 Some(candidate) => describe(host_ref, candidate.type_id, &candidate.value, false),
                 None => translated("codedefinedgui.filter.attribute.no_reference", Vec::new()),
             };
-            let clip = [box_rect[0] + 6.0, box_rect[1] + 1.0, box_rect[2] - 12.0, box_rect[3] - 2.0];
+            let clip = [
+                box_rect[0] + 6.0,
+                box_rect[1] + 1.0,
+                box_rect[2] - 12.0,
+                box_rect[3] - 2.0,
+            ];
             if draw.push_clip(clip).is_ok() {
-                paint_text(draw, label, [box_rect[0] + 6.0, box_rect[1] + 5.0], SELECTION_TEXT);
+                paint_text(
+                    draw,
+                    label,
+                    [box_rect[0] + 6.0, box_rect[1] + 5.0],
+                    SELECTION_TEXT,
+                );
                 let _ = draw.pop_clip();
             }
             let addable = selected.is_some_and(|candidate| can_add(&ui.rules, candidate));
             icon_button(draw, at(ADD), "add", addable, hovered == Some(Target::Add));
-            icon_button(draw, at(ADD_INVERTED), "add_inverted", addable, hovered == Some(Target::AddInverted));
+            icon_button(
+                draw,
+                at(ADD_INVERTED),
+                "add_inverted",
+                addable,
+                hovered == Some(Target::AddInverted),
+            );
             // The rule summary: a slot-styled box with a name tag and the number of rules.
             let summary = rect(SUMMARY);
             nine_slice(draw, "inventory_slot", 18.0, 1.0, summary, SLOT_TINT);
@@ -829,13 +1014,22 @@ pub fn render(
                 let _ = draw.item(tag, [summary[0] + 4.0, summary[1] + 4.0], 16.0);
             }
             if !ui.rules.is_empty() {
-                draw.text(&ui.rules.len().to_string(), [summary[0] + 9.0, summary[1] + 9.0], 0xFFFF_FFFF, false);
+                draw.text(
+                    &ui.rules.len().to_string(),
+                    [summary[0] + 9.0, summary[1] + 9.0],
+                    0xFFFF_FFFF,
+                    false,
+                );
             }
             match hovered {
                 Some(Target::Selection) => tooltip = Some(selection_tooltip(host_ref, ui)),
                 Some(Target::Summary) => tooltip = Some(summary_tooltip(host_ref, ui)),
                 Some(Target::Add) => {
-                    tooltip = Some(button_tooltip("codedefinedgui.filter.attribute.add", false, shift));
+                    tooltip = Some(button_tooltip(
+                        "codedefinedgui.filter.attribute.add",
+                        false,
+                        shift,
+                    ));
                 }
                 Some(Target::AddInverted) => {
                     tooltip = Some(button_tooltip(
@@ -851,7 +1045,11 @@ pub fn render(
 
     // The ghost on the cursor, as a carried stack is drawn.
     if let Some(carried) = ui.carried.as_ref() {
-        draw.gui_draw_item_with(&carried.stack, [screen.mouse[0] - 8.0, screen.mouse[1] - 8.0], None);
+        draw.gui_draw_item_with(
+            &carried.stack,
+            [screen.mouse[0] - 8.0, screen.mouse[1] - 8.0],
+            None,
+        );
     } else if let Some(lines) = tooltip {
         let _ = draw.gui_tooltip(&lines, screen.mouse);
     }
@@ -876,7 +1074,10 @@ fn inventory_ghost(ui: &FilterUi, slot: usize) -> Option<Ghost> {
         return None;
     }
     let _ = stack.set_count(1);
-    Some(Ghost { stack, source: GhostSource::Inventory(slot as u32) })
+    Some(Ghost {
+        stack,
+        source: GhostSource::Inventory(slot as u32),
+    })
 }
 
 fn set_reference(host_ref: &dyn ClientHost, ui: &mut FilterUi, ghost: Option<Ghost>) {
@@ -886,7 +1087,10 @@ fn set_reference(host_ref: &dyn ClientHost, ui: &mut FilterUi, ghost: Option<Gho
 }
 
 fn add_rule(ui: &mut FilterUi, inverted: bool) {
-    let Some(candidate) = ui.candidates.get(ui.selected.min(ui.candidates.len().saturating_sub(1))) else {
+    let Some(candidate) = ui
+        .candidates
+        .get(ui.selected.min(ui.candidates.len().saturating_sub(1)))
+    else {
         return;
     };
     if !can_add(&ui.rules, candidate) || ui.rules.len() >= filter::MAX_RULES {
@@ -975,7 +1179,9 @@ pub fn click(host_ref: &dyn ClientHost, screen: &ScreenView<'_>, button_index: i
                             .iter()
                             .flatten()
                             .any(|existing| same_stack(&existing.stack, &ghost.stack));
-                        if !listed && let Some(free) = ui.ghosts.iter_mut().find(|slot| slot.is_none()) {
+                        if !listed
+                            && let Some(free) = ui.ghosts.iter_mut().find(|slot| slot.is_none())
+                        {
                             *free = Some(ghost);
                         }
                     }
@@ -1030,11 +1236,18 @@ pub fn scroll(host_ref: &dyn ClientHost, screen: &ScreenView<'_>, delta: f64) ->
     let layout = layout(ui.kind);
     let [ox, oy] = origin(&layout, [screen.rect[2], screen.rect[3]]);
     let point = [screen.mouse[0] - ox, screen.mouse[1] - oy];
-    if target_at(ui.kind, point) == Some(Target::Selection) && !ui.candidates.is_empty() && delta != 0.0 {
+    if target_at(ui.kind, point) == Some(Target::Selection)
+        && !ui.candidates.is_empty()
+        && delta != 0.0
+    {
         let count = ui.candidates.len();
         let current = ui.selected.min(count - 1);
         // Scrolling up goes back one entry, down forward one, wrapping.
-        ui.selected = if delta > 0.0 { (current + count - 1) % count } else { (current + 1) % count };
+        ui.selected = if delta > 0.0 {
+            (current + count - 1) % count
+        } else {
+            (current + 1) % count
+        };
     }
     true
 }
@@ -1104,21 +1317,36 @@ mod tests {
     fn every_part_fits_its_screen_and_none_overlap() {
         for kind in [Kind::List, Kind::Attribute] {
             let layout = layout(kind);
-            let mut rects: Vec<[f32; 4]> = (0..36).map(|slot| square(inventory_slot_at(&layout, slot), SLOT)).collect();
+            let mut rects: Vec<[f32; 4]> = (0..36)
+                .map(|slot| square(inventory_slot_at(&layout, slot), SLOT))
+                .collect();
             rects.extend(layout.toggles.iter().map(|at| square(*at, BUTTON)));
             rects.push(square(layout.reset, BUTTON));
             rects.push(square(layout.confirm, BUTTON));
             match kind {
-                Kind::List => rects.extend((0..filter::LIST_SLOTS).map(|slot| square(list_slot_at(slot), SLOT))),
+                Kind::List => rects
+                    .extend((0..filter::LIST_SLOTS).map(|slot| square(list_slot_at(slot), SLOT))),
                 Kind::Attribute => {
-                    rects.extend([square(REFERENCE, SLOT), square(ADD, BUTTON), square(ADD_INVERTED, BUTTON), SELECTION, SUMMARY]);
+                    rects.extend([
+                        square(REFERENCE, SLOT),
+                        square(ADD, BUTTON),
+                        square(ADD_INVERTED, BUTTON),
+                        SELECTION,
+                        SUMMARY,
+                    ]);
                 }
             }
             for (index, a) in rects.iter().enumerate() {
                 assert!(a[0] >= 0.0 && a[1] >= 0.0, "{kind:?} {a:?}");
-                assert!(a[0] + a[2] <= layout.size[0] && a[1] + a[3] <= layout.size[1], "{kind:?} {a:?}");
+                assert!(
+                    a[0] + a[2] <= layout.size[0] && a[1] + a[3] <= layout.size[1],
+                    "{kind:?} {a:?}"
+                );
                 for b in &rects[index + 1..] {
-                    let apart = a[0] + a[2] <= b[0] || b[0] + b[2] <= a[0] || a[1] + a[3] <= b[1] || b[1] + b[3] <= a[1];
+                    let apart = a[0] + a[2] <= b[0]
+                        || b[0] + b[2] <= a[0]
+                        || a[1] + a[3] <= b[1]
+                        || b[1] + b[3] <= a[1];
                     assert!(apart, "{kind:?}: {a:?} overlaps {b:?}");
                 }
             }
@@ -1133,11 +1361,26 @@ mod tests {
         assert_eq!(inventory_slot_at(&layout, 8), [171.0, 181.0]);
         assert_eq!(inventory_slot_at(&layout, 9), [27.0, 123.0]);
         assert_eq!(inventory_slot_at(&layout, 35), [171.0, 159.0]);
-        assert_eq!(target_at(Kind::List, [28.0, 182.0]), Some(Target::Inventory(0)));
-        assert_eq!(target_at(Kind::List, [26.0, 24.0]), Some(Target::ListSlot(0)));
-        assert_eq!(target_at(Kind::List, [25.0 + 8.0 * 18.0 + 1.0, 23.0 + 19.0]), Some(Target::ListSlot(17)));
-        assert_eq!(target_at(Kind::Attribute, [20.0, 24.0]), Some(Target::Reference));
-        assert_eq!(target_at(Kind::Attribute, [100.0, 30.0]), Some(Target::Selection));
+        assert_eq!(
+            target_at(Kind::List, [28.0, 182.0]),
+            Some(Target::Inventory(0))
+        );
+        assert_eq!(
+            target_at(Kind::List, [26.0, 24.0]),
+            Some(Target::ListSlot(0))
+        );
+        assert_eq!(
+            target_at(Kind::List, [25.0 + 8.0 * 18.0 + 1.0, 23.0 + 19.0]),
+            Some(Target::ListSlot(17))
+        );
+        assert_eq!(
+            target_at(Kind::Attribute, [20.0, 24.0]),
+            Some(Target::Reference)
+        );
+        assert_eq!(
+            target_at(Kind::Attribute, [100.0, 30.0]),
+            Some(Target::Selection)
+        );
         assert_eq!(target_at(Kind::Attribute, [1.0, 1.0]), None);
     }
 
@@ -1167,12 +1410,23 @@ mod tests {
 
     #[test]
     fn a_candidate_is_added_once_whichever_way_round() {
-        let candidate = Candidate { type_id: "codedefinedgui:in_tag", value: "c:ingots".into() };
+        let candidate = Candidate {
+            type_id: "codedefinedgui:in_tag",
+            value: "c:ingots".into(),
+        };
         let mut rules = Vec::new();
         assert!(can_add(&rules, &candidate));
-        rules.push(Rule { kept: None, type_id: candidate.type_id.into(), value: candidate.value.clone(), inverted: true });
+        rules.push(Rule {
+            kept: None,
+            type_id: candidate.type_id.into(),
+            value: candidate.value.clone(),
+            inverted: true,
+        });
         assert!(!can_add(&rules, &candidate));
-        let other = Candidate { type_id: "codedefinedgui:added_by", value: "c:ingots".into() };
+        let other = Candidate {
+            type_id: "codedefinedgui:added_by",
+            value: "c:ingots".into(),
+        };
         assert!(can_add(&rules, &other));
     }
 

@@ -30,18 +30,17 @@ pub mod render;
 pub mod selection;
 
 use mod_api::{
-    self, BlockChangedEvent, ClientHost, ClientTickPostEvent, ComponentTypesEvent, LootDropsEvent,
-    EntityPlaceEvent,
-    Flow, GuiLayerDrawEvent, Hooks, HostSide, InputKeyEvent, InteractionKeyMappingTriggeredEvent,
-    ItemStack, LeftClickBlockEvent, LeftClickEmptyEvent, LevelHost, LivingEntityUseItemFinishEvent, MouseScrollingEvent,
+    self, BlockChangedEvent, ClientHost, ClientTickPostEvent, ComponentTypesEvent,
+    EntityPlaceEvent, Flow, GuiLayerDrawEvent, Hooks, HostSide, InputKeyEvent,
+    InteractionKeyMappingTriggeredEvent, ItemStack, LeftClickBlockEvent, LeftClickEmptyEvent,
+    LevelHost, LivingEntityUseItemFinishEvent, LootDropsEvent, MouseScrollingEvent,
     PlayerLoadFromFileEvent, PlayerLoggedInEvent, PlayerSaveToFileEvent, PrepareItemCraftEvent,
     RegisterCommandsEvent, RegisterFluidModelsEvent, RegisterGuiLayersEvent,
-    RegisterSpecialModelRendererEvent, Registrar,
-    RegistrationContext, RightClickBlockEvent, RunModCommandEvent, ScreenCharTypedPreEvent,
-    ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent, ScreenMouseDraggedPreEvent,
-    ScreenMouseScrolledPreEvent, ScreenRenderPostEvent, ServerAboutToStartEvent, ServerHost,
-    ServerStoppedEvent, ServerTickEvent, StandaloneModelsEvent, SubmitCustomGeometryEvent,
-    TagsUpdatedEvent,
+    RegisterSpecialModelRendererEvent, Registrar, RegistrationContext, RightClickBlockEvent,
+    RunModCommandEvent, ScreenCharTypedPreEvent, ScreenKeyPressedPreEvent,
+    ScreenMouseButtonPressedPreEvent, ScreenMouseDraggedPreEvent, ScreenMouseScrolledPreEvent,
+    ScreenRenderPostEvent, ServerAboutToStartEvent, ServerHost, ServerStoppedEvent,
+    ServerTickEvent, StandaloneModelsEvent, SubmitCustomGeometryEvent, TagsUpdatedEvent,
 };
 
 #[derive(Default)]
@@ -77,11 +76,7 @@ impl Hooks for Mod {
         derivative::register(event);
     }
 
-    fn register_gui_layers(
-        &self,
-        _: &RegistrationContext,
-        event: &mut RegisterGuiLayersEvent<'_>,
-    ) {
+    fn register_gui_layers(&self, _: &RegistrationContext, event: &mut RegisterGuiLayersEvent<'_>) {
         client::register_gui_layers(event);
     }
 
@@ -128,27 +123,15 @@ impl Hooks for Mod {
         client::book_load(event.player, event.directory);
     }
 
-    fn player_save_to_file(
-        &self,
-        _: &mut dyn ServerHost,
-        event: &mut PlayerSaveToFileEvent<'_>,
-    ) {
+    fn player_save_to_file(&self, _: &mut dyn ServerHost, event: &mut PlayerSaveToFileEvent<'_>) {
         client::book_save(event.player, event.directory);
     }
 
-    fn player_logged_in(
-        &self,
-        host: &mut dyn ServerHost,
-        event: &mut PlayerLoggedInEvent<'_>,
-    ) {
+    fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
         client::book_logged_in(host, event.player);
     }
 
-    fn right_click_block(
-        &self,
-        host: HostSide<'_>,
-        event: &mut RightClickBlockEvent<'_>,
-    ) -> Flow {
+    fn right_click_block(&self, host: HostSide<'_>, event: &mut RightClickBlockEvent<'_>) -> Flow {
         match host {
             HostSide::Server(host) => {
                 if matches!(items::right_click_block(host, event), Flow::Cancel) {
@@ -172,11 +155,7 @@ impl Hooks for Mod {
         items::loot_drops(host, event);
     }
 
-    fn left_click_block(
-        &self,
-        host: &mut dyn ServerHost,
-        event: &mut LeftClickBlockEvent,
-    ) -> Flow {
+    fn left_click_block(&self, host: &mut dyn ServerHost, event: &mut LeftClickBlockEvent) -> Flow {
         if matches!(selection::left_click_block(host, event), Flow::Cancel) {
             return Flow::Cancel;
         }
@@ -201,11 +180,7 @@ impl Hooks for Mod {
         items::prepare_item_craft(host, event)
     }
 
-    fn entity_place(
-        &self,
-        host: &mut dyn ServerHost,
-        event: &mut EntityPlaceEvent,
-    ) -> Flow {
+    fn entity_place(&self, host: &mut dyn ServerHost, event: &mut EntityPlaceEvent) -> Flow {
         if let Some(placer) = event.placer
             && let Some(uuid) = placer.uuid(host)
             && let Some(level) = host::level_in_place(host)
@@ -268,11 +243,7 @@ impl Hooks for Mod {
         client::input_key(host, event);
     }
 
-    fn mouse_scrolling(
-        &self,
-        host: &mut dyn ClientHost,
-        event: &mut MouseScrollingEvent,
-    ) -> Flow {
+    fn mouse_scrolling(&self, host: &mut dyn ClientHost, event: &mut MouseScrollingEvent) -> Flow {
         client::mouse_scrolling(host, event)
     }
 

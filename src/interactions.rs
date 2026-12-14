@@ -148,7 +148,9 @@ fn vat_message(host_ref: &mut dyn ServerHost, player_id: u128, block: &str, suff
 fn remember_insert(host_ref: &dyn Host, level: LevelRef, player_id: u128) {
     let tick = level.game_time(host_ref).unwrap_or(0);
     if let Ok(mut ticks) = LAST_INSERT_TICK.lock() {
-        ticks.get_or_insert_with(HashMap::new).insert(player_id, tick);
+        ticks
+            .get_or_insert_with(HashMap::new)
+            .insert(player_id, tick);
     }
 }
 
@@ -257,7 +259,10 @@ pub fn interact_with_item(
     let held_opt = held_opt.filter(|s| s.count() > 0);
     held_opt?;
     if kind == Some(Interaction::DynamicOutput) {
-        let is_open = level.block_property(&*host_ref, entity_pos, "open").as_deref() != Some("false");
+        let is_open = level
+            .block_property(&*host_ref, entity_pos, "open")
+            .as_deref()
+            != Some("false");
         if !is_open {
             vat_message(host_ref, player_id, &block, "closed");
             return Some(InteractionResult::Success);
@@ -271,12 +276,7 @@ pub fn interact_with_item(
         let side = host::face_to_direction(face);
         if fluids::fill_empty_bucket(host_ref, player, hand, level, entity_pos, side)
             || fluid_util::interact_with_fluid_handler(
-                host_ref,
-                player,
-                hand,
-                level,
-                entity_pos,
-                side,
+                host_ref, player, hand, level, entity_pos, side,
             )
         {
             host_ref.block_entity_sync(entity_pos);
@@ -405,8 +405,10 @@ pub fn interact_empty_hand(
     let kind = kind?;
 
     if kind == Interaction::DynamicOutput {
-        let is_open =
-            level.block_property(&*host_ref, entity_pos, "open").as_deref() != Some("false");
+        let is_open = level
+            .block_property(&*host_ref, entity_pos, "open")
+            .as_deref()
+            != Some("false");
         if sneaking {
             if is_open {
                 if machines::vat_can_craft(host_ref, level, entity_pos) {
@@ -481,7 +483,12 @@ fn take_output_first(
 }
 
 /// Pure helper mirroring `ItemUtil.insertItemReturnRemaining` for one slot.
-pub fn insert_count(existing_count: u32, held_count: u32, same_resource: bool, max_stack: u32) -> u32 {
+pub fn insert_count(
+    existing_count: u32,
+    held_count: u32,
+    same_resource: bool,
+    max_stack: u32,
+) -> u32 {
     if held_count == 0 {
         return 0;
     }
@@ -507,7 +514,10 @@ mod tests {
 
     #[test]
     fn output_only_never_accepts_a_held_stack() {
-        assert_eq!(interaction("theurgy:incubator"), Some(Interaction::OneOutput));
+        assert_eq!(
+            interaction("theurgy:incubator"),
+            Some(Interaction::OneOutput)
+        );
         assert_eq!(
             interaction("theurgy:reformation_result_pedestal"),
             Some(Interaction::OneOutput)
@@ -525,7 +535,11 @@ mod tests {
         ] {
             assert!(voids_on_sneak(block, interaction(block)), "{block}");
         }
-        for block in ["theurgy:fermentation_vat", "theurgy:digestion_vat", "theurgy:distiller"] {
+        for block in [
+            "theurgy:fermentation_vat",
+            "theurgy:digestion_vat",
+            "theurgy:distiller",
+        ] {
             assert!(!voids_on_sneak(block, interaction(block)), "{block}");
         }
     }

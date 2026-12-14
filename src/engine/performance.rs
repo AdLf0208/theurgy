@@ -58,7 +58,7 @@
 use crate::engine::crafting::Crafting;
 use crate::engine::machines::{CraftPlan, ProcessResult, layout, tick_machine};
 use crate::engine::recipes::{Item, Recipe, Tank, find_recipe};
-use mod_api::serde_json::{json, Value};
+use mod_api::serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
 /// Deterministic work accounting shared by every measurement below.
@@ -114,7 +114,12 @@ pub struct TickHarness<'a> {
 
 impl<'a> TickHarness<'a> {
     /// Single input slot + single output slot, the distiller/calcination shape.
-    pub fn new(kind: &'a str, input: Option<Item>, output: Option<Item>, tank: Option<Tank>) -> Self {
+    pub fn new(
+        kind: &'a str,
+        input: Option<Item>,
+        output: Option<Item>,
+        tank: Option<Tank>,
+    ) -> Self {
         let inputs = layout(kind).map(|l| l.inputs.len()).unwrap_or(1);
         let mut items = vec![None; inputs + 1];
         if inputs > 0 {
@@ -145,7 +150,9 @@ impl<'a> TickHarness<'a> {
                     .is_some_and(|id| id == item.id),
                 _ => false,
             },
-            Value::Array(any_of) => any_of.iter().any(|v| v.as_str().is_some_and(|id| id == item.id)),
+            Value::Array(any_of) => any_of
+                .iter()
+                .any(|v| v.as_str().is_some_and(|id| id == item.id)),
             _ => false,
         }
     }
@@ -154,16 +161,27 @@ impl<'a> TickHarness<'a> {
     /// In Java that simulation runs inside a rolled-back Transaction and owns no
     /// lasting state, so a pure can_fit check is the faithful equivalent.
     pub fn can_craft(&self, recipe: &Recipe) -> bool {
-        let Some(plan) = plan_for(self.kind, recipe) else { return false };
+        let Some(plan) = plan_for(self.kind, recipe) else {
+            return false;
+        };
         match plan.output {
-            Some((slot, result)) => crate::engine::recipes::can_fit(self.items.get(slot).and_then(Option::as_ref), &result),
+            Some((slot, result)) => crate::engine::recipes::can_fit(
+                self.items.get(slot).and_then(Option::as_ref),
+                &result,
+            ),
             None => false,
         }
     }
 
     /// CraftingBehaviour.getRecipe(): the one lookup tickServer performs up front.
-    fn lookup<'r>(&mut self, recipes: &'r [Recipe<'r>], counters: &mut PerfCounters) -> Option<&'r Recipe<'r>> {
-        let tank = layout(self.kind).and_then(|l| l.tank).and_then(|i| self.tanks.get(i));
+    fn lookup<'r>(
+        &mut self,
+        recipes: &'r [Recipe<'r>],
+        counters: &mut PerfCounters,
+    ) -> Option<&'r Recipe<'r>> {
+        let tank = layout(self.kind)
+            .and_then(|l| l.tank)
+            .and_then(|i| self.tanks.get(i));
         counters.lookups += 1;
         counters.recipe_scans += recipes.len() as u64;
         find_recipe(self.kind, recipes, &self.items, tank, |ingredient, item| {
@@ -177,7 +195,9 @@ impl<'a> TickHarness<'a> {
     pub fn input_item_changed(&mut self, recipes: &[Recipe], counters: &mut PerfCounters) {
         counters.total_time_lookups += 1;
         counters.recipe_scans += recipes.len() as u64;
-        let tank = layout(self.kind).and_then(|l| l.tank).and_then(|i| self.tanks.get(i));
+        let tank = layout(self.kind)
+            .and_then(|l| l.tank)
+            .and_then(|i| self.tanks.get(i));
         let time = find_recipe(self.kind, recipes, &self.items, tank, |ingredient, item| {
             counters.matcher_calls += 1;
             TickHarness::id_matches(ingredient, item)
@@ -227,7 +247,12 @@ impl<'a> TickHarness<'a> {
         let tanks_before = self.tanks.clone();
         // The state machine itself is Crafting::tick, the exact same function
         // machines::tick_machine delegates to, so the two paths cannot diverge.
-        let effects = self.state.tick(self.can_process, true, can_craft, expected_time.unwrap_or(0));
+        let effects = self.state.tick(
+            self.can_process,
+            true,
+            can_craft,
+            expected_time.unwrap_or(0),
+        );
         counters.block_updates += u64::from(effects.block_updates);
         let mut crafted_now = false;
         if effects.craft_attempt {
@@ -275,7 +300,13 @@ impl<'a> TickHarness<'a> {
                     let plan = plan_for(kind, recipe)?;
                     match &plan.output {
                         Some((slot, result))
-                            if !crate::engine::recipes::can_fit(self.items.get(*slot).and_then(Option::as_ref), result) => None,
+                            if !crate::engine::recipes::can_fit(
+                                self.items.get(*slot).and_then(Option::as_ref),
+                                result,
+                            ) =>
+                        {
+                            None
+                        }
                         _ => Some(plan),
                     }
                 },
@@ -283,7 +314,12 @@ impl<'a> TickHarness<'a> {
             let probe_crafted = probe.as_ref().is_some_and(|r| r.crafted);
             debug_assert_eq!(
                 (probe_items, probe_tanks, probe_state, probe_crafted),
-                (self.items.clone(), self.tanks.clone(), self.state.clone(), crafted_now),
+                (
+                    self.items.clone(),
+                    self.tanks.clone(),
+                    self.state.clone(),
+                    crafted_now
+                ),
                 "inlined tickServer model diverged from machines::tick_machine"
             );
         }
@@ -302,7 +338,9 @@ impl<'a> TickHarness<'a> {
 /// assembled result, atomically. Returns false (nothing changes) on any failure.
 fn commit_selected(harness: &mut TickHarness, recipe: Option<&Recipe>) -> bool {
     let Some(recipe) = recipe else { return false };
-    let Some(plan) = plan_for(harness.kind, recipe) else { return false };
+    let Some(plan) = plan_for(harness.kind, recipe) else {
+        return false;
+    };
     crate::engine::machines::commit_plan(&mut harness.items, &mut harness.tanks, &plan)
 }
 
@@ -316,7 +354,9 @@ pub struct PlanBuffer {
 
 impl PlanBuffer {
     pub fn with_capacity(n: usize) -> Self {
-        Self { entries: Vec::with_capacity(n) }
+        Self {
+            entries: Vec::with_capacity(n),
+        }
     }
     pub fn reserve_to(&mut self, n: usize) {
         if self.entries.capacity() < n {
@@ -346,7 +386,10 @@ pub fn plan_for(kind: &str, recipe: &Recipe) -> Option<CraftPlan> {
     let value = recipe.json.get("result")?;
     let (id, count) = match value {
         Value::String(id) => (id.as_str(), 1u32),
-        Value::Object(o) => (o.get("id")?.as_str()?, o.get("count").and_then(Value::as_u64).unwrap_or(1) as u32),
+        Value::Object(o) => (
+            o.get("id")?.as_str()?,
+            o.get("count").and_then(Value::as_u64).unwrap_or(1) as u32,
+        ),
         _ => return None,
     };
     if count == 0 || id.is_empty() {
@@ -366,7 +409,14 @@ pub fn plan_for(kind: &str, recipe: &Recipe) -> Option<CraftPlan> {
         .and_then(|(_, amount)| layout.tank.map(|slot| (slot, amount)));
     Some(CraftPlan {
         inputs,
-        output: Some((layout.output, Item { id: id.into(), count, max_stack: 64 })),
+        output: Some((
+            layout.output,
+            Item {
+                id: id.into(),
+                count,
+                max_stack: 64,
+            },
+        )),
         fluid,
     })
 }
@@ -380,7 +430,10 @@ impl Lcg {
         Self(seed ^ 0x9E37_79B9_7F4A_7C15)
     }
     pub fn next_u32(&mut self) -> u32 {
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         (self.0 >> 33) as u32
     }
     pub fn below(&mut self, n: u32) -> u32 {
@@ -444,30 +497,59 @@ impl Fixture {
     /// The item a continuous feed puts back into slot 0 once it is consumed.
     pub fn feed(&self) -> Item {
         match self {
-            Fixture::Distiller | Fixture::LinearScan(_) =>
-                Item { id: "minecraft:beef".into(), count: 64, max_stack: 64 },
-            Fixture::Liquefaction => Item { id: "minecraft:oak_log".into(), count: 16, max_stack: 64 },
-            Fixture::Vat => Item { id: "minecraft:beef".into(), count: 8, max_stack: 64 },
+            Fixture::Distiller | Fixture::LinearScan(_) => Item {
+                id: "minecraft:beef".into(),
+                count: 64,
+                max_stack: 64,
+            },
+            Fixture::Liquefaction => Item {
+                id: "minecraft:oak_log".into(),
+                count: 16,
+                max_stack: 64,
+            },
+            Fixture::Vat => Item {
+                id: "minecraft:beef".into(),
+                count: 8,
+                max_stack: 64,
+            },
         }
     }
     pub fn harness<'a>(&self, kind: &'a str) -> TickHarness<'a> {
         match self {
-            Fixture::Distiller | Fixture::LinearScan(_) => TickHarness::new(kind, Some(self.feed()), None, None),
+            Fixture::Distiller | Fixture::LinearScan(_) => {
+                TickHarness::new(kind, Some(self.feed()), None, None)
+            }
             Fixture::Liquefaction => TickHarness::new(
                 kind,
                 Some(self.feed()),
                 None,
-                Some(Tank { fluid: Some("theurgy:sal_ammoniac".into()), amount: 1000, capacity: 4000 }),
+                Some(Tank {
+                    fluid: Some("theurgy:sal_ammoniac".into()),
+                    amount: 1000,
+                    capacity: 4000,
+                }),
             ),
             Fixture::Vat => {
                 let mut h = TickHarness::new(
                     kind,
                     Some(self.feed()),
                     None,
-                    Some(Tank { fluid: Some("minecraft:water".into()), amount: 4000, capacity: 8000 }),
+                    Some(Tank {
+                        fluid: Some("minecraft:water".into()),
+                        amount: 4000,
+                        capacity: 8000,
+                    }),
                 );
-                h.items[1] = Some(Item { id: "minecraft:wheat".into(), count: 8, max_stack: 64 });
-                h.items[2] = Some(Item { id: "minecraft:sugar".into(), count: 8, max_stack: 64 });
+                h.items[1] = Some(Item {
+                    id: "minecraft:wheat".into(),
+                    count: 8,
+                    max_stack: 64,
+                });
+                h.items[2] = Some(Item {
+                    id: "minecraft:sugar".into(),
+                    count: 8,
+                    max_stack: 64,
+                });
                 h
             }
         }
@@ -488,11 +570,15 @@ pub struct Measurement {
 
 impl Measurement {
     pub fn nanos_per_tick(&self) -> f64 {
-        if self.ticks == 0 { return 0.0 }
+        if self.ticks == 0 {
+            return 0.0;
+        }
         self.elapsed.as_nanos() as f64 / self.ticks as f64
     }
     pub fn work_per_tick(&self) -> f64 {
-        if self.ticks == 0 { return 0.0 }
+        if self.ticks == 0 {
+            return 0.0;
+        }
         self.counters.work() as f64 / self.ticks as f64
     }
     /// Deterministic fingerprint of inventory/fluid state, so two implementations
@@ -527,8 +613,13 @@ fn state_checksum(items: &[Option<Item>], tanks: &[Tank]) -> u64 {
 /// onInputItemChanged lookup.
 pub fn measure_tick(fixture: &Fixture, recipes: &[Recipe], ticks: u32) -> Measurement {
     let mut harness = fixture.harness(fixture.kind());
-    let mut out = TickOutcome { result: None, committed: false, last_item_copy_len: 0 };
-    let mut buffer = PlanBuffer::with_capacity(layout(fixture.kind()).map_or(0, |l| l.inputs.len()));
+    let mut out = TickOutcome {
+        result: None,
+        committed: false,
+        last_item_copy_len: 0,
+    };
+    let mut buffer =
+        PlanBuffer::with_capacity(layout(fixture.kind()).map_or(0, |l| l.inputs.len()));
     let mut m = Measurement::default();
     let feed = fixture.feed();
     // Java sets totalTime via onInputItemChanged when the slot first receives an
@@ -545,7 +636,10 @@ pub fn measure_tick(fixture: &Fixture, recipes: &[Recipe], ticks: u32) -> Measur
             // Java has no auto-restock: once the input stack is exhausted the
             // machine stops. Replenish so the measurement covers crafting ticks.
             if harness.items[0].as_ref().is_none_or(|i| i.count < 2) {
-                harness.items[0] = Some(Item { count: feed.count, ..feed.clone() });
+                harness.items[0] = Some(Item {
+                    count: feed.count,
+                    ..feed.clone()
+                });
             }
         }
     }
@@ -562,7 +656,11 @@ pub fn measure_tick(fixture: &Fixture, recipes: &[Recipe], ticks: u32) -> Measur
 pub fn measure_idle(recipes: &[Recipe], ticks: u32) -> Measurement {
     let kind = "theurgy:distillation";
     let mut harness = TickHarness::new(kind, None, None, None);
-    let mut out = TickOutcome { result: None, committed: false, last_item_copy_len: 0 };
+    let mut out = TickOutcome {
+        result: None,
+        committed: false,
+        last_item_copy_len: 0,
+    };
     let mut buffer = PlanBuffer::default();
     let mut m = Measurement::default();
     let start = Instant::now();
@@ -580,7 +678,11 @@ pub fn measure_idle(recipes: &[Recipe], ticks: u32) -> Measurement {
 /// independent of how long the machine runs.
 pub fn plan_buffer_capacity(fixture: &Fixture, recipes: &[Recipe], ticks: u32) -> (usize, usize) {
     let mut harness = fixture.harness(fixture.kind());
-    let mut out = TickOutcome { result: None, committed: false, last_item_copy_len: 0 };
+    let mut out = TickOutcome {
+        result: None,
+        committed: false,
+        last_item_copy_len: 0,
+    };
     // The host sets totalTime via onInputItemChanged when the slot first receives
     // its item, so the machine knows its duration before the first tick.
     let mut counters = PerfCounters::default();
@@ -637,10 +739,18 @@ const REPORT_FIXTURES: &[(Fixture, u32)] = &[
 fn report_line(label: &str, m: &Measurement) -> String {
     format!(
         "fixture={label} ticks={} scans={} matcher_calls={} plan_calls={} block_updates={} commits={} crafts={} lookups={} total_time_lookups={} work_per_tick={:.3} ns_per_tick={:.1} checksum={:#018x}",
-        m.ticks, m.counters.recipe_scans, m.counters.matcher_calls, m.counters.plan_calls,
-        m.counters.block_updates, m.counters.commits, m.crafts,
-        m.counters.lookups, m.counters.total_time_lookups,
-        m.work_per_tick(), m.nanos_per_tick(), m.checksum()
+        m.ticks,
+        m.counters.recipe_scans,
+        m.counters.matcher_calls,
+        m.counters.plan_calls,
+        m.counters.block_updates,
+        m.counters.commits,
+        m.crafts,
+        m.counters.lookups,
+        m.counters.total_time_lookups,
+        m.work_per_tick(),
+        m.nanos_per_tick(),
+        m.checksum()
     )
 }
 
@@ -656,7 +766,12 @@ pub fn report() -> String {
         // matcher work is per (recipe row, non-empty input slot), so report the
         // slot count too; the JS checker derives its bound from it instead of
         // guessing.
-        let slots = fixture.harness(fixture.kind()).items.iter().flatten().count();
+        let slots = fixture
+            .harness(fixture.kind())
+            .items
+            .iter()
+            .flatten()
+            .count();
         // The host matcher closure runs once per (row, ingredient part, candidate
         // slot) visited by find_recipe before it hits or exhausts the slot list, so
         // the JS checker needs the largest per-row part count to bound it instead
@@ -711,9 +826,16 @@ mod tests {
             m.counters.all_lookups()
         );
         assert_eq!(m.counters.recipe_scans, m.counters.all_lookups() * rows);
-        assert_eq!(m.counters.lookups, m.ticks - 0, "getRecipe runs once per tick only");
-        assert_eq!(m.counters.total_time_lookups, m.crafts + input_changes,
-            "getTotalTime runs on craft ticks and on input content-type changes");
+        assert_eq!(
+            m.counters.lookups,
+            m.ticks - 0,
+            "getRecipe runs once per tick only"
+        );
+        assert_eq!(
+            m.counters.total_time_lookups,
+            m.crafts + input_changes,
+            "getTotalTime runs on craft ticks and on input content-type changes"
+        );
     }
 
     #[test]
@@ -728,10 +850,16 @@ mod tests {
         assert_eq!(m.counters.lookups, 0, "no input must not look a recipe up");
         assert_eq!(m.counters.total_time_lookups, 0);
         assert_eq!(m.counters.recipe_scans, 0);
-        assert_eq!(m.counters.matcher_calls, 0, "no input must not run matchers");
+        assert_eq!(
+            m.counters.matcher_calls, 0,
+            "no input must not run matchers"
+        );
         assert_eq!(m.counters.plan_calls, 0);
         assert_eq!(m.counters.commits, 0);
-        assert_eq!(m.counters.block_updates, 0, "stopped machine must not spam block updates");
+        assert_eq!(
+            m.counters.block_updates, 0,
+            "stopped machine must not spam block updates"
+        );
         assert_eq!(m.crafts, 0);
         assert_eq!(m.counters.work(), 0);
     }
@@ -747,7 +875,10 @@ mod tests {
         assert_eq!(m.counters.commits, 3, "one commit per craft, no retries");
         assert_lookup_identity(&m, rows.len(), 1); // 1 = initial onInputItemChanged
         assert_eq!(m.counters.lookups, 300, "ticks 300 == lookups");
-        assert_eq!(m.counters.total_time_lookups, 4, "3 craft ticks + 1 input change");
+        assert_eq!(
+            m.counters.total_time_lookups, 4,
+            "3 craft ticks + 1 input change"
+        );
     }
 
     #[test]
@@ -760,13 +891,24 @@ mod tests {
         assert_eq!(a.ticks, 40);
         assert_eq!(b.ticks, 160);
         // 4x the ticks may not cost more than 4x the work (plus one tick of slack).
-        assert!(b.counters.work() <= a.counters.work() * 4 + 8,
-            "work grows faster than ticks: {} vs {}", a.counters.work(), b.counters.work());
+        assert!(
+            b.counters.work() <= a.counters.work() * 4 + 8,
+            "work grows faster than ticks: {} vs {}",
+            a.counters.work(),
+            b.counters.work()
+        );
         // At most one matcher call per proposed row per lookup, and at most one
         // row-set proposal per lookup at minimum.
-        assert!(b.counters.matcher_calls <= b.counters.recipe_scans,
-            "matcher calls {} exceed scans {}", b.counters.matcher_calls, b.counters.recipe_scans);
-        assert!(b.counters.lookups <= b.ticks, "never more than one getRecipe per tick");
+        assert!(
+            b.counters.matcher_calls <= b.counters.recipe_scans,
+            "matcher calls {} exceed scans {}",
+            b.counters.matcher_calls,
+            b.counters.recipe_scans
+        );
+        assert!(
+            b.counters.lookups <= b.ticks,
+            "never more than one getRecipe per tick"
+        );
     }
 
     #[test]
@@ -777,29 +919,52 @@ mod tests {
         let recipes = recipe_table(&Fixture::Distiller, &rows);
         let mut harness = TickHarness::new(
             kind,
-            Some(Item { id: "minecraft:beef".into(), count: 64, max_stack: 64 }),
-            Some(Item { id: "theurgy:sulfur".into(), count: 64, max_stack: 64 }),
+            Some(Item {
+                id: "minecraft:beef".into(),
+                count: 64,
+                max_stack: 64,
+            }),
+            Some(Item {
+                id: "theurgy:sulfur".into(),
+                count: 64,
+                max_stack: 64,
+            }),
             None,
         );
         harness.state.total_time = 100;
-        let mut out = TickOutcome { result: None, committed: false, last_item_copy_len: 0 };
+        let mut out = TickOutcome {
+            result: None,
+            committed: false,
+            last_item_copy_len: 0,
+        };
         let mut buffer = PlanBuffer::default();
         for _ in 0..200 {
             harness.tick(&recipes, &mut buffer, &mut out);
             assert!(!out.committed);
         }
         assert_eq!(harness.counters.commits, 0);
-        assert_eq!(harness.counters.plan_calls, 0, "a blocked output must not build a plan");
-        assert_eq!(harness.counters.total_time_lookups, 0, "no craft tick, no getTotalTime");
-        assert_eq!(harness.state.progress, 0, "blocked output must not accumulate progress");
+        assert_eq!(
+            harness.counters.plan_calls, 0,
+            "a blocked output must not build a plan"
+        );
+        assert_eq!(
+            harness.counters.total_time_lookups, 0,
+            "no craft tick, no getTotalTime"
+        );
+        assert_eq!(
+            harness.state.progress, 0,
+            "blocked output must not accumulate progress"
+        );
         // getRecipe still ran once per tick: the lookup is the only per-tick cost.
         assert_eq!(harness.counters.lookups, 200);
         // Output slot untouched and input never consumed.
         assert_eq!(harness.items[1].as_ref().unwrap().count, 64);
         assert_eq!(harness.items[0].as_ref().unwrap().count, 64);
         // stopProcessing only sends a block update when the state really changed.
-        assert_eq!(harness.counters.block_updates, 0,
-            "a machine that never started must not send block updates");
+        assert_eq!(
+            harness.counters.block_updates, 0,
+            "a machine that never started must not send block updates"
+        );
     }
 
     #[test]
@@ -809,21 +974,31 @@ mod tests {
         let recipes = recipe_table(&fixture, &rows);
         let mut harness = fixture.harness(fixture.kind());
         harness.state.total_time = 100;
-        let mut out = TickOutcome { result: None, committed: false, last_item_copy_len: 0 };
+        let mut out = TickOutcome {
+            result: None,
+            committed: false,
+            last_item_copy_len: 0,
+        };
         let mut buffer = PlanBuffer::default();
         for _ in 0..10 {
             harness.tick(&recipes, &mut buffer, &mut out);
         }
         // Started processing: one update for tryStartProcessing, none else.
-        assert_eq!(harness.counters.block_updates, 1, "start of processing sends one update");
+        assert_eq!(
+            harness.counters.block_updates, 1,
+            "start of processing sends one update"
+        );
         assert_eq!(harness.state.progress, 10);
         harness.can_process = false;
         let before = harness.counters.block_updates;
         for _ in 0..10 {
             harness.tick(&recipes, &mut buffer, &mut out);
         }
-        assert_eq!(harness.counters.block_updates - before, 1,
-            "cooling down sends exactly one update, not one per tick");
+        assert_eq!(
+            harness.counters.block_updates - before,
+            1,
+            "cooling down sends exactly one update, not one per tick"
+        );
         assert_eq!(harness.state.progress, 0);
         // Java keeps looking the recipe up while input is present, even when cold.
         assert_eq!(harness.counters.lookups, 20);
@@ -840,16 +1015,28 @@ mod tests {
             // returns early after (n-1) misses + 1 hit for the first-lookup case,
             // but find_recipe always walks the whole table for accounting, so the
             // scan count is exactly lookups * n.
-            assert_eq!(m.counters.recipe_scans, m.counters.all_lookups() * n as u64,
-                "n={n}: scan cost must be lookups*rows");
-            assert!(m.counters.matcher_calls <= m.counters.recipe_scans,
-                "n={n}: {} matcher calls exceed {} scans", m.counters.matcher_calls, m.counters.recipe_scans);
-            assert!(m.counters.matcher_calls >= m.counters.plan_calls,
-                "n={n}: a selected recipe implies at least one matcher call");
+            assert_eq!(
+                m.counters.recipe_scans,
+                m.counters.all_lookups() * n as u64,
+                "n={n}: scan cost must be lookups*rows"
+            );
+            assert!(
+                m.counters.matcher_calls <= m.counters.recipe_scans,
+                "n={n}: {} matcher calls exceed {} scans",
+                m.counters.matcher_calls,
+                m.counters.recipe_scans
+            );
+            assert!(
+                m.counters.matcher_calls >= m.counters.plan_calls,
+                "n={n}: a selected recipe implies at least one matcher call"
+            );
             // Filler rows are single-slot id misses, so each lookup runs exactly
             // one matcher closure per non-empty input slot per row walked.
-            assert_eq!(m.counters.matcher_calls, m.counters.all_lookups() * n as u64,
-                "n={n}: one matcher closure per row per lookup");
+            assert_eq!(
+                m.counters.matcher_calls,
+                m.counters.all_lookups() * n as u64,
+                "n={n}: one matcher closure per row per lookup"
+            );
         }
     }
 
@@ -859,8 +1046,14 @@ mod tests {
             let rows = fixture.rows();
             let recipes = recipe_table(&fixture, &rows);
             let (cold, warm) = plan_buffer_capacity(&fixture, &recipes, ticks);
-            assert!(cold > 0, "{fixture:?}: first tick must populate the plan buffer");
-            assert_eq!(cold, warm, "{fixture:?}: buffer grew from {cold} to {warm} over {ticks} ticks");
+            assert!(
+                cold > 0,
+                "{fixture:?}: first tick must populate the plan buffer"
+            );
+            assert_eq!(
+                cold, warm,
+                "{fixture:?}: buffer grew from {cold} to {warm} over {ticks} ticks"
+            );
         }
     }
 
@@ -876,7 +1069,11 @@ mod tests {
         let recipes = recipe_table(&fixture, &rows);
         let a = measure_tick(&fixture, &recipes, 120);
         let b = measure_tick(&fixture, &recipes, 120);
-        assert_eq!(a.checksum(), b.checksum(), "same input must give the same work/state fingerprint");
+        assert_eq!(
+            a.checksum(),
+            b.checksum(),
+            "same input must give the same work/state fingerprint"
+        );
         assert_eq!(a.counters, b.counters);
     }
 
@@ -890,11 +1087,20 @@ mod tests {
         let m = measure_tick(&fixture, &recipes, ticks as u32);
         assert_lookup_identity(&m, rows.len(), 1);
         assert_eq!(m.counters.lookups, ticks);
-        assert_eq!(m.counters.plan_calls, 0, "no plan is built before a craft tick");
-        assert_eq!(m.counters.commits, 0, "10 ticks cannot finish a 100 tick recipe");
+        assert_eq!(
+            m.counters.plan_calls, 0,
+            "no plan is built before a craft tick"
+        );
+        assert_eq!(
+            m.counters.commits, 0,
+            "10 ticks cannot finish a 100 tick recipe"
+        );
         // One update when processing starts, then none until the craft tick.
         assert_eq!(m.counters.block_updates, 1);
-        assert_eq!(m.counters.state_resets, 1, "onInputItemChanged runs once, up front");
+        assert_eq!(
+            m.counters.state_resets, 1,
+            "onInputItemChanged runs once, up front"
+        );
     }
 
     #[test]
@@ -906,20 +1112,31 @@ mod tests {
         let recipes = recipe_table(&Fixture::Distiller, &rows);
         let mut harness = Fixture::Distiller.harness("theurgy:distillation");
         harness.state.total_time = 3;
-        let mut out = TickOutcome { result: None, committed: false, last_item_copy_len: 0 };
+        let mut out = TickOutcome {
+            result: None,
+            committed: false,
+            last_item_copy_len: 0,
+        };
         let mut buffer = PlanBuffer::default();
         for _ in 0..3 {
             harness.tick(&recipes, &mut buffer, &mut out);
         }
         assert!(out.committed, "3rd tick must craft");
         assert_eq!(harness.counters.lookups, 3, "one getRecipe per tick");
-        assert_eq!(harness.counters.total_time_lookups, 1, "one getTotalTime on the craft tick");
+        assert_eq!(
+            harness.counters.total_time_lookups, 1,
+            "one getTotalTime on the craft tick"
+        );
         assert_eq!(harness.counters.plan_calls, 1);
         assert_eq!(harness.counters.commits, 1);
         // start(1) + craft-sendBlockUpdated(1)
         assert_eq!(harness.counters.block_updates, 2);
         // CraftingBehaviour.craft extracts getIngredientCount() == 2 beef.
-        assert_eq!(harness.items[0].as_ref().unwrap().count, 62, "one recipe consumes exactly 2 beef");
+        assert_eq!(
+            harness.items[0].as_ref().unwrap().count,
+            62,
+            "one recipe consumes exactly 2 beef"
+        );
         assert_eq!(harness.items[1].as_ref().unwrap().id, "theurgy:mercury");
         assert_eq!(harness.items[1].as_ref().unwrap().count, 1);
     }
@@ -953,25 +1170,41 @@ mod tests {
         // The host matcher closure runs once per (recipe row, ingredient part,
         // non-empty input slot candidate) visited by find_recipe before it either
         // hits or exhausts the slot list. That product is the hard ceiling.
-        for (fixture, ticks) in [(Fixture::Distiller, 50u32), (Fixture::Vat, 50), (Fixture::Liquefaction, 50)] {
+        for (fixture, ticks) in [
+            (Fixture::Distiller, 50u32),
+            (Fixture::Vat, 50),
+            (Fixture::Liquefaction, 50),
+        ] {
             let rows = fixture.rows();
             let recipes = recipe_table(&fixture, &rows);
             let m = measure_tick(&fixture, &recipes, ticks);
-            let slots = fixture.harness(fixture.kind()).items.iter().flatten().count() as u64;
+            let slots = fixture
+                .harness(fixture.kind())
+                .items
+                .iter()
+                .flatten()
+                .count() as u64;
             let parts = rows
                 .iter()
-                .map(|row| crate::engine::recipes::ingredient_parts(fixture.kind(), row).len() as u64)
+                .map(|row| {
+                    crate::engine::recipes::ingredient_parts(fixture.kind(), row).len() as u64
+                })
                 .max()
                 .unwrap_or(0);
             let bound = m.counters.all_lookups() * rows.len() as u64 * parts.max(1) * slots;
-            assert!(m.counters.matcher_calls <= bound,
+            assert!(
+                m.counters.matcher_calls <= bound,
                 "{fixture:?}: {} matcher calls exceed the {bound} bound",
-                m.counters.matcher_calls);
+                m.counters.matcher_calls
+            );
             // Every row must actually be proposed at least once per lookup, so the
             // closure can never be skipped entirely (that would hide a lookup).
-            assert!(m.counters.matcher_calls >= m.counters.all_lookups(),
+            assert!(
+                m.counters.matcher_calls >= m.counters.all_lookups(),
                 "{fixture:?}: {} matcher calls for {} lookups",
-                m.counters.matcher_calls, m.counters.all_lookups());
+                m.counters.matcher_calls,
+                m.counters.all_lookups()
+            );
         }
     }
 
@@ -985,7 +1218,10 @@ mod tests {
         let recipes = recipe_table(&fixture, &rows);
         let m = measure_tick(&fixture, &recipes, 64);
         assert_eq!(m.crafts, 0);
-        assert_eq!(m.counters.total_time_lookups, 1, "only the up-front input change");
+        assert_eq!(
+            m.counters.total_time_lookups, 1,
+            "only the up-front input change"
+        );
         assert_eq!(m.counters.plan_calls, 0);
         // And it does craft once the window exceeds the recipe time.
         let m2 = measure_tick(&fixture, &recipes, 300);
@@ -1009,9 +1245,19 @@ mod tests {
         assert!(text.lines().any(|l| l.starts_with("fixture=idle ")));
         for line in text.lines().filter(|l| l.starts_with("fixture=")) {
             for key in [
-                "ticks=", "scans=", "matcher_calls=", "plan_calls=", "block_updates=",
-                "commits=", "crafts=", "lookups=", "total_time_lookups=", "checksum=",
-                "item_slots=", "parts=", "rows=",
+                "ticks=",
+                "scans=",
+                "matcher_calls=",
+                "plan_calls=",
+                "block_updates=",
+                "commits=",
+                "crafts=",
+                "lookups=",
+                "total_time_lookups=",
+                "checksum=",
+                "item_slots=",
+                "parts=",
+                "rows=",
             ] {
                 assert!(line.contains(key), "report line misses {key}: {line}");
             }

@@ -14,13 +14,13 @@ use mod_api::client::hud_layout::PoseOp;
 use mod_api::serde_json;
 use mod_api::text::TextStyle;
 use mod_api::{
-    ClientHost, DrawContext, Flow, GuiDraw, GuiLayer, GuiLayerPlacement, Hand,
-    IPayloadContext, Identifier, InputKeyEvent, InteractionKey,
-    InteractionKeyMappingTriggeredEvent, ItemDecorationsEvent, ItemStack, KeyAction,
-    KeyRegistration, MouseScrollingEvent, PayloadCodec, PayloadId, PayloadWork,
-    RegisterGuiLayersEvent, Registrar, ScreenCharTypedPreEvent, ScreenKeyPressedPreEvent,
-    ScreenMouseButtonPressedPreEvent, ScreenMouseDraggedPreEvent, ScreenMouseScrolledPreEvent,
-    ScreenRenderPostEvent, ServerHost, SoundPlay, Text, ToClient, ToServer, VarInt,
+    ClientHost, DrawContext, Flow, GuiDraw, GuiLayer, GuiLayerPlacement, Hand, IPayloadContext,
+    Identifier, InputKeyEvent, InteractionKey, InteractionKeyMappingTriggeredEvent,
+    ItemDecorationsEvent, ItemStack, KeyAction, KeyRegistration, MouseScrollingEvent, PayloadCodec,
+    PayloadId, PayloadWork, RegisterGuiLayersEvent, Registrar, ScreenCharTypedPreEvent,
+    ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent, ScreenMouseDraggedPreEvent,
+    ScreenMouseScrolledPreEvent, ScreenRenderPostEvent, ServerHost, SoundPlay, Text, ToClient,
+    ToServer, VarInt,
 };
 
 use crate::{book, filter, filter_client, host, hud, items, recipe_client, selection};
@@ -812,8 +812,10 @@ pub fn interaction_key(
         event.cancelled = true;
         return Flow::Cancel;
     }
-    if matches!(id.as_str(), "theurgy:list_filter" | "theurgy:attribute_filter")
-        && host_ref.raycast(6.0).is_none()
+    if matches!(
+        id.as_str(),
+        "theurgy:list_filter" | "theurgy:attribute_filter"
+    ) && host_ref.raycast(6.0).is_none()
     {
         book::close();
         recipe_client::close();
@@ -830,9 +832,11 @@ pub fn input_key(host_ref: &mut dyn ClientHost, event: &mut InputKeyEvent<'_>) {
         return;
     }
     if host_ref.consume_click("theurgy", "change_item_mode") {
-        let sent = WAND_TO_SERVER
-            .get()
-            .is_some_and(|token| token.send(host_ref, &WandModePayload { delta: VarInt(1) }).is_ok());
+        let sent = WAND_TO_SERVER.get().is_some_and(|token| {
+            token
+                .send(host_ref, &WandModePayload { delta: VarInt(1) })
+                .is_ok()
+        });
         if !sent {
             queue_local_action(LocalAction::WandMode(1));
         }
@@ -843,23 +847,23 @@ pub fn input_key(host_ref: &mut dyn ClientHost, event: &mut InputKeyEvent<'_>) {
 /// frequency. The click never reaches the server on its own, so the client tells it.
 pub fn left_click_empty(host_ref: &mut dyn ClientHost) {
     let selecting = local_hand_stack(host_ref, Hand::Main).is_some_and(|stack| {
-        stack.item().id(host_ref) == items::MERCURIAL_WAND && items::wand_mode(host_ref, &stack) == 2
+        stack.item().id(host_ref) == items::MERCURIAL_WAND
+            && items::wand_mode(host_ref, &stack) == 2
     });
     if !selecting {
         return;
     }
     let sent = FREQUENCY_TO_SERVER.get().is_some_and(|token| {
-        token.send(host_ref, &WandFrequencyPayload { delta: VarInt(-1) }).is_ok()
+        token
+            .send(host_ref, &WandFrequencyPayload { delta: VarInt(-1) })
+            .is_ok()
     });
     if !sent {
         queue_local_action(LocalAction::WandFrequency(-1));
     }
 }
 
-pub fn mouse_scrolling(
-    host_ref: &mut dyn ClientHost,
-    event: &mut MouseScrollingEvent,
-) -> Flow {
+pub fn mouse_scrolling(host_ref: &mut dyn ClientHost, event: &mut MouseScrollingEvent) -> Flow {
     let shift = host_ref.modifiers().shift()
         || host_ref.is_key_down("key.keyboard.left.shift")
         || host_ref.is_key_down("key.keyboard.right.shift");
@@ -881,9 +885,16 @@ pub fn mouse_scrolling(
     if stack.item().id(host_ref) != items::MERCURIAL_WAND {
         return Flow::Continue;
     }
-    let sent = WAND_TO_SERVER
-        .get()
-        .is_some_and(|token| token.send(host_ref, &WandModePayload { delta: VarInt(delta) }).is_ok());
+    let sent = WAND_TO_SERVER.get().is_some_and(|token| {
+        token
+            .send(
+                host_ref,
+                &WandModePayload {
+                    delta: VarInt(delta),
+                },
+            )
+            .is_ok()
+    });
     if !sent {
         queue_local_action(LocalAction::WandMode(delta));
     }
@@ -909,7 +920,11 @@ pub fn derivative_source(host_ref: &dyn ClientHost, stack: &ItemStack) -> Option
     Some(first.id(host_ref))
 }
 
-pub fn derivative_tier(host_ref: &dyn ClientHost, stack: &ItemStack, item_id: &str) -> Option<&'static str> {
+pub fn derivative_tier(
+    host_ref: &dyn ClientHost,
+    stack: &ItemStack,
+    item_id: &str,
+) -> Option<&'static str> {
     if item_id.starts_with("theurgy:alchemical_niter_") {
         return ["abundant", "common", "commond", "rare", "precious"]
             .into_iter()

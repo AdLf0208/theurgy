@@ -78,10 +78,20 @@ impl Progress {
     fn parse(bytes: &[u8]) -> Option<Progress> {
         let v: Value = mod_api::serde_json::from_slice(bytes).ok()?;
         let strings = |key: &str| -> Vec<String> {
-            v[key].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect()
+            v[key]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect()
         };
-        let bookmarks = v["bookmarks"].as_array().into_iter().flatten()
-            .filter_map(|b| Some((b.get(0)?.as_str()?.to_owned(), b.get(1)?.as_u64()? as usize))).collect();
+        let bookmarks = v["bookmarks"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|b| Some((b.get(0)?.as_str()?.to_owned(), b.get(1)?.as_u64()? as usize)))
+            .collect();
         Some(Progress {
             read: strings("read").into_iter().collect(),
             viewed: strings("viewed").into_iter().collect(),
@@ -148,12 +158,16 @@ static BOOK: Mutex<Option<BookUi>> = Mutex::new(None);
 static PENDING: Mutex<Option<Progress>> = Mutex::new(None);
 
 fn tr<'a>(data: &'a BookData, key: &'a str) -> &'a str {
-    data.translations.get(key).map(String::as_str).unwrap_or(key)
+    data.translations
+        .get(key)
+        .map(String::as_str)
+        .unwrap_or(key)
 }
 
 /// A translation with its `%s` filled in order.
 fn trf(data: &BookData, key: &str, args: &[&str]) -> String {
-    args.iter().fold(tr(data, key).to_owned(), |s, a| s.replacen("%s", a, 1))
+    args.iter()
+        .fold(tr(data, key).to_owned(), |s, a| s.replacen("%s", a, 1))
 }
 
 /// A JSON text component: a string, `{"text"}` or `{"translate", "with"}`.
@@ -161,13 +175,24 @@ fn component(data: &BookData, v: &Value) -> String {
     if let Some(s) = v.as_str().or_else(|| v.get("text").and_then(Value::as_str)) {
         return s.to_owned();
     }
-    let args: Vec<String> = v.get("with").and_then(Value::as_array).into_iter().flatten().map(|a| component(data, a)).collect();
+    let args: Vec<String> = v
+        .get("with")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(|a| component(data, a))
+        .collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    v.get("translate").and_then(Value::as_str).map_or_else(String::new, |key| trf(data, key, &args))
+    v.get("translate")
+        .and_then(Value::as_str)
+        .map_or_else(String::new, |key| trf(data, key, &args))
 }
 
 fn field<'a>(data: &'a BookData, value: &'a Value, key: &str) -> &'a str {
-    value.get(key).and_then(Value::as_str).map_or("", |key| tr(data, key))
+    value
+        .get(key)
+        .and_then(Value::as_str)
+        .map_or("", |key| tr(data, key))
 }
 
 fn id_of(value: &Value) -> &str {
@@ -201,11 +226,24 @@ enum Show {
 
 /// BookCondition.test for the conditions the Hermetica uses.
 fn test(ui: &BookUi, cond: Option<&Value>) -> bool {
-    let Some(cond) = cond else { return true; };
-    let children = || cond.get("children").and_then(Value::as_array).into_iter().flatten();
-    match cond.get("type").and_then(Value::as_str).unwrap_or("modonomicon:none") {
+    let Some(cond) = cond else {
+        return true;
+    };
+    let children = || {
+        cond.get("children")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+    };
+    match cond
+        .get("type")
+        .and_then(Value::as_str)
+        .unwrap_or("modonomicon:none")
+    {
         "modonomicon:none" | "modonomicon:true" => true,
-        "modonomicon:research_node_unlocked" => cond.get("node_id").and_then(Value::as_str)
+        "modonomicon:research_node_unlocked" => cond
+            .get("node_id")
+            .and_then(Value::as_str)
             .and_then(|node| ui.data.research.get(node))
             .is_some_and(|need| need.iter().all(|e| ui.progress.viewed.contains(e))),
         "modonomicon:or" => children().any(|c| test(ui, Some(c))),
@@ -223,13 +261,31 @@ fn show(ui: &BookUi, entry: &Value) -> Show {
     if unlocked(ui, entry) {
         return Show::Unlocked;
     }
-    let parents: Vec<bool> = entry.get("parents").and_then(Value::as_array).into_iter().flatten()
+    let parents: Vec<bool> = entry
+        .get("parents")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
         .filter_map(|p| p.get("entry").and_then(Value::as_str))
-        .map(|id| ui.data.entries.iter().find(|e| id_of(e) == id).is_some_and(|p| unlocked(ui, p)))
+        .map(|id| {
+            ui.data
+                .entries
+                .iter()
+                .find(|e| id_of(e) == id)
+                .is_some_and(|p| unlocked(ui, p))
+        })
         .collect();
-    let enough = if flag(entry, "show_when_any_parent_unlocked") { parents.contains(&true) } else { !parents.contains(&false) };
+    let enough = if flag(entry, "show_when_any_parent_unlocked") {
+        parents.contains(&true)
+    } else {
+        !parents.contains(&false)
+    };
     if parents.is_empty() || enough {
-        if flag(entry, "hide_while_locked") { Show::Hidden } else { Show::Locked }
+        if flag(entry, "hide_while_locked") {
+            Show::Hidden
+        } else {
+            Show::Locked
+        }
     } else {
         Show::Hidden
     }
@@ -237,19 +293,32 @@ fn show(ui: &BookUi, entry: &Value) -> Show {
 
 /// BookCondition.getTooltip (BookOrCondition adds its children's).
 fn condition_tooltip(data: &BookData, cond: Option<&Value>, out: &mut Vec<String>) {
-    let Some(cond) = cond else { return; };
+    let Some(cond) = cond else {
+        return;
+    };
     if let Some(t) = cond.get("tooltip") {
         out.push(component(data, t));
     }
-    for child in cond.get("children").and_then(Value::as_array).into_iter().flatten() {
+    for child in cond
+        .get("children")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
         condition_tooltip(data, Some(child), out);
     }
 }
 
 /// Records newly unlocked entries (recently unlocked list).
 fn refresh(ui: &mut BookUi) {
-    let new: Vec<String> = ui.data.entries.iter().filter(|e| unlocked(ui, e)).map(|e| id_of(e).to_owned())
-        .filter(|id| !ui.progress.unlocked.contains(id)).collect();
+    let new: Vec<String> = ui
+        .data
+        .entries
+        .iter()
+        .filter(|e| unlocked(ui, e))
+        .map(|e| id_of(e).to_owned())
+        .filter(|id| !ui.progress.unlocked.contains(id))
+        .collect();
     if !new.is_empty() {
         ui.progress.unlocked.extend(new);
         ui.progress.dirty = true;
@@ -259,13 +328,26 @@ fn refresh(ui: &mut BookUi) {
 /// The entries research hooks watch (ResearchHooks.canProgressEntryViewedOnce
 /// while not viewed yet).
 fn hook_targets(data: &BookData) -> BTreeSet<&str> {
-    data.research.values().flatten().map(String::as_str).collect()
+    data.research
+        .values()
+        .flatten()
+        .map(String::as_str)
+        .collect()
 }
 
 /// (hasVisibleResearchProgress, hasAnyResearchProgress).
 fn research_progress(ui: &BookUi) -> (bool, bool) {
-    let pending: Vec<&str> = hook_targets(&ui.data).into_iter().filter(|t| !ui.progress.viewed.contains(*t)).collect();
-    let visible = pending.iter().any(|t| ui.data.entries.iter().find(|e| id_of(e) == *t).is_some_and(|e| unlocked(ui, e)));
+    let pending: Vec<&str> = hook_targets(&ui.data)
+        .into_iter()
+        .filter(|t| !ui.progress.viewed.contains(*t))
+        .collect();
+    let visible = pending.iter().any(|t| {
+        ui.data
+            .entries
+            .iter()
+            .find(|e| id_of(e) == *t)
+            .is_some_and(|e| unlocked(ui, e))
+    });
     (visible, !pending.is_empty())
 }
 
@@ -275,7 +357,12 @@ fn open_entry(ui: &mut BookUi, index: usize, spread: usize) {
     let entry = &ui.data.entries[index];
     let id = id_of(entry).to_owned();
     let category = entry.get("category").and_then(Value::as_str).unwrap_or("");
-    if let Some(c) = ui.data.categories.iter().position(|c| category == format!("theurgy:{}", id_of(c))) {
+    if let Some(c) = ui
+        .data
+        .categories
+        .iter()
+        .position(|c| category == format!("theurgy:{}", id_of(c)))
+    {
         ui.category = c;
     }
     ui.entry = Some(index);
@@ -358,7 +445,12 @@ fn tile(c: &mut dyn Canvas, name: &str, src: [f32; 4], dst: [f32; 4]) {
         let mut x = 0.0;
         while x < dst[2] {
             let w = src[2].min(dst[2] - x);
-            c.sprite(name, [src[0], src[1], w, h], [dst[0] + x, dst[1] + y, w, h], WHITE);
+            c.sprite(
+                name,
+                [src[0], src[1], w, h],
+                [dst[0] + x, dst[1] + y, w, h],
+                WHITE,
+            );
             x += w;
         }
         y += h;
@@ -383,7 +475,11 @@ fn nine_slice(c: &mut dyn Canvas, name: &str, border: f32, dst: [f32; 4]) {
 /// `ns:textures/gui/x.png` -> GUI sprite `ns:gui/x`.
 fn texture_sprite(texture: &str) -> String {
     let (ns, path) = texture.split_once(':').unwrap_or(("minecraft", texture));
-    format!("{ns}:{}", path.trim_start_matches("textures/").trim_end_matches(".png"))
+    format!(
+        "{ns}:{}",
+        path.trim_start_matches("textures/")
+            .trim_end_matches(".png")
+    )
 }
 
 /// BookIcon: an item `{"id"}` or a texture (`"ns:textures/gui/x.png"` or
@@ -391,13 +487,27 @@ fn texture_sprite(texture: &str) -> String {
 fn icon(c: &mut dyn Canvas, value: &Value, at: [f32; 2], size: f32) {
     if let Some(id) = value.get("id").and_then(Value::as_str) {
         c.item(id, at, size);
-    } else if let Some(texture) = value.as_str().or_else(|| value.get("texture").and_then(Value::as_str)) {
-        whole(c, &texture_sprite(texture), [at[0], at[1], size, size], WHITE);
+    } else if let Some(texture) = value
+        .as_str()
+        .or_else(|| value.get("texture").and_then(Value::as_str))
+    {
+        whole(
+            c,
+            &texture_sprite(texture),
+            [at[0], at[1], size, size],
+            WHITE,
+        );
     }
 }
 
 fn plain(s: &str, rgb: u32) -> Vec<Run> {
-    vec![Run { text: s.to_owned(), rgb, bold: false, italic: false, book_font: false }]
+    vec![Run {
+        text: s.to_owned(),
+        rgb,
+        bold: false,
+        italic: false,
+        book_font: false,
+    }]
 }
 
 // ---- markdown (CoreComponentNodeRenderer subset the Hermetica uses) ------
@@ -428,13 +538,15 @@ fn push(spans: &mut Vec<(String, Fmt)>, s: &str, f: &Fmt) {
 }
 
 fn hex(s: &str) -> Option<u32> {
-    (s.len() == 6).then(|| u32::from_str_radix(s, 16).ok()).flatten()
+    (s.len() == 6)
+        .then(|| u32::from_str_radix(s, 16).ok())
+        .flatten()
 }
 
 /// ChatFormatting colours `§0`..`§f`.
 const FORMAT_RGB: [u32; 16] = [
-    0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xFFAA00, 0xAAAAAA,
-    0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF,
+    0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xFFAA00, 0xAAAAAA, 0x555555,
+    0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF,
 ];
 
 /// Inline markdown: `**`, `*`/`_`, `[#](rrggbb)` colour, `[#]()` reset,
@@ -443,7 +555,12 @@ fn inline(src: &str, f: &mut Fmt, out: &mut Vec<(String, Fmt)>) {
     let chars: Vec<char> = src.chars().collect();
     let mut i = 0;
     let mut buf = String::new();
-    macro_rules! flush { () => { push(out, &buf, f); buf.clear(); } }
+    macro_rules! flush {
+        () => {
+            push(out, &buf, f);
+            buf.clear();
+        };
+    }
     while i < chars.len() {
         let c = chars[i];
         if c == '\\' && i + 1 < chars.len() && chars[i + 1].is_ascii_punctuation() {
@@ -454,25 +571,43 @@ fn inline(src: &str, f: &mut Fmt, out: &mut Vec<(String, Fmt)>) {
             match chars[i + 1] {
                 'o' => f.italic = true,
                 'l' => f.bold = true,
-                'r' => *f = Fmt { link: f.link.take(), ..Fmt::default() },
-                d => if let Some(n) = d.to_digit(16) {
-                    *f = Fmt { color: Some(FORMAT_RGB[n as usize]), link: f.link.take(), ..Fmt::default() };
-                },
+                'r' => {
+                    *f = Fmt {
+                        link: f.link.take(),
+                        ..Fmt::default()
+                    }
+                }
+                d => {
+                    if let Some(n) = d.to_digit(16) {
+                        *f = Fmt {
+                            color: Some(FORMAT_RGB[n as usize]),
+                            link: f.link.take(),
+                            ..Fmt::default()
+                        };
+                    }
+                }
             }
             i += 2;
         } else if c == '*' && chars.get(i + 1) == Some(&'*') {
             flush!();
             f.bold = !f.bold;
             i += 2;
-        } else if c == '*' || (c == '_' && (i == 0 || !chars[i - 1].is_alphanumeric())) || (c == '_' && f.italic) {
+        } else if c == '*'
+            || (c == '_' && (i == 0 || !chars[i - 1].is_alphanumeric()))
+            || (c == '_' && f.italic)
+        {
             flush!();
             f.italic = !f.italic;
             i += 1;
         } else if c == '[' {
             let close = (i + 1..chars.len()).find(|&j| chars[j] == ']');
-            let target = close.filter(|&j| chars.get(j + 1) == Some(&'(')).and_then(|j| {
-                (j + 2..chars.len()).find(|&k| chars[k] == ')').map(|k| (j, k))
-            });
+            let target = close
+                .filter(|&j| chars.get(j + 1) == Some(&'('))
+                .and_then(|j| {
+                    (j + 2..chars.len())
+                        .find(|&k| chars[k] == ')')
+                        .map(|k| (j, k))
+                });
             let Some((j, k)) = target else {
                 buf.push(c);
                 i += 1;
@@ -503,19 +638,29 @@ fn markdown(src: &str) -> Vec<Block> {
     let src = src.replace("\r\n", "\n");
     let mut blocks: Vec<Block> = Vec::new();
     let mut f = Fmt::default();
-    for (index, para) in src.split("\n\n").filter(|p| !p.trim().is_empty()).enumerate() {
+    for (index, para) in src
+        .split("\n\n")
+        .filter(|p| !p.trim().is_empty())
+        .enumerate()
+    {
         let mut lines: Vec<&str> = para.lines().collect();
         while lines.first().is_some_and(|l| l.trim().is_empty()) {
             lines.remove(0);
         }
         let is_item = |l: &str| {
             let t = l.trim_start();
-            t.starts_with("- ") || t.starts_with("* ") || t.split_once(". ").is_some_and(|(n, _)| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
+            t.starts_with("- ")
+                || t.starts_with("* ")
+                || t.split_once(". ")
+                    .is_some_and(|(n, _)| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
         };
         let list = lines.first().is_some_and(|l| is_item(l));
         // Paragraph: a blank line before every one but the first.
         if index > 0 && !list {
-            blocks.push(Block { spans: Vec::new(), indent: false });
+            blocks.push(Block {
+                spans: Vec::new(),
+                indent: false,
+            });
         }
         let mut current: Option<Block> = None;
         for line in lines {
@@ -530,17 +675,26 @@ fn markdown(src: &str) -> Vec<Block> {
                 let mut spans = Vec::new();
                 push(&mut spans, &format!("{marker} "), &Fmt::default());
                 inline(rest, &mut f, &mut spans);
-                current = Some(Block { spans, indent: true });
+                current = Some(Block {
+                    spans,
+                    indent: true,
+                });
                 continue;
             }
-            let block = current.get_or_insert_with(|| Block { spans: Vec::new(), indent: list });
+            let block = current.get_or_insert_with(|| Block {
+                spans: Vec::new(),
+                indent: list,
+            });
             if !block.spans.is_empty() {
                 let f2 = f.clone();
                 push(&mut block.spans, " ", &f2);
             }
             inline(body.trim_start(), &mut f, &mut block.spans);
             if hard {
-                blocks.push(current.take().unwrap_or(Block { spans: Vec::new(), indent: false }));
+                blocks.push(current.take().unwrap_or(Block {
+                    spans: Vec::new(),
+                    indent: false,
+                }));
             }
         }
         if let Some(done) = current.take() {
@@ -552,17 +706,20 @@ fn markdown(src: &str) -> Vec<Block> {
 
 /// Spans as runs; `base` is the colour of unstyled text.
 fn styled(spans: &[(String, Fmt)], base: u32, book_font: bool) -> Vec<Run> {
-    spans.iter().map(|(text, f)| Run {
-        text: text.clone(),
-        rgb: f.color.unwrap_or(match &f.link {
-            Some(l) if l.starts_with("item://") => ITEM_LINK_RGB,
-            Some(_) => LINK_RGB,
-            None => base,
-        }),
-        bold: f.bold,
-        italic: f.italic,
-        book_font,
-    }).collect()
+    spans
+        .iter()
+        .map(|(text, f)| Run {
+            text: text.clone(),
+            rgb: f.color.unwrap_or(match &f.link {
+                Some(l) if l.starts_with("item://") => ITEM_LINK_RGB,
+                Some(_) => LINK_RGB,
+                None => base,
+            }),
+            bold: f.bold,
+            italic: f.italic,
+            book_font,
+        })
+        .collect()
 }
 
 /// A tooltip line with `§` formatting, vanilla font.
@@ -661,7 +818,14 @@ fn wrap(c: &dyn Canvas, block: &Block, max: f32) -> Vec<(Vec<(String, Fmt)>, f32
 
 /// BookPageRenderer.renderBookTextHolder: markdown wrapped to the page,
 /// scaled down until it fits (`default_auto_scale`); link areas go to `links`.
-fn body(c: &mut dyn Canvas, src: &str, at: [f32; 2], w: f32, h: f32, links: &mut Vec<([f32; 4], String)>) {
+fn body(
+    c: &mut dyn Canvas,
+    src: &str,
+    at: [f32; 2],
+    w: f32,
+    h: f32,
+    links: &mut Vec<([f32; 4], String)>,
+) {
     if src.is_empty() {
         return;
     }
@@ -670,7 +834,10 @@ fn body(c: &mut dyn Canvas, src: &str, at: [f32; 2], w: f32, h: f32, links: &mut
     let mut scale = 1.0f32;
     let mut lines;
     loop {
-        lines = blocks.iter().flat_map(|b| wrap(&*c, b, w / scale)).collect::<Vec<_>>();
+        lines = blocks
+            .iter()
+            .flat_map(|b| wrap(&*c, b, w / scale))
+            .collect::<Vec<_>>();
         if lines.len() as f32 * LINE * scale <= h || scale <= 0.5 {
             break;
         }
@@ -683,7 +850,12 @@ fn body(c: &mut dyn Canvas, src: &str, at: [f32; 2], w: f32, h: f32, links: &mut
         for (s, f) in line {
             let run_w = c.width(&styled(&[(s.clone(), f.clone())], TEXT_RGB, true));
             if let Some(link) = &f.link {
-                let r = [at[0] + (x - at[0]) * scale, at[1] + (y - at[1]) * scale, run_w * scale, LINE * scale];
+                let r = [
+                    at[0] + (x - at[0]) * scale,
+                    at[1] + (y - at[1]) * scale,
+                    run_w * scale,
+                    LINE * scale,
+                ];
                 links.push((r, link.clone()));
             }
             x += run_w;
@@ -719,7 +891,12 @@ fn title(c: &mut dyn Canvas, s: &str, at: [f32; 2], separator: bool) {
 
 /// BookContentRenderer.drawTitleSeparator: centred on `at`, 80% alpha.
 fn separator_at(c: &mut dyn Canvas, at: [f32; 2]) {
-    theme(c, "content/decorations/book/title_separator", [at[0] - 55.0, at[1]], 0xCCFFFFFF);
+    theme(
+        c,
+        "content/decorations/book/title_separator",
+        [at[0] - 55.0, at[1]],
+        0xCCFFFFFF,
+    );
 }
 
 /// drawCenteredStringNoShadow, vanilla font.
@@ -739,7 +916,10 @@ struct Frame {
 fn frame(w: f32, h: f32) -> Frame {
     let (fw, fh) = ((w - 60.0).floor(), (h - 20.0).floor());
     let (x, y) = (((w - fw) / 2.0).floor(), ((h - fh) / 2.0).floor());
-    Frame { outer: [x, y, fw, fh], inner: [x + 7.0, y + 7.0, fw - 14.0, fh - 14.0] }
+    Frame {
+        outer: [x, y, fw, fh],
+        inner: [x + 7.0, y + 7.0, fw - 14.0, fh - 14.0],
+    }
 }
 
 /// BookParentNodeScreen.updateCategoryButtons.
@@ -752,26 +932,44 @@ fn category_button(w: f32, h: f32, index: usize) -> [f32; 4] {
 }
 
 fn offset(f: &Frame, view: &View) -> [f32; 2] {
-    [f.inner[2] / 2.0 / view.zoom - view.scroll[0] / 2.0, f.inner[3] / 2.0 / view.zoom - view.scroll[1] / 2.0]
+    [
+        f.inner[2] / 2.0 / view.zoom - view.scroll[0] / 2.0,
+        f.inner[3] / 2.0 / view.zoom - view.scroll[1] / 2.0,
+    ]
 }
 
 fn category_id(ui: &BookUi) -> String {
-    let id = ui.data.categories.get(ui.category).and_then(|c| c.get("id")).and_then(Value::as_str).unwrap_or("");
+    let id = ui
+        .data
+        .categories
+        .get(ui.category)
+        .and_then(|c| c.get("id"))
+        .and_then(Value::as_str)
+        .unwrap_or("");
     format!("theurgy:{id}")
 }
 
 fn entries(ui: &BookUi) -> Vec<usize> {
     let full = category_id(ui);
-    ui.data.entries.iter().enumerate()
+    ui.data
+        .entries
+        .iter()
+        .enumerate()
         .filter(|(_, e)| e.get("category").and_then(Value::as_str) == Some(full.as_str()))
-        .map(|(i, _)| i).collect()
+        .map(|(i, _)| i)
+        .collect()
 }
 
 fn entry_rect(ui: &BookUi, f: &Frame, entry: &Value) -> [f32; 4] {
     let view = ui.views[ui.category];
     let o = offset(f, &view);
     let z = view.zoom;
-    [(num(entry, "x") * GRID + o[0] + 2.0) * z, (num(entry, "y") * GRID + o[1] + 2.0) * z, ENTRY * z, ENTRY * z]
+    [
+        (num(entry, "x") * GRID + o[0] + 2.0) * z,
+        (num(entry, "y") * GRID + o[1] + 2.0) * z,
+        ENTRY * z,
+        ENTRY * z,
+    ]
 }
 
 fn book_origin(w: f32, h: f32) -> [f32; 2] {
@@ -779,12 +977,18 @@ fn book_origin(w: f32, h: f32) -> [f32; 2] {
 }
 
 fn pages(ui: &BookUi) -> &[Value] {
-    ui.entry.and_then(|e| ui.data.entries.get(e)).and_then(|e| e.get("pages"))
-        .and_then(Value::as_array).map_or(&[], Vec::as_slice)
+    ui.entry
+        .and_then(|e| ui.data.entries.get(e))
+        .and_then(|e| e.get("pages"))
+        .and_then(Value::as_array)
+        .map_or(&[], Vec::as_slice)
 }
 
 fn arrows(o: [f32; 2]) -> [[f32; 4]; 2] {
-    [[o[0] - 4.0, o[1] + FULL_H - 6.0, 18.0, 10.0], [o[0] + FULL_W - 14.0, o[1] + FULL_H - 6.0, 18.0, 10.0]]
+    [
+        [o[0] - 4.0, o[1] + FULL_H - 6.0, 18.0, 10.0],
+        [o[0] + FULL_W - 14.0, o[1] + FULL_H - 6.0, 18.0, 10.0],
+    ]
 }
 
 fn exit_button(o: [f32; 2]) -> [f32; 4] {
@@ -813,7 +1017,12 @@ fn side_buttons(w: f32, h: f32) -> [[f32; 4]; 4] {
     let f = frame(w, h);
     let x = f.outer[0] + f.outer[2];
     let y = f.outer[3] - 26.0;
-    [[x, y, 44.0, 20.0], [x, y - 22.0, 44.0, 20.0], [x, y - 44.0, 44.0, 20.0], [x, f.outer[1] + 18.0, 44.0, 20.0]]
+    [
+        [x, y, 44.0, 20.0],
+        [x, y - 22.0, 44.0, 20.0],
+        [x, y - 44.0, 44.0, 20.0],
+        [x, f.outer[1] + 18.0, 44.0, 20.0],
+    ]
 }
 
 /// BookEntryScreen.updateBookmarksButton.
@@ -828,22 +1037,52 @@ fn back_button(w: f32, o: [f32; 2]) -> [f32; 4] {
 
 /// BookSideButtonRenderer.renderSlidingButton + renderRightIcon (scale 2/3):
 /// a 44 px button sliding out of the edge at `r[0]`.
-fn side_button(c: &mut dyn Canvas, r: [f32; 4], hovered: bool, background: &str, icon: &str, icon_size: [f32; 2], dx: f32) {
+fn side_button(
+    c: &mut dyn Canvas,
+    r: [f32; 4],
+    hovered: bool,
+    background: &str,
+    icon: &str,
+    icon_size: [f32; 2],
+    dx: f32,
+) {
     let x = r[0] - 16.0 + if hovered { 1.0 } else { 0.0 };
     let start = c.mark();
     theme(c, background, [x, r[1]], WHITE);
     let y = r[1] + 2.0 + ((16.0 - icon_size[1]) / 2.0).floor().max(0.0);
-    whole(c, &format!("{THEME}{icon}"), [x + 44.0 - 11.0 - icon_size[0] + dx, y, icon_size[0], icon_size[1]], WHITE);
-    c.clip_since(start, [r[0], r[1], r[2] - if hovered { 1.0 } else { 0.0 }, r[3]]);
+    whole(
+        c,
+        &format!("{THEME}{icon}"),
+        [
+            x + 44.0 - 11.0 - icon_size[0] + dx,
+            y,
+            icon_size[0],
+            icon_size[1],
+        ],
+        WHITE,
+    );
+    c.clip_since(
+        start,
+        [r[0], r[1], r[2] - if hovered { 1.0 } else { 0.0 }, r[3]],
+    );
 }
 
 fn images(page: &Value) -> Vec<String> {
-    page.get("images").and_then(Value::as_array).map_or_else(Vec::new, |list| {
-        list.iter().filter_map(Value::as_str).map(|id| {
-            let (ns, path) = id.split_once(':').unwrap_or(("minecraft", id));
-            format!("{ns}:{}", path.trim_start_matches("textures/").trim_end_matches(".png"))
-        }).collect()
-    })
+    page.get("images")
+        .and_then(Value::as_array)
+        .map_or_else(Vec::new, |list| {
+            list.iter()
+                .filter_map(Value::as_str)
+                .map(|id| {
+                    let (ns, path) = id.split_once(':').unwrap_or(("minecraft", id));
+                    format!(
+                        "{ns}:{}",
+                        path.trim_start_matches("textures/")
+                            .trim_end_matches(".png")
+                    )
+                })
+                .collect()
+        })
 }
 
 // ---- category (node) screen ----------------------------------------------
@@ -869,7 +1108,8 @@ fn backdrop_rect(inner: [f32; 4], view: &View, max_scroll: [f32; 2], tex: [f32; 
     let mut base = 0.0_f32;
     for a in 0..2 {
         // Farthest frame edge from the anchor, plus the furthest pan, at backdrop zoom 1.
-        let reach = (inner[2 + a] / 2.0 + inner[a]) / floor + BACKDROP_DEPTH * max_scroll[a].abs() / 2.0;
+        let reach =
+            (inner[2 + a] / 2.0 + inner[a]) / floor + BACKDROP_DEPTH * max_scroll[a].abs() / 2.0;
         base = base.max(2.0 * reach / tex[a].max(1.0));
     }
     let k = base * zb;
@@ -892,8 +1132,15 @@ fn draw_category(c: &mut dyn Canvas, ui: &BookUi, w: f32, h: f32, mouse: [f32; 2
     // copy of the texture on a plane behind the nodes, see `backdrop_rect`.
     if let Some(bg) = category.get("background").and_then(Value::as_str) {
         let (ns, path) = bg.split_once(':').unwrap_or(("minecraft", bg));
-        let name = format!("{ns}:{}", path.trim_start_matches("textures/").trim_end_matches(".png"));
-        let (bw, bh) = (num(category, "background_width").max(1.0), num(category, "background_height").max(1.0));
+        let name = format!(
+            "{ns}:{}",
+            path.trim_start_matches("textures/")
+                .trim_end_matches(".png")
+        );
+        let (bw, bh) = (
+            num(category, "background_width").max(1.0),
+            num(category, "background_height").max(1.0),
+        );
         let [tw, th] = c.size(&name);
         let (kx, ky) = (tw / bw, th / bh);
         let max = [num(category, "max_scroll_x"), num(category, "max_scroll_y")];
@@ -903,7 +1150,12 @@ fn draw_category(c: &mut dyn Canvas, ui: &BookUi, w: f32, h: f32, mouse: [f32; 2
         let u = ((ix - rx) / k).clamp(0.0, bw);
         let v = ((iy - ry) / k).clamp(0.0, bh);
         let (run_u, run_v) = ((iw / k).min(bw - u), (ih / k).min(bh - v));
-        if !c.sprite(&name, [u * kx, v * ky, run_u * kx, run_v * ky], [ix, iy, run_u * k, run_v * k], WHITE) {
+        if !c.sprite(
+            &name,
+            [u * kx, v * ky, run_u * kx, run_v * ky],
+            [ix, iy, run_u * k, run_v * k],
+            WHITE,
+        ) {
             c.fill(f.inner, 0xFF0B0B1E);
         }
     }
@@ -913,28 +1165,63 @@ fn draw_category(c: &mut dyn Canvas, ui: &BookUi, w: f32, h: f32, mouse: [f32; 2
     let o = offset(&f, &view);
     let z = view.zoom;
     let mine = entries(ui);
-    let states: HashMap<usize, Show> = mine.iter().map(|&i| (i, show(ui, &ui.data.entries[i]))).collect();
-    let by_id: HashMap<&str, usize> = mine.iter().map(|&i| (id_of(&ui.data.entries[i]), i)).collect();
+    let states: HashMap<usize, Show> = mine
+        .iter()
+        .map(|&i| (i, show(ui, &ui.data.entries[i])))
+        .collect();
+    let by_id: HashMap<&str, usize> = mine
+        .iter()
+        .map(|&i| (id_of(&ui.data.entries[i]), i))
+        .collect();
     let mut blit = |c: &mut dyn Canvas, path: &str, gx: f32, gy: f32, dx: f32, dy: f32| {
         let name = format!("{THEME}node/connections/{path}");
         let [sw, sh] = c.size(&name);
         let at = [(gx * GRID + dx + o[0]) * z, (gy * GRID + dy + o[1]) * z];
-        c.sprite(&name, [0.0, 0.0, sw, sh], [at[0], at[1], sw * z, sh * z], WHITE);
+        c.sprite(
+            &name,
+            [0.0, 0.0, sw, sh],
+            [at[0], at[1], sw * z, sh * z],
+            WHITE,
+        );
     };
     for &i in &mine {
         if states[&i] == Show::Hidden {
             continue;
         }
         let entry = &ui.data.entries[i];
-        for parent in entry.get("parents").and_then(Value::as_array).into_iter().flatten() {
-            let Some(&p) = parent.get("entry").and_then(Value::as_str).and_then(|id| by_id.get(id)) else { continue; };
+        for parent in entry
+            .get("parents")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            let Some(&p) = parent
+                .get("entry")
+                .and_then(Value::as_str)
+                .and_then(|id| by_id.get(id))
+            else {
+                continue;
+            };
             if states[&p] == Show::Hidden {
                 continue;
             }
             let p = &ui.data.entries[p];
-            let arrow = parent.get("draw_arrow").and_then(Value::as_bool).unwrap_or(true);
-            let reversed = parent.get("line_reversed").and_then(Value::as_bool).unwrap_or(false);
-            connection(c, &mut blit, [num(entry, "x"), num(entry, "y")], [num(p, "x"), num(p, "y")], arrow, reversed);
+            let arrow = parent
+                .get("draw_arrow")
+                .and_then(Value::as_bool)
+                .unwrap_or(true);
+            let reversed = parent
+                .get("line_reversed")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            connection(
+                c,
+                &mut blit,
+                [num(entry, "x"), num(entry, "y")],
+                [num(p, "x"), num(p, "y")],
+                arrow,
+                reversed,
+            );
         }
     }
     let hovered = hovered_entry(ui, &f, mouse);
@@ -945,8 +1232,18 @@ fn draw_category(c: &mut dyn Canvas, ui: &BookUi, w: f32, h: f32, mouse: [f32; 2
         }
         let entry = &ui.data.entries[i];
         let r = entry_rect(ui, &f, entry);
-        let tint = if state == Show::Locked { grey(51) } else if hovered == Some(i) { grey(204) } else { WHITE };
-        if let Some(bg) = entry.get("background").and_then(|b| b.get("sprite")).and_then(Value::as_str) {
+        let tint = if state == Show::Locked {
+            grey(51)
+        } else if hovered == Some(i) {
+            grey(204)
+        } else {
+            WHITE
+        };
+        if let Some(bg) = entry
+            .get("background")
+            .and_then(|b| b.get("sprite"))
+            .and_then(Value::as_str)
+        {
             let path = bg.trim_start_matches("modonomicon:modonomicon/themes/default/");
             whole(c, &format!("{THEME}{path}"), r, tint);
         }
@@ -955,9 +1252,18 @@ fn draw_category(c: &mut dyn Canvas, ui: &BookUi, w: f32, h: f32, mouse: [f32; 2
         }
         if state == Show::Unlocked && !ui.progress.read.contains(id_of(entry)) {
             // BookContentRenderer.drawUnreadIndicator at the top right.
-            let s = if hovered == Some(i) { "hover" } else { "normal" };
+            let s = if hovered == Some(i) {
+                "hover"
+            } else {
+                "normal"
+            };
             let name = format!("{THEME}content/indicators/book/unread_indicator_{s}");
-            whole(c, &name, [r[0] + 18.0 * z, r[1] - 2.0 * z, 11.0 * z, 11.0 * z], WHITE);
+            whole(
+                c,
+                &name,
+                [r[0] + 18.0 * z, r[1] - 2.0 * z, 11.0 * z, 11.0 * z],
+                WHITE,
+            );
         }
     }
     c.clip_since(start, [ix, iy, iw - 1.0, ih - 1.0]);
@@ -966,12 +1272,29 @@ fn draw_category(c: &mut dyn Canvas, ui: &BookUi, w: f32, h: f32, mouse: [f32; 2
     nine_slice(c, &format!("{THEME}frame/frame"), 24.0, f.outer);
     for (path, cx, cy, dx, dy) in [
         ("frame/top_overlay", fx + (fw / 2.0).floor(), fy, 0.0, 8.0),
-        ("frame/bottom_overlay", fx + (fw / 2.0).floor(), fy + fh, 0.0, -10.0),
+        (
+            "frame/bottom_overlay",
+            fx + (fw / 2.0).floor(),
+            fy + fh,
+            0.0,
+            -10.0,
+        ),
         ("frame/left_overlay", fx, fy + (fh / 2.0).floor(), 8.0, 0.0),
-        ("frame/right_overlay", fx + fw, fy + (fh / 2.0).floor(), -8.0, 0.0),
+        (
+            "frame/right_overlay",
+            fx + fw,
+            fy + (fh / 2.0).floor(),
+            -8.0,
+            0.0,
+        ),
     ] {
         let [sw, sh] = c.size(&format!("{THEME}{path}"));
-        theme(c, path, [cx - (sw / 2.0).floor() + dx, cy - (sh / 2.0).floor() + dy], WHITE);
+        theme(
+            c,
+            path,
+            [cx - (sw / 2.0).floor() + dx, cy - (sh / 2.0).floor() + dy],
+            WHITE,
+        );
     }
     // CategoryButton: selected shifts out 3 px, hovered 1 px, others dimmed.
     let mut tooltip: Option<Vec<Vec<Run>>> = None;
@@ -989,7 +1312,12 @@ fn draw_category(c: &mut dyn Canvas, ui: &BookUi, w: f32, h: f32, mouse: [f32; 2
         } else {
             grey(204)
         };
-        whole(c, &format!("{THEME}content/buttons/category/category_button_normal"), r, tint);
+        whole(
+            c,
+            &format!("{THEME}content/buttons/category/category_button_normal"),
+            r,
+            tint,
+        );
         if let Some(value) = category.get("icon") {
             icon(c, value, [r[0] + 8.0, r[1] + 2.0], 16.0);
         }
@@ -1001,11 +1329,29 @@ fn draw_category(c: &mut dyn Canvas, ui: &BookUi, w: f32, h: f32, mouse: [f32; 2
     let [search, bookmarks, recent, research] = side_buttons(w, h);
     for (r, icon, dx, tip) in [
         (search, "search_icon", -4.0, "modonomicon.gui.open_search"),
-        (bookmarks, "show_bookmarks_icon", -4.0, "modonomicon.gui.open_bookmarks"),
-        (recent, "unlocked_icon", -5.0, "modonomicon.gui.open_recently_unlocked"),
+        (
+            bookmarks,
+            "show_bookmarks_icon",
+            -4.0,
+            "modonomicon.gui.open_bookmarks",
+        ),
+        (
+            recent,
+            "unlocked_icon",
+            -5.0,
+            "modonomicon.gui.open_recently_unlocked",
+        ),
     ] {
         let hover = inside(mouse, r);
-        side_button(c, r, hover, "content/buttons/collection/collection_button_normal", &format!("content/buttons/collection/{icon}"), [11.0, 11.0], dx);
+        side_button(
+            c,
+            r,
+            hover,
+            "content/buttons/collection/collection_button_normal",
+            &format!("content/buttons/collection/{icon}"),
+            [11.0, 11.0],
+            dx,
+        );
         if hover {
             tooltip = Some(vec![plain(tr(&ui.data, tip), 0xFFFFFF)]);
         }
@@ -1014,13 +1360,41 @@ fn draw_category(c: &mut dyn Canvas, ui: &BookUi, w: f32, h: f32, mouse: [f32; 2
     let (visible, any) = research_progress(ui);
     if visible || any {
         let hover = inside(mouse, research);
-        let kind = if c.shift() { "all" } else if visible { "unlocked" } else { "none" };
+        let kind = if c.shift() {
+            "all"
+        } else if visible {
+            "unlocked"
+        } else {
+            "none"
+        };
         let s = if hover { "hover" } else { "normal" };
         let icon = format!("content/buttons/read/read_{kind}_button_{s}");
-        side_button(c, research, hover, "content/buttons/collection/collection_button_golden", &icon, [11.0, 9.0], -4.0);
+        side_button(
+            c,
+            research,
+            hover,
+            "content/buttons/collection/collection_button_golden",
+            &icon,
+            [11.0, 9.0],
+            -4.0,
+        );
         if hover {
-            let [a, b] = if c.shift() { ["all", "shift_warning"] } else if visible { ["visible", "shift"] } else { ["none", "shift"] };
-            let line = |k: &str| rich(tr(&ui.data, &format!("modonomicon.gui.button.viewed_once_research.tooltip.{k}")), 0xFFFFFF);
+            let [a, b] = if c.shift() {
+                ["all", "shift_warning"]
+            } else if visible {
+                ["visible", "shift"]
+            } else {
+                ["none", "shift"]
+            };
+            let line = |k: &str| {
+                rich(
+                    tr(
+                        &ui.data,
+                        &format!("modonomicon.gui.button.viewed_once_research.tooltip.{k}"),
+                    ),
+                    0xFFFFFF,
+                )
+            };
             tooltip = Some(vec![line(a), Vec::new(), line(b)]);
         }
     }
@@ -1050,10 +1424,22 @@ fn draw_category(c: &mut dyn Canvas, ui: &BookUi, w: f32, h: f32, mouse: [f32; 2
 
 /// EntryConnectionRenderer.drawVertical/HorizontalLine(Shortened): tiles
 /// strictly between `a` and `b`; `short` leaves out the one next to `b`.
-fn line(c: &mut dyn Canvas, blit: &mut impl FnMut(&mut dyn Canvas, &str, f32, f32, f32, f32), vertical: bool, fixed: f32, a: f32, b: f32, short: bool) {
+fn line(
+    c: &mut dyn Canvas,
+    blit: &mut impl FnMut(&mut dyn Canvas, &str, f32, f32, f32, f32),
+    vertical: bool,
+    fixed: f32,
+    a: f32,
+    b: f32,
+    short: bool,
+) {
     let (mut lo, mut hi) = (a.min(b), a.max(b));
     if short {
-        if a > b { lo += 1.0; } else { hi -= 1.0; }
+        if a > b {
+            lo += 1.0;
+        } else {
+            hi -= 1.0;
+        }
     }
     let mut j = lo + 1.0;
     while j < hi {
@@ -1067,12 +1453,23 @@ fn line(c: &mut dyn Canvas, blit: &mut impl FnMut(&mut dyn Canvas, &str, f32, f3
 }
 
 /// EntryConnectionRenderer.render in grid units.
-fn connection(c: &mut dyn Canvas, blit: &mut impl FnMut(&mut dyn Canvas, &str, f32, f32, f32, f32), e: [f32; 2], p: [f32; 2], arrow: bool, reversed: bool) {
+fn connection(
+    c: &mut dyn Canvas,
+    blit: &mut impl FnMut(&mut dyn Canvas, &str, f32, f32, f32, f32),
+    e: [f32; 2],
+    p: [f32; 2],
+    arrow: bool,
+    reversed: bool,
+) {
     let [ex, ey] = e;
     let [px, py] = p;
     let (dx, dy) = ((ex - px).abs(), (ey - py).abs());
-    let vline = |c: &mut dyn Canvas, blit: &mut _, x: f32, a: f32, b: f32, short: bool| line(c, blit, true, x, a, b, short);
-    let hline = |c: &mut dyn Canvas, blit: &mut _, y: f32, a: f32, b: f32, short: bool| line(c, blit, false, y, a, b, short);
+    let vline = |c: &mut dyn Canvas, blit: &mut _, x: f32, a: f32, b: f32, short: bool| {
+        line(c, blit, true, x, a, b, short)
+    };
+    let hline = |c: &mut dyn Canvas, blit: &mut _, y: f32, a: f32, b: f32, short: bool| {
+        line(c, blit, false, y, a, b, short)
+    };
     // Arrows: (sprite, grid x, grid y, pixel dx, pixel dy).
     let up = ("up_arrow", ex, ey + 1.0, 0.0, -1.0);
     let down = ("down_arrow", ex, ey - 1.0, 0.0, 1.0);
@@ -1147,12 +1544,22 @@ struct Hover {
     links: Vec<([f32; 4], String)>,
 }
 
-fn slot_item(c: &mut dyn Canvas, items: &[Value], at: [f32; 2], count: i64, salt: usize, mouse: [f32; 2], hover: &mut Hover) {
+fn slot_item(
+    c: &mut dyn Canvas,
+    items: &[Value],
+    at: [f32; 2],
+    count: i64,
+    salt: usize,
+    mouse: [f32; 2],
+    hover: &mut Hover,
+) {
     if items.is_empty() {
         return;
     }
     let index = ((c.time() / CYCLE_TICKS) as usize).wrapping_add(salt) % items.len();
-    let Some(id) = items[index].as_str() else { return; };
+    let Some(id) = items[index].as_str() else {
+        return;
+    };
     c.item(id, at, 16.0);
     if count > 1 {
         let t = plain(&count.to_string(), 0xFFFFFF);
@@ -1166,7 +1573,8 @@ fn slot_item(c: &mut dyn Canvas, items: &[Value], at: [f32; 2], count: i64, salt
 
 /// The item a spotlight page shows: a plain id, or the `id` of a stack.
 fn spotlight_item(page: &Value) -> Option<&str> {
-    page.get("item").and_then(|i| i.as_str().or_else(|| i.get("id").and_then(Value::as_str)))
+    page.get("item")
+        .and_then(|i| i.as_str().or_else(|| i.get("id").and_then(Value::as_str)))
 }
 
 /// Where `open` keeps the display name of item `id` for the pages titled with it.
@@ -1177,17 +1585,34 @@ fn item_name_key(id: &str) -> String {
 /// The language keys an item's name may be under: an item's own, or its block's.
 fn item_name_keys(id: &str) -> [String; 2] {
     let (namespace, path) = id.split_once(':').unwrap_or(("minecraft", id));
-    [format!("item.{namespace}.{path}"), format!("block.{namespace}.{path}")]
+    [
+        format!("item.{namespace}.{path}"),
+        format!("block.{namespace}.{path}"),
+    ]
 }
 
 fn result_of(recipe: &Value) -> (Vec<Value>, i64) {
     let result = recipe.get("result");
     let id = result.and_then(|r| r.get("item")).and_then(Value::as_str);
-    let count = result.and_then(|r| r.get("count")).and_then(Value::as_i64).unwrap_or(1);
-    (id.map(|id| vec![Value::from(id)]).unwrap_or_default(), count)
+    let count = result
+        .and_then(|r| r.get("count"))
+        .and_then(Value::as_i64)
+        .unwrap_or(1);
+    (
+        id.map(|id| vec![Value::from(id)]).unwrap_or_default(),
+        count,
+    )
 }
 
-fn draw_page(c: &mut dyn Canvas, ui: &BookUi, side: usize, page: &Value, o: [f32; 2], mouse: [f32; 2], hover: &mut Hover) {
+fn draw_page(
+    c: &mut dyn Canvas,
+    ui: &BookUi,
+    side: usize,
+    page: &Value,
+    o: [f32; 2],
+    mouse: [f32; 2],
+    hover: &mut Hover,
+) {
     let data = &ui.data;
     let left = [o[0] + PAGE_X[side], o[1] + PAGE_TOP];
     let at = |x: f32, y: f32| [left[0] + x, left[1] + y];
@@ -1199,12 +1624,18 @@ fn draw_page(c: &mut dyn Canvas, ui: &BookUi, side: usize, page: &Value, o: [f32
             // BookSpotlightPageRenderer: a page without a title of its own is titled with
             // the name of the item it shows.
             let shown = if page_title.is_empty() {
-                id.and_then(|id| data.translations.get(&item_name_key(id))).map_or("", String::as_str)
+                id.and_then(|id| data.translations.get(&item_name_key(id)))
+                    .map_or("", String::as_str)
             } else {
                 page_title
             };
             title(c, shown, at(62.0, 0.0), false);
-            theme(c, "content/pages/recipes/spotlight_slot", at(62.0 - 33.0, 10.0), WHITE);
+            theme(
+                c,
+                "content/pages/recipes/spotlight_slot",
+                at(62.0 - 33.0, 10.0),
+                WHITE,
+            );
             if let Some(id) = id {
                 slot_item(c, &[Value::from(id)], at(54.0, 15.0), 1, 0, mouse, hover);
             }
@@ -1215,20 +1646,48 @@ fn draw_page(c: &mut dyn Canvas, ui: &BookUi, side: usize, page: &Value, o: [f32
             let list = images(page);
             if let Some(name) = list.get(ui.image[side].min(list.len().saturating_sub(1))) {
                 let [sw, sh] = c.size(name);
-                c.sprite(name, [0.0, 0.0, sw, sh], [left[0] + 12.0, left[1] + 12.0, 100.0, 100.0], WHITE);
+                c.sprite(
+                    name,
+                    [0.0, 0.0, sw, sh],
+                    [left[0] + 12.0, left[1] + 12.0, 100.0, 100.0],
+                    WHITE,
+                );
             }
             if page.get("border").and_then(Value::as_bool).unwrap_or(true) {
-                nine_slice(c, &format!("{THEME}content/pages/media/frame"), 3.0, [left[0] + 9.0, left[1] + 9.0, 106.0, 106.0]);
+                nine_slice(
+                    c,
+                    &format!("{THEME}content/pages/media/frame"),
+                    3.0,
+                    [left[0] + 9.0, left[1] + 9.0, 106.0, 106.0],
+                );
                 if list.len() > 1 {
                     let [prev, next] = image_buttons(left);
                     c.fill([prev[0] - 3.0, prev[1] - 4.0, 21.0, 12.0], 0x44000000);
                     if ui.image[side] > 0 {
-                        let s = if inside(mouse, prev) { "hover" } else { "normal" };
-                        theme(c, &format!("content/buttons/navigation/small_previous_page_button_{s}"), [prev[0], prev[1]], WHITE);
+                        let s = if inside(mouse, prev) {
+                            "hover"
+                        } else {
+                            "normal"
+                        };
+                        theme(
+                            c,
+                            &format!("content/buttons/navigation/small_previous_page_button_{s}"),
+                            [prev[0], prev[1]],
+                            WHITE,
+                        );
                     }
                     if ui.image[side] + 1 < list.len() {
-                        let s = if inside(mouse, next) { "hover" } else { "normal" };
-                        theme(c, &format!("content/buttons/navigation/small_next_page_button_{s}"), [next[0], next[1]], WHITE);
+                        let s = if inside(mouse, next) {
+                            "hover"
+                        } else {
+                            "normal"
+                        };
+                        theme(
+                            c,
+                            &format!("content/buttons/navigation/small_next_page_button_{s}"),
+                            [next[0], next[1]],
+                            WHITE,
+                        );
                     }
                 }
             }
@@ -1236,27 +1695,53 @@ fn draw_page(c: &mut dyn Canvas, ui: &BookUi, side: usize, page: &Value, o: [f32
         }
         "modonomicon:multiblock" => {
             theme(c, "content/pages/media/frame", at(9.0, 7.0), WHITE);
-            title(c, field(data, page, "multiblock_name"), at(62.0, 0.0), false);
+            title(
+                c,
+                field(data, page, "multiblock_name"),
+                at(62.0, 0.0),
+                false,
+            );
             if let Some(mb) = page.get("multiblock") {
-                multiblock(c, mb, [left[0] + 9.0, left[1] + 7.0, 106.0, 106.0], ui.ticks, mouse, hover);
+                multiblock(
+                    c,
+                    mb,
+                    [left[0] + 9.0, left[1] + 7.0, 106.0, 106.0],
+                    ui.ticks,
+                    mouse,
+                    hover,
+                );
             }
             115.0
         }
         "modonomicon:crafting_recipe" | "theurgy:calcination_recipe" => {
-            let recipes = page.get("recipes").and_then(Value::as_array).map_or(&[][..], Vec::as_slice);
+            let recipes = page
+                .get("recipes")
+                .and_then(Value::as_array)
+                .map_or(&[][..], Vec::as_slice);
             let crafting = kind == "modonomicon:crafting_recipe";
             let height = if crafting { 75.0 } else { 60.0 };
             for (n, recipe) in recipes.iter().take(2).enumerate() {
                 // BookRecipePageRenderer: X 13, Y 4; the second sits a recipe lower, 10 up (no title2).
                 let (rx, ry) = (13.0, 4.0 + n as f32 * (height - 10.0));
                 if recipe.get("missing").is_some() {
-                    let t = plain(&format!("Recipe not found: {}", recipe.get("id").and_then(Value::as_str).unwrap_or("")), 0xAA0000);
+                    let t = plain(
+                        &format!(
+                            "Recipe not found: {}",
+                            recipe.get("id").and_then(Value::as_str).unwrap_or("")
+                        ),
+                        0xAA0000,
+                    );
                     c.text(&t, at(0.0, ry), false);
                     continue;
                 }
                 let (result, count) = result_of(recipe);
                 if crafting {
-                    theme(c, "content/pages/recipes/crafting_recipe_background", at(rx - 2.0, ry - 2.0), WHITE);
+                    theme(
+                        c,
+                        "content/pages/recipes/crafting_recipe_background",
+                        at(rx - 2.0, ry - 2.0),
+                        WHITE,
+                    );
                     if recipe.get("shapeless").and_then(Value::as_bool) == Some(true) {
                         let icon = at(rx + 62.0, ry + 2.0);
                         theme(c, "content/pages/recipes/shapeless_icon", icon, WHITE);
@@ -1265,25 +1750,79 @@ fn draw_page(c: &mut dyn Canvas, ui: &BookUi, side: usize, page: &Value, o: [f32
                         }
                     }
                     slot_item(c, &result, at(rx + 79.0, ry + 22.0), count, 0, mouse, hover);
-                    let grid = recipe.get("grid").and_then(Value::as_array).map_or(&[][..], Vec::as_slice);
+                    let grid = recipe
+                        .get("grid")
+                        .and_then(Value::as_array)
+                        .map_or(&[][..], Vec::as_slice);
                     for (cell, items) in grid.iter().enumerate().take(9) {
                         let items = items.as_array().map_or(&[][..], Vec::as_slice);
                         let (x, y) = ((cell % 3) as f32, (cell / 3) as f32);
-                        slot_item(c, items, at(rx + x * 19.0 + 3.0, ry + y * 19.0 + 3.0), 1, cell, mouse, hover);
+                        slot_item(
+                            c,
+                            items,
+                            at(rx + x * 19.0 + 3.0, ry + y * 19.0 + 3.0),
+                            1,
+                            cell,
+                            mouse,
+                            hover,
+                        );
                     }
-                    slot_item(c, &[Value::from("minecraft:crafting_table")], at(rx + 79.0, ry + 41.0), 1, 0, mouse, hover);
+                    slot_item(
+                        c,
+                        &[Value::from("minecraft:crafting_table")],
+                        at(rx + 79.0, ry + 41.0),
+                        1,
+                        0,
+                        mouse,
+                        hover,
+                    );
                 } else {
                     // BookCalcinationRecipePageRenderer.
                     let ry = ry + 10.0;
-                    let input = recipe.get("inputs").and_then(Value::as_array).and_then(|i| i.first());
-                    let items = input.and_then(|i| i.get("items")).and_then(Value::as_array).map_or(&[][..], Vec::as_slice);
-                    let input_count = input.and_then(|i| i.get("count")).and_then(Value::as_i64).unwrap_or(1);
+                    let input = recipe
+                        .get("inputs")
+                        .and_then(Value::as_array)
+                        .and_then(|i| i.first());
+                    let items = input
+                        .and_then(|i| i.get("items"))
+                        .and_then(Value::as_array)
+                        .map_or(&[][..], Vec::as_slice);
+                    let input_count = input
+                        .and_then(|i| i.get("count"))
+                        .and_then(Value::as_i64)
+                        .unwrap_or(1);
                     theme(c, "content/pages/recipes/crafting_slot", at(rx, ry), WHITE);
-                    slot_item(c, items, at(rx + 3.0, ry + 3.0), input_count, 0, mouse, hover);
-                    theme(c, "content/pages/recipes/crafting_slot", at(rx + 61.0, ry), WHITE);
+                    slot_item(
+                        c,
+                        items,
+                        at(rx + 3.0, ry + 3.0),
+                        input_count,
+                        0,
+                        mouse,
+                        hover,
+                    );
+                    theme(
+                        c,
+                        "content/pages/recipes/crafting_slot",
+                        at(rx + 61.0, ry),
+                        WHITE,
+                    );
                     slot_item(c, &result, at(rx + 64.0, ry + 3.0), count, 0, mouse, hover);
-                    theme(c, "content/pages/recipes/crafting_arrow", at(rx + 40.0, ry + 7.0), WHITE);
-                    slot_item(c, &[Value::from("theurgy:calcination_oven")], at(rx + 36.0, ry + 20.0), 1, 0, mouse, hover);
+                    theme(
+                        c,
+                        "content/pages/recipes/crafting_arrow",
+                        at(rx + 40.0, ry + 7.0),
+                        WHITE,
+                    );
+                    slot_item(
+                        c,
+                        &[Value::from("theurgy:calcination_oven")],
+                        at(rx + 36.0, ry + 20.0),
+                        1,
+                        0,
+                        mouse,
+                        hover,
+                    );
                 }
             }
             let shown = recipes.len().clamp(1, 2) as f32;
@@ -1291,7 +1830,10 @@ fn draw_page(c: &mut dyn Canvas, ui: &BookUi, side: usize, page: &Value, o: [f32
         }
         _ => {
             // BookTextPageRenderer.
-            let separator = page.get("show_title_separator").and_then(Value::as_bool).unwrap_or(true);
+            let separator = page
+                .get("show_title_separator")
+                .and_then(Value::as_bool)
+                .unwrap_or(true);
             if page_title.is_empty() {
                 -4.0
             } else {
@@ -1300,24 +1842,48 @@ fn draw_page(c: &mut dyn Canvas, ui: &BookUi, side: usize, page: &Value, o: [f32
             }
         }
     };
-    body(c, field(data, page, "text"), at(0.0, text_y), PAGE_W, PAGE_H - text_y, &mut hover.links);
+    body(
+        c,
+        field(data, page, "text"),
+        at(0.0, text_y),
+        PAGE_W,
+        PAGE_H - text_y,
+        &mut hover.links,
+    );
 }
 
 /// BookMultiblockPageRenderer replacement: the structure as isometric block
 /// icons, fitted to 90 px and turning half a degree a tick
 /// (GuiMultiblockRenderer: 30 degrees down, 45 + ticksInBook / 2 around).
-fn multiblock(c: &mut dyn Canvas, mb: &Value, area: [f32; 4], ticks: f32, mouse: [f32; 2], hover: &mut Hover) {
-    let Some(layers) = mb.get("layers").and_then(Value::as_array) else { return; };
+fn multiblock(
+    c: &mut dyn Canvas,
+    mb: &Value,
+    area: [f32; 4],
+    ticks: f32,
+    mouse: [f32; 2],
+    hover: &mut Hover,
+) {
+    let Some(layers) = mb.get("layers").and_then(Value::as_array) else {
+        return;
+    };
     let mapping = mb.get("mapping").and_then(Value::as_object);
     let mut blocks = Vec::new();
     let height = layers.len();
     let (mut size_x, mut size_z) = (0.0f32, 0.0f32);
     for (layer, rows) in layers.iter().enumerate() {
-        for (z, row) in rows.as_array().into_iter().flatten().filter_map(Value::as_str).enumerate() {
+        for (z, row) in rows
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .enumerate()
+        {
             size_z = size_z.max(z as f32 + 1.0);
             for (x, symbol) in row.chars().enumerate() {
                 size_x = size_x.max(x as f32 + 1.0);
-                let id = mapping.and_then(|m| m.get(&symbol.to_string())).and_then(Value::as_str);
+                let id = mapping
+                    .and_then(|m| m.get(&symbol.to_string()))
+                    .and_then(Value::as_str);
                 if let Some(id) = id.filter(|id| *id != "minecraft:air") {
                     blocks.push(((height - 1 - layer) as f32, x as f32, z as f32, id));
                 }
@@ -1330,23 +1896,43 @@ fn multiblock(c: &mut dyn Canvas, mb: &Value, area: [f32; 4], ticks: f32, mouse:
     let size_y = height as f32;
     // A GUI block icon is 1.6 cube edges wide; `l` is one block's edge.
     let diag = (size_x * size_x + size_z * size_z).sqrt();
-    let l = (90.0 / (diag + 1.6)).min(90.0 / (size_y * 0.866 + diag * 0.5 + 1.6)).min(20.0);
+    let l = (90.0 / (diag + 1.6))
+        .min(90.0 / (size_y * 0.866 + diag * 0.5 + 1.6))
+        .min(20.0);
     let size = 1.6 * l;
     let (sin, cos) = (45.0 + ticks * 0.5f32).to_radians().sin_cos();
-    let mut placed: Vec<(f32, f32, [f32; 2], &str)> = blocks.iter().map(|&(y, x, z, id)| {
-        let (dx, dz) = (x + 0.5 - size_x / 2.0, z + 0.5 - size_z / 2.0);
-        let across = dx * cos - dz * sin;
-        let depth = dx * sin + dz * cos;
-        let screen = [across * l, depth * 0.5 * l - (y + 0.5 - size_y / 2.0) * 0.866 * l];
-        (y, depth, screen, id)
-    }).collect();
+    let mut placed: Vec<(f32, f32, [f32; 2], &str)> = blocks
+        .iter()
+        .map(|&(y, x, z, id)| {
+            let (dx, dz) = (x + 0.5 - size_x / 2.0, z + 0.5 - size_z / 2.0);
+            let across = dx * cos - dz * sin;
+            let depth = dx * sin + dz * cos;
+            let screen = [
+                across * l,
+                depth * 0.5 * l - (y + 0.5 - size_y / 2.0) * 0.866 * l,
+            ];
+            (y, depth, screen, id)
+        })
+        .collect();
     // Back to front, bottom to top.
-    placed.sort_by(|a, b| (a.0, a.1).partial_cmp(&(b.0, b.1)).unwrap_or(std::cmp::Ordering::Equal));
+    placed.sort_by(|a, b| {
+        (a.0, a.1)
+            .partial_cmp(&(b.0, b.1))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     let centre = [area[0] + area[2] / 2.0, area[1] + area[3] / 2.0];
     for (_, _, p, id) in placed {
         let at = [centre[0] + p[0] - size / 2.0, centre[1] + p[1] - size / 2.0];
         c.item(id, at, size);
-        if inside(mouse, [at[0] + size * 0.2, at[1] + size * 0.2, size * 0.6, size * 0.6]) {
+        if inside(
+            mouse,
+            [
+                at[0] + size * 0.2,
+                at[1] + size * 0.2,
+                size * 0.6,
+                size * 0.6,
+            ],
+        ) {
             hover.item = Some(id.to_owned());
         }
     }
@@ -1364,8 +1950,16 @@ fn book_link(data: &BookData, target: &str) -> Option<Link> {
     let mut parts = path.split('/').skip(1);
     let category = parts.next()?;
     match kind {
-        "category" => data.categories.iter().position(|c| id_of(c) == category).map(Link::Category),
-        "entry" => entry_index(data, &format!("{ns}:{category}/{}", parts.collect::<Vec<_>>().join("/"))).map(Link::Entry),
+        "category" => data
+            .categories
+            .iter()
+            .position(|c| id_of(c) == category)
+            .map(Link::Category),
+        "entry" => entry_index(
+            data,
+            &format!("{ns}:{category}/{}", parts.collect::<Vec<_>>().join("/")),
+        )
+        .map(Link::Entry),
         _ => None,
     }
 }
@@ -1379,29 +1973,64 @@ fn link_tooltip(ui: &BookUi, link: &Link) -> Vec<Vec<Run>> {
         Link::Entry(i) => (field(d, &d.entries[*i], "name"), Some(&d.entries[*i])),
     };
     let go = trf(d, "modonomicon.gui.hover.book_link", &[name]);
-    let Some(entry) = entry.filter(|e| !unlocked(ui, e)) else { return vec![plain(&go, 0xFFFFFF)]; };
+    let Some(entry) = entry.filter(|e| !unlocked(ui, e)) else {
+        return vec![plain(&go, 0xFFFFFF)];
+    };
     let category = entry.get("category").and_then(Value::as_str).unwrap_or("");
-    let category = d.categories.iter().find(|c| category == format!("theurgy:{}", id_of(c))).map_or("", |c| field(d, c, "name"));
-    let mut info = plain(tr(d, "modonomicon.gui.hover.book_entry_link_locked_info"), 0xFF0015);
+    let category = d
+        .categories
+        .iter()
+        .find(|c| category == format!("theurgy:{}", id_of(c)))
+        .map_or("", |c| field(d, c, "name"));
+    let mut info = plain(
+        tr(d, "modonomicon.gui.hover.book_entry_link_locked_info"),
+        0xFF0015,
+    );
     info[0].bold = true;
     let hint = tr(d, "modonomicon.gui.hover.book_entry_link_locked_info.hint");
     let (before, after) = hint.split_once("%s").unwrap_or((hint, ""));
     let mut hint = plain(before, 0xFFFFFF);
-    hint.push(Run { text: category.to_owned(), rgb: 0xAAAAAA, bold: false, italic: true, book_font: false });
+    hint.push(Run {
+        text: category.to_owned(),
+        rgb: 0xAAAAAA,
+        bold: false,
+        italic: true,
+        book_font: false,
+    });
     hint.extend(plain(after, 0xFFFFFF));
     vec![plain(&format!("{go}."), 0xFFFFFF), info, hint]
 }
 
 fn bookmarked(ui: &BookUi) -> bool {
-    ui.entry.is_some_and(|e| ui.progress.bookmarks.iter().any(|(id, _)| id == id_of(&ui.data.entries[e])))
+    ui.entry.is_some_and(|e| {
+        ui.progress
+            .bookmarks
+            .iter()
+            .any(|(id, _)| id == id_of(&ui.data.entries[e]))
+    })
 }
 
 /// The double page; returns its link areas.
-fn draw_entry(c: &mut dyn Canvas, ui: &BookUi, w: f32, h: f32, mouse: [f32; 2]) -> Vec<([f32; 4], String)> {
+fn draw_entry(
+    c: &mut dyn Canvas,
+    ui: &BookUi,
+    w: f32,
+    h: f32,
+    mouse: [f32; 2],
+) -> Vec<([f32; 4], String)> {
     let o = book_origin(w, h);
-    theme(c, "content/backgrounds/book/double_page_background", o, WHITE);
+    theme(
+        c,
+        "content/backgrounds/book/double_page_background",
+        o,
+        WHITE,
+    );
     let all = pages(ui);
-    let mut hover = Hover { item: None, text: None, links: Vec::new() };
+    let mut hover = Hover {
+        item: None,
+        text: None,
+        links: Vec::new(),
+    };
     for side in 0..2 {
         if let Some(page) = all.get(ui.spread + side) {
             draw_page(c, ui, side, page, o, mouse, &mut hover);
@@ -1410,36 +2039,95 @@ fn draw_entry(c: &mut dyn Canvas, ui: &BookUi, w: f32, h: f32, mouse: [f32; 2]) 
     let [prev, next] = arrows(o);
     let state = |r: [f32; 4]| if inside(mouse, r) { "hover" } else { "normal" };
     if ui.spread > 0 {
-        theme(c, &format!("content/buttons/navigation/previous_page_button_{}", state(prev)), [prev[0], prev[1]], WHITE);
+        theme(
+            c,
+            &format!(
+                "content/buttons/navigation/previous_page_button_{}",
+                state(prev)
+            ),
+            [prev[0], prev[1]],
+            WHITE,
+        );
     }
     if ui.spread + 2 < all.len() {
-        theme(c, &format!("content/buttons/navigation/next_page_button_{}", state(next)), [next[0], next[1]], WHITE);
+        theme(
+            c,
+            &format!(
+                "content/buttons/navigation/next_page_button_{}",
+                state(next)
+            ),
+            [next[0], next[1]],
+            WHITE,
+        );
     }
     let exit = exit_button(o);
-    theme(c, &format!("content/buttons/navigation/exit_button_{}", state(exit)), [exit[0], exit[1]], WHITE);
+    theme(
+        c,
+        &format!("content/buttons/navigation/exit_button_{}", state(exit)),
+        [exit[0], exit[1]],
+        WHITE,
+    );
     let back = back_button(w, o);
     let can_back = !ui.history.is_empty();
     if can_back {
-        theme(c, &format!("content/buttons/navigation/back_button_{}", state(back)), [back[0], back[1]], WHITE);
+        theme(
+            c,
+            &format!("content/buttons/navigation/back_button_{}", state(back)),
+            [back[0], back[1]],
+            WHITE,
+        );
     }
     let mark = bookmark_button(o);
     let marked = bookmarked(ui);
-    let icon = if marked { "remove_bookmarks_icon" } else { "add_bookmarks_icon" };
-    side_button(c, mark, inside(mouse, mark), "content/buttons/collection/collection_button_normal", &format!("content/buttons/collection/{icon}"), [11.0, 11.0], -4.0);
+    let icon = if marked {
+        "remove_bookmarks_icon"
+    } else {
+        "add_bookmarks_icon"
+    };
+    side_button(
+        c,
+        mark,
+        inside(mouse, mark),
+        "content/buttons/collection/collection_button_normal",
+        &format!("content/buttons/collection/{icon}"),
+        [11.0, 11.0],
+        -4.0,
+    );
     let d = &ui.data;
-    let link = hover.links.iter().find(|(r, _)| inside(mouse, *r)).map(|(_, t)| t.as_str());
-    if let Some(id) = hover.item.as_deref().or_else(|| link.and_then(|t| t.strip_prefix("item://"))) {
+    let link = hover
+        .links
+        .iter()
+        .find(|(r, _)| inside(mouse, *r))
+        .map(|(_, t)| t.as_str());
+    if let Some(id) = hover
+        .item
+        .as_deref()
+        .or_else(|| link.and_then(|t| t.strip_prefix("item://")))
+    {
         c.item_tooltip(id, mouse);
     } else if let Some(link) = link.and_then(|t| book_link(d, t)) {
         c.tooltip(&link_tooltip(ui, &link), mouse);
     } else if let Some(s) = hover.text {
         c.tooltip(&[plain(&s, 0xFFFFFF)], mouse);
     } else if inside(mouse, exit) {
-        c.tooltip(&[plain(tr(d, "modonomicon.gui.button.exit"), 0xFFFFFF)], mouse);
+        c.tooltip(
+            &[plain(tr(d, "modonomicon.gui.button.exit"), 0xFFFFFF)],
+            mouse,
+        );
     } else if can_back && inside(mouse, back) {
-        c.tooltip(&[plain(tr(d, "modonomicon.gui.button.back.tooltip"), 0xFFFFFF)], mouse);
+        c.tooltip(
+            &[plain(
+                tr(d, "modonomicon.gui.button.back.tooltip"),
+                0xFFFFFF,
+            )],
+            mouse,
+        );
     } else if inside(mouse, mark) {
-        let key = if marked { "modonomicon.gui.remove_bookmark" } else { "modonomicon.gui.add_bookmark" };
+        let key = if marked {
+            "modonomicon.gui.remove_bookmark"
+        } else {
+            "modonomicon.gui.add_bookmark"
+        };
         c.tooltip(&[plain(tr(d, key), 0xFFFFFF)], mouse);
     }
     hover.links
@@ -1450,21 +2138,40 @@ fn draw_entry(c: &mut dyn Canvas, ui: &BookUi, w: f32, h: f32, mouse: [f32; 2]) 
 /// Screen title, list title, info text, empty text.
 fn list_keys(kind: ListKind) -> [&'static str; 4] {
     match kind {
-        ListKind::Search => ["modonomicon.gui.search.screen.title", "modonomicon.gui.search.entry_list_title",
-            "modonomicon.gui.search.info", "modonomicon.gui.search.no_results"],
-        ListKind::Bookmarks => ["modonomicon.gui.bookmarks.screen.title", "modonomicon.gui.bookmarks.entry_list_title",
-            "modonomicon.gui.bookmarks.info", "modonomicon.gui.bookmarks.no_results"],
-        ListKind::Recent => ["modonomicon.gui.recently_unlocked.screen.title", "modonomicon.gui.recently_unlocked.entry_list_title",
-            "modonomicon.gui.recently_unlocked.info", "modonomicon.gui.recently_unlocked.no_results"],
+        ListKind::Search => [
+            "modonomicon.gui.search.screen.title",
+            "modonomicon.gui.search.entry_list_title",
+            "modonomicon.gui.search.info",
+            "modonomicon.gui.search.no_results",
+        ],
+        ListKind::Bookmarks => [
+            "modonomicon.gui.bookmarks.screen.title",
+            "modonomicon.gui.bookmarks.entry_list_title",
+            "modonomicon.gui.bookmarks.info",
+            "modonomicon.gui.bookmarks.no_results",
+        ],
+        ListKind::Recent => [
+            "modonomicon.gui.recently_unlocked.screen.title",
+            "modonomicon.gui.recently_unlocked.entry_list_title",
+            "modonomicon.gui.recently_unlocked.info",
+            "modonomicon.gui.recently_unlocked.no_results",
+        ],
     }
 }
 
 /// BookEntry.matchesQuery: the name, page titles and texts.
 fn matches(d: &BookData, entry: &Value, query: &str) -> bool {
     field(d, entry, "name").to_lowercase().contains(query)
-        || entry.get("pages").and_then(Value::as_array).into_iter().flatten().any(|p| {
-            ["title", "text", "multiblock_name"].iter().any(|k| field(d, p, k).to_lowercase().contains(query))
-        })
+        || entry
+            .get("pages")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .any(|p| {
+                ["title", "text", "multiblock_name"]
+                    .iter()
+                    .any(|k| field(d, p, k).to_lowercase().contains(query))
+            })
 }
 
 /// computeAllEntries + filterEntries: (entry, page to open).
@@ -1474,15 +2181,32 @@ fn list_entries(ui: &BookUi, list: &List) -> Vec<(usize, usize)> {
         ListKind::Search => {
             let query = list.query.to_lowercase();
             let mut found: Vec<usize> = (0..d.entries.len())
-                .filter(|&i| unlocked(ui, &d.entries[i]) && matches(d, &d.entries[i], &query)).collect();
+                .filter(|&i| unlocked(ui, &d.entries[i]) && matches(d, &d.entries[i], &query))
+                .collect();
             found.sort_by_cached_key(|&i| field(d, &d.entries[i], "name").to_owned());
             found.into_iter().map(|i| (i, 0)).collect()
         }
-        ListKind::Bookmarks => ui.progress.bookmarks.iter().filter_map(|(id, page)| Some((entry_index(d, id)?, *page))).collect(),
+        ListKind::Bookmarks => ui
+            .progress
+            .bookmarks
+            .iter()
+            .filter_map(|(id, page)| Some((entry_index(d, id)?, *page)))
+            .collect(),
         ListKind::Recent => {
             // Unread first, then the most recent.
-            let mut recent: Vec<(bool, std::cmp::Reverse<usize>, usize)> = ui.progress.unlocked.iter().enumerate()
-                .filter_map(|(n, id)| Some((ui.progress.read.contains(id), std::cmp::Reverse(n), entry_index(d, id)?))).collect();
+            let mut recent: Vec<(bool, std::cmp::Reverse<usize>, usize)> = ui
+                .progress
+                .unlocked
+                .iter()
+                .enumerate()
+                .filter_map(|(n, id)| {
+                    Some((
+                        ui.progress.read.contains(id),
+                        std::cmp::Reverse(n),
+                        entry_index(d, id)?,
+                    ))
+                })
+                .collect();
             recent.sort();
             recent.into_iter().map(|(_, _, i)| (i, 0)).collect()
         }
@@ -1499,7 +2223,10 @@ fn list_buttons(o: [f32; 2], spread: usize, count: usize) -> Vec<([f32; 4], usiz
     let mut out = Vec::new();
     let mut add = |x: f32, y: f32, start: usize, n: usize| {
         for k in (0..n).take_while(|k| start + k < count) {
-            out.push(([o[0] + x, o[1] + y + 13.0 * k as f32, 124.0, 10.0], start + k));
+            out.push((
+                [o[0] + x, o[1] + y + 13.0 * k as f32, 124.0, 10.0],
+                start + k,
+            ));
         }
     };
     if spread == 0 {
@@ -1516,18 +2243,35 @@ fn draw_list(c: &mut dyn Canvas, ui: &BookUi, list: &List, w: f32, h: f32, mouse
     let d = &ui.data;
     let o = book_origin(w, h);
     let at = |x: f32, y: f32| [o[0] + x, o[1] + y];
-    theme(c, "content/backgrounds/book/double_page_background", o, WHITE);
+    theme(
+        c,
+        "content/backgrounds/book/double_page_background",
+        o,
+        WHITE,
+    );
     let [screen_title, list_title, info, none] = list_keys(list.kind);
     if list.spread == 0 {
         centered(c, tr(d, screen_title), at(74.0, 15.0), TEXT_RGB);
         centered(c, tr(d, list_title), at(203.0, 15.0), TEXT_RGB);
         separator_at(c, at(74.0, 27.0));
         separator_at(c, at(203.0, 27.0));
-        body(c, tr(d, info), at(12.0, 37.0), 124.0, 118.0, &mut Vec::new());
+        body(
+            c,
+            tr(d, info),
+            at(12.0, 37.0),
+            124.0,
+            118.0,
+            &mut Vec::new(),
+        );
     }
     let searching = list.kind == ListKind::Search && !list.query.is_empty();
     if searching {
-        theme(c, "content/fields/search/background", at(152.0, 170.0), WHITE);
+        theme(
+            c,
+            "content/fields/search/background",
+            at(152.0, 170.0),
+            WHITE,
+        );
         c.text(&plain(&list.query, TEXT_RGB), at(167.0, 171.0), false);
     }
     let all = list_entries(ui, list);
@@ -1535,7 +2279,12 @@ fn draw_list(c: &mut dyn Canvas, ui: &BookUi, list: &List, w: f32, h: f32, mouse
         centered(c, tr(d, none), at(203.0, 80.0), 0x333333);
         if searching {
             let start = c.mark();
-            centered(c, tr(d, "modonomicon.gui.search.sad"), at(101.0, 47.0), 0x999999);
+            centered(
+                c,
+                tr(d, "modonomicon.gui.search.sad"),
+                at(101.0, 47.0),
+                0x999999,
+            );
             c.scale_since(start, o, 2.0);
         }
     }
@@ -1546,11 +2295,20 @@ fn draw_list(c: &mut dyn Canvas, ui: &BookUi, list: &List, w: f32, h: f32, mouse
         }
         let locked = !unlocked(ui, entry);
         if locked {
-            whole(c, &format!("{THEME}content/icons/book/lock_icon"), [r[0] + 1.0, r[1] + 1.0, 8.0, 8.0], 0xB3FFFFFF);
+            whole(
+                c,
+                &format!("{THEME}content/icons/book/lock_icon"),
+                [r[0] + 1.0, r[1] + 1.0, 8.0, 8.0],
+                0xB3FFFFFF,
+            );
         } else if let Some(value) = entry.get("icon") {
             icon(c, value, [r[0] + 1.0, r[1] + 1.0], 8.0);
         }
-        let name = if locked { tr(d, "modonomicon.gui.search.entry.locked") } else { field(d, entry, "name") };
+        let name = if locked {
+            tr(d, "modonomicon.gui.search.entry.locked")
+        } else {
+            field(d, entry, "name")
+        };
         let mut t = plain(name, TEXT_RGB);
         t[0].book_font = true;
         let scale = (112.0 / c.width(&t).max(1.0)).min(1.0);
@@ -1564,15 +2322,39 @@ fn draw_list(c: &mut dyn Canvas, ui: &BookUi, list: &List, w: f32, h: f32, mouse
     let [prev, next] = arrows(o);
     let state = |r: [f32; 4]| if inside(mouse, r) { "hover" } else { "normal" };
     if list.spread > 0 {
-        theme(c, &format!("content/buttons/navigation/previous_page_button_{}", state(prev)), [prev[0], prev[1]], WHITE);
+        theme(
+            c,
+            &format!(
+                "content/buttons/navigation/previous_page_button_{}",
+                state(prev)
+            ),
+            [prev[0], prev[1]],
+            WHITE,
+        );
     }
     if list.spread + 1 < list_pages(all.len()) {
-        theme(c, &format!("content/buttons/navigation/next_page_button_{}", state(next)), [next[0], next[1]], WHITE);
+        theme(
+            c,
+            &format!(
+                "content/buttons/navigation/next_page_button_{}",
+                state(next)
+            ),
+            [next[0], next[1]],
+            WHITE,
+        );
     }
     let exit = exit_button(o);
-    theme(c, &format!("content/buttons/navigation/exit_button_{}", state(exit)), [exit[0], exit[1]], WHITE);
+    theme(
+        c,
+        &format!("content/buttons/navigation/exit_button_{}", state(exit)),
+        [exit[0], exit[1]],
+        WHITE,
+    );
     if inside(mouse, exit) {
-        c.tooltip(&[plain(tr(d, "modonomicon.gui.button.exit"), 0xFFFFFF)], mouse);
+        c.tooltip(
+            &[plain(tr(d, "modonomicon.gui.button.exit"), 0xFFFFFF)],
+            mouse,
+        );
     }
 }
 
@@ -1584,11 +2366,24 @@ fn draw_list(c: &mut dyn Canvas, ui: &BookUi, list: &List, w: f32, h: f32, mouse
 /// `lookup` is the client's language for a translation key: the book's own English text is the
 /// fallback for a key the language doesn't have.
 pub fn open(bytes: &[u8], lookup: &dyn Fn(&str) -> Option<String>) -> bool {
-    let Ok(json) = mod_api::serde_json::from_slice::<Value>(bytes) else { return false; };
-    let list = |key: &str| json.get(key).and_then(Value::as_array).cloned().unwrap_or_default();
-    let translations: HashMap<String, String> = json.get("translations").and_then(Value::as_object).map(|t| {
-        t.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned()))).collect()
-    }).unwrap_or_default();
+    let Ok(json) = mod_api::serde_json::from_slice::<Value>(bytes) else {
+        return false;
+    };
+    let list = |key: &str| {
+        json.get(key)
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default()
+    };
+    let translations: HashMap<String, String> = json
+        .get("translations")
+        .and_then(Value::as_object)
+        .map(|t| {
+            t.iter()
+                .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned())))
+                .collect()
+        })
+        .unwrap_or_default();
     let mut translations: HashMap<String, String> = translations
         .into_iter()
         .map(|(key, english)| {
@@ -1598,7 +2393,11 @@ pub fn open(bytes: &[u8], lookup: &dyn Fn(&str) -> Option<String>) -> bool {
         .collect();
     // Names of the items that spotlight pages without a title are titled with.
     let entries = list("entries");
-    for page in entries.iter().filter_map(|e| e.get("pages").and_then(Value::as_array)).flatten() {
+    for page in entries
+        .iter()
+        .filter_map(|e| e.get("pages").and_then(Value::as_array))
+        .flatten()
+    {
         if page.get("type").and_then(Value::as_str) != Some("modonomicon:spotlight") {
             continue;
         }
@@ -1608,19 +2407,44 @@ pub fn open(bytes: &[u8], lookup: &dyn Fn(&str) -> Option<String>) -> bool {
             translations.insert(item_name_key(id), name);
         }
     }
-    let research = json.get("research").and_then(Value::as_object).map(|r| {
-        r.iter().map(|(node, entries)| {
-            (node.clone(), entries.as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect())
-        }).collect()
-    }).unwrap_or_default();
-    let data = BookData { categories: list("categories"), entries, translations, research };
+    let research = json
+        .get("research")
+        .and_then(Value::as_object)
+        .map(|r| {
+            r.iter()
+                .map(|(node, entries)| {
+                    (
+                        node.clone(),
+                        entries
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .filter_map(Value::as_str)
+                            .map(str::to_owned)
+                            .collect(),
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let data = BookData {
+        categories: list("categories"),
+        entries,
+        translations,
+        research,
+    };
     if data.categories.is_empty() || data.entries.is_empty() {
         return false;
     }
-    let Ok(mut slot) = BOOK.lock() else { return false; };
+    let Ok(mut slot) = BOOK.lock() else {
+        return false;
+    };
     let pending = PENDING.lock().ok().and_then(|mut p| p.take());
     let ui = match slot.take() {
-        Some(mut old) if old.views.len() == data.categories.len() && old.entry.is_none_or(|e| e < data.entries.len()) => {
+        Some(mut old)
+            if old.views.len() == data.categories.len()
+                && old.entry.is_none_or(|e| e < data.entries.len()) =>
+        {
             old.data = data;
             old.progress = pending.unwrap_or(old.progress);
             old.list = None;
@@ -1628,7 +2452,13 @@ pub fn open(bytes: &[u8], lookup: &dyn Fn(&str) -> Option<String>) -> bool {
             old
         }
         _ => BookUi {
-            views: vec![View { scroll: [0.0, 0.0], zoom: 0.7 }; data.categories.len()],
+            views: vec![
+                View {
+                    scroll: [0.0, 0.0],
+                    zoom: 0.7
+                };
+                data.categories.len()
+            ],
             data,
             progress: pending.unwrap_or_default(),
             category: 0,
@@ -1666,8 +2496,12 @@ fn with<R>(f: impl FnOnce(&mut BookUi) -> R) -> Option<R> {
 
 /// This player's progress in this world, from the server half (client.rs).
 pub fn set_progress(bytes: &[u8]) {
-    let Some(progress) = Progress::parse(bytes) else { return; };
-    let Ok(mut slot) = BOOK.lock() else { return; };
+    let Some(progress) = Progress::parse(bytes) else {
+        return;
+    };
+    let Ok(mut slot) = BOOK.lock() else {
+        return;
+    };
     if let Some(ui) = slot.as_mut() {
         ui.progress = progress;
         ui.history.clear();
@@ -1700,13 +2534,16 @@ pub fn render(c: &mut dyn Canvas, w: f32, h: f32, mouse: [f32; 2]) -> bool {
         } else {
             draw_category(c, ui, w, h, mouse);
         }
-    }).is_some()
+    })
+    .is_some()
 }
 
 fn flip(ui: &mut BookUi, back: bool) {
     if let Some(list) = &ui.list {
         let count = list_pages(list_entries(ui, list).len());
-        let Some(list) = ui.list.as_mut() else { return; };
+        let Some(list) = ui.list.as_mut() else {
+            return;
+        };
         if back && list.spread > 0 {
             list.spread -= 1;
         } else if !back && list.spread + 1 < count {
@@ -1766,14 +2603,21 @@ fn follow(ui: &mut BookUi, target: &str) -> bool {
 fn click_entry(ui: &mut BookUi, w: f32, h: f32, mouse: [f32; 2], button: i32) {
     let o = book_origin(w, h);
     if button == 0 || button == 1 {
-        let link = ui.links.iter().find(|(r, _)| inside(mouse, *r)).map(|(_, t)| t.clone());
+        let link = ui
+            .links
+            .iter()
+            .find(|(r, _)| inside(mouse, *r))
+            .map(|(_, t)| t.clone());
         if link.is_some_and(|t| follow(ui, &t)) {
             return;
         }
     }
     if button == 0 && inside(mouse, bookmark_button(o)) {
         // Add/RemoveBookmarkButton: the entry at its left page.
-        let id = ui.entry.map(|e| id_of(&ui.data.entries[e]).to_owned()).unwrap_or_default();
+        let id = ui
+            .entry
+            .map(|e| id_of(&ui.data.entries[e]).to_owned())
+            .unwrap_or_default();
         let marks = &mut ui.progress.bookmarks;
         match marks.iter().position(|(e, _)| *e == id) {
             Some(k) => drop(marks.remove(k)),
@@ -1787,7 +2631,10 @@ fn click_entry(ui: &mut BookUi, w: f32, h: f32, mouse: [f32; 2], button: i32) {
         return;
     }
     let [prev, next] = arrows(o);
-    let outside = mouse[0] < o[0] - 20.0 || mouse[0] > o[0] + FULL_W + 20.0 || mouse[1] < o[1] - 20.0 || mouse[1] > o[1] + FULL_H + 20.0;
+    let outside = mouse[0] < o[0] - 20.0
+        || mouse[0] > o[0] + FULL_W + 20.0
+        || mouse[1] < o[1] - 20.0
+        || mouse[1] > o[1] + FULL_H + 20.0;
     if outside || inside(mouse, exit_button(o)) {
         ui.entry = None;
     } else if button == 3 {
@@ -1798,7 +2645,9 @@ fn click_entry(ui: &mut BookUi, w: f32, h: f32, mouse: [f32; 2], button: i32) {
         flip(ui, false);
     } else if button == 0 {
         for side in 0..2 {
-            let count = pages(ui).get(ui.spread + side).map_or(0, |p| images(p).len());
+            let count = pages(ui)
+                .get(ui.spread + side)
+                .map_or(0, |p| images(p).len());
             let [bp, bn] = image_buttons([o[0] + PAGE_X[side], o[1] + PAGE_TOP]);
             if count > 1 && inside(mouse, bp) && ui.image[side] > 0 {
                 ui.image[side] -= 1;
@@ -1811,7 +2660,10 @@ fn click_entry(ui: &mut BookUi, w: f32, h: f32, mouse: [f32; 2], button: i32) {
 
 fn click_list(ui: &mut BookUi, w: f32, h: f32, mouse: [f32; 2], button: i32) {
     let o = book_origin(w, h);
-    let outside = mouse[0] < o[0] - 20.0 || mouse[0] > o[0] + FULL_W + 20.0 || mouse[1] < o[1] - 20.0 || mouse[1] > o[1] + FULL_H + 20.0;
+    let outside = mouse[0] < o[0] - 20.0
+        || mouse[0] > o[0] + FULL_W + 20.0
+        || mouse[1] < o[1] - 20.0
+        || mouse[1] > o[1] + FULL_H + 20.0;
     if outside || (button == 0 && inside(mouse, exit_button(o))) {
         ui.list = None;
     } else if button == 3 {
@@ -1824,8 +2676,13 @@ fn click_list(ui: &mut BookUi, w: f32, h: f32, mouse: [f32; 2], button: i32) {
             flip(ui, false);
         } else if let Some(list) = &ui.list {
             let all = list_entries(ui, list);
-            let hit = list_buttons(o, list.spread, all.len()).into_iter().find(|(r, _)| inside(mouse, *r));
-            if let Some((index, page)) = hit.map(|(_, k)| all[k]).filter(|&(i, _)| unlocked(ui, &ui.data.entries[i])) {
+            let hit = list_buttons(o, list.spread, all.len())
+                .into_iter()
+                .find(|(r, _)| inside(mouse, *r));
+            if let Some((index, page)) = hit
+                .map(|(_, k)| all[k])
+                .filter(|&(i, _)| unlocked(ui, &ui.data.entries[i]))
+            {
                 open_entry(ui, index, page);
             }
         }
@@ -1840,9 +2697,17 @@ fn click_category(ui: &mut BookUi, w: f32, h: f32, mouse: [f32; 2], shift: bool)
         }
     }
     let [search, bookmarks, recent, research] = side_buttons(w, h);
-    for (r, kind) in [(search, ListKind::Search), (bookmarks, ListKind::Bookmarks), (recent, ListKind::Recent)] {
+    for (r, kind) in [
+        (search, ListKind::Search),
+        (bookmarks, ListKind::Bookmarks),
+        (recent, ListKind::Recent),
+    ] {
         if inside(mouse, r) {
-            ui.list = Some(List { kind, query: String::new(), spread: 0 });
+            ui.list = Some(List {
+                kind,
+                query: String::new(),
+                spread: 0,
+            });
             return;
         }
     }
@@ -1850,9 +2715,15 @@ fn click_category(ui: &mut BookUi, w: f32, h: f32, mouse: [f32; 2], shift: bool)
         // ResearchProgressButton: visible entries, or every one with Shift.
         let (visible, any) = research_progress(ui);
         if (visible && !shift) || (any && shift) {
-            let targets: Vec<String> = hook_targets(&ui.data).into_iter()
-                .filter(|t| shift || entry_index(&ui.data, t).is_some_and(|i| unlocked(ui, &ui.data.entries[i])))
-                .map(str::to_owned).collect();
+            let targets: Vec<String> = hook_targets(&ui.data)
+                .into_iter()
+                .filter(|t| {
+                    shift
+                        || entry_index(&ui.data, t)
+                            .is_some_and(|i| unlocked(ui, &ui.data.entries[i]))
+                })
+                .map(str::to_owned)
+                .collect();
             ui.progress.viewed.extend(targets);
             ui.progress.dirty = true;
             refresh(ui);
@@ -1876,7 +2747,8 @@ pub fn click(w: f32, h: f32, mouse: [f32; 2], button: i32, shift: bool) -> bool 
         } else if button == 0 {
             click_category(ui, w, h, mouse, shift);
         }
-    }).is_some()
+    })
+    .is_some()
 }
 
 /// Wheel: flips pages in an entry or list, zooms the category map
@@ -1893,7 +2765,8 @@ pub fn scroll(delta: f64) -> bool {
         if (delta < 0.0 && view.zoom > 0.5) || (delta > 0.0 && view.zoom < 1.0) {
             view.zoom = (view.zoom * if delta > 0.0 { 1.2 } else { 1.0 / 1.2 }).min(1.0);
         }
-    }).is_some()
+    })
+    .is_some()
 }
 
 /// Dragging the category map. Nodes sit at `zoom * (grid - scroll / 2)` on screen, so the
@@ -1908,9 +2781,11 @@ pub fn drag(button: i32, delta: [f32; 2]) -> bool {
         let max = [num(category, "max_scroll_x"), num(category, "max_scroll_y")];
         let view = &mut ui.views[ui.category];
         for k in 0..2 {
-            view.scroll[k] = (view.scroll[k] - delta[k] * 2.0 / view.zoom.max(0.1)).clamp(-max[k], max[k]);
+            view.scroll[k] =
+                (view.scroll[k] - delta[k] * 2.0 / view.zoom.max(0.1)).clamp(-max[k], max[k]);
         }
-    }).is_some()
+    })
+    .is_some()
 }
 
 /// Keys: arrows flip; Escape closes a list (an entry closes the whole book,
@@ -1925,7 +2800,9 @@ pub fn key(key: &str) -> bool {
             // its category. Only Esc out of the book itself closes it.
             "key.keyboard.escape" if ui.list.is_none() && ui.entry.is_some() => back(ui),
             _ => {
-                let Some(list) = &mut ui.list else { return false; };
+                let Some(list) = &mut ui.list else {
+                    return false;
+                };
                 let searching = list.kind == ListKind::Search;
                 match key {
                     "key.keyboard.escape" => ui.list = None,
@@ -1944,7 +2821,8 @@ pub fn key(key: &str) -> bool {
             }
         }
         true
-    }).unwrap_or(false)
+    })
+    .unwrap_or(false)
 }
 
 /// createEntryList keeps the page while it still has entries.
@@ -1960,30 +2838,48 @@ fn clamp_list(ui: &mut BookUi) {
 /// A typed character: the search field (EditBox, 32 characters).
 pub fn char_typed(ch: char) -> bool {
     with(|ui| {
-        let Some(list) = ui.list.as_mut().filter(|l| l.kind == ListKind::Search) else { return false; };
+        let Some(list) = ui.list.as_mut().filter(|l| l.kind == ListKind::Search) else {
+            return false;
+        };
         if !ch.is_control() && ch != '§' && list.query.chars().count() < 32 {
             list.query.push(ch);
         }
         clamp_list(ui);
         true
-    }).unwrap_or(false)
+    })
+    .unwrap_or(false)
 }
 
 /// Jumps to a category (and an entry id's `spread`-th double page), or a
 /// list (`search`, `bookmarks`, `recent`) with a query; tools/book-preview
 /// uses it to render every page.
-pub fn goto(category: usize, entry: Option<&str>, spread: usize, list: Option<(&str, &str)>) -> bool {
+pub fn goto(
+    category: usize,
+    entry: Option<&str>,
+    spread: usize,
+    list: Option<(&str, &str)>,
+) -> bool {
     with(|ui| {
         ui.category = category.min(ui.data.categories.len() - 1);
         ui.entry = entry.and_then(|id| entry_index(&ui.data, id));
         ui.spread = spread & !1;
         ui.image = [0, 0];
         ui.list = list.and_then(|(kind, query)| {
-            let kind = match kind { "search" => ListKind::Search, "bookmarks" => ListKind::Bookmarks, "recent" => ListKind::Recent, _ => return None };
-            Some(List { kind, query: query.to_owned(), spread })
+            let kind = match kind {
+                "search" => ListKind::Search,
+                "bookmarks" => ListKind::Bookmarks,
+                "recent" => ListKind::Recent,
+                _ => return None,
+            };
+            Some(List {
+                kind,
+                query: query.to_owned(),
+                spread,
+            })
         });
         ui.entry.is_some() || entry.is_none()
-    }).unwrap_or(false)
+    })
+    .unwrap_or(false)
 }
 
 /// A click turned a page since the last call (played by the frame hook).
@@ -1996,7 +2892,10 @@ mod tests {
     use super::*;
 
     fn flat(blocks: &[Block]) -> Vec<String> {
-        blocks.iter().map(|b| b.spans.iter().map(|(s, _)| s.as_str()).collect()).collect()
+        blocks
+            .iter()
+            .map(|b| b.spans.iter().map(|(s, _)| s.as_str()).collect())
+            .collect()
     }
 
     // One copy of the backdrop covers the frame at every zoom and scroll: no tiling, no seams.
@@ -2008,9 +2907,18 @@ mod tests {
         let stack = mod_api::serde_json::json!({"item": {"id": "minecraft:coal", "count": 1}});
         assert_eq!(spotlight_item(&plain), Some("theurgy:distiller"));
         assert_eq!(spotlight_item(&stack), Some("minecraft:coal"));
-        assert_eq!(item_name_keys("theurgy:distiller"), ["item.theurgy.distiller", "block.theurgy.distiller"]);
-        assert_eq!(item_name_keys("coal"), ["item.minecraft.coal", "block.minecraft.coal"]);
-        assert_eq!(item_name_key("theurgy:distiller"), "item_name:theurgy:distiller");
+        assert_eq!(
+            item_name_keys("theurgy:distiller"),
+            ["item.theurgy.distiller", "block.theurgy.distiller"]
+        );
+        assert_eq!(
+            item_name_keys("coal"),
+            ["item.minecraft.coal", "block.minecraft.coal"]
+        );
+        assert_eq!(
+            item_name_key("theurgy:distiller"),
+            "item_name:theurgy:distiller"
+        );
     }
 
     // The text column stays clear of the spine's ornament and the page's outer border.
@@ -2026,10 +2934,19 @@ mod tests {
         for zoom in [0.4_f32, 0.482, 0.7, 1.0] {
             for sx in [-512.0_f32, 0.0, 512.0] {
                 for sy in [-512.0_f32, 0.0, 512.0] {
-                    let view = View { scroll: [sx, sy], zoom };
+                    let view = View {
+                        scroll: [sx, sy],
+                        zoom,
+                    };
                     let r = backdrop_rect(inner, &view, [512.0, 512.0], [512.0, 512.0]);
-                    assert!(r[0] <= inner[0] && r[1] <= inner[1], "zoom {zoom} scroll {sx},{sy}: {r:?}");
-                    assert!(r[0] + r[2] >= inner[0] + inner[2] && r[1] + r[3] >= inner[1] + inner[3], "{r:?}");
+                    assert!(
+                        r[0] <= inner[0] && r[1] <= inner[1],
+                        "zoom {zoom} scroll {sx},{sy}: {r:?}"
+                    );
+                    assert!(
+                        r[0] + r[2] >= inner[0] + inner[2] && r[1] + r[3] >= inner[1] + inner[3],
+                        "{r:?}"
+                    );
                 }
             }
         }
@@ -2040,13 +2957,24 @@ mod tests {
     fn backdrop_pans_and_zooms_behind_the_nodes() {
         let inner = [37.0, 17.0, 886.0, 506.0];
         let at = |scroll: f32, zoom: f32| {
-            let r = backdrop_rect(inner, &View { scroll: [scroll, 0.0], zoom }, [512.0, 512.0], [512.0, 512.0]);
+            let r = backdrop_rect(
+                inner,
+                &View {
+                    scroll: [scroll, 0.0],
+                    zoom,
+                },
+                [512.0, 512.0],
+                [512.0, 512.0],
+            );
             (r[0] + r[2] / 2.0, r[2])
         };
         for zoom in [0.482_f32, 0.7, 1.0] {
             let backdrop = at(0.0, zoom).0 - at(100.0, zoom).0;
             let nodes = zoom * 100.0 / 2.0;
-            assert!(backdrop > 0.0 && backdrop < nodes * 0.7, "zoom {zoom}: {backdrop} vs {nodes}");
+            assert!(
+                backdrop > 0.0 && backdrop < nodes * 0.7,
+                "zoom {zoom}: {backdrop} vs {nodes}"
+            );
             // Scroll 0 stays on the anchor the nodes zoom about.
             assert_eq!(at(0.0, zoom).0, inner[2] / 2.0);
         }
@@ -2062,11 +2990,20 @@ mod tests {
 
     #[test]
     fn markdown_colour_links_and_emphasis() {
-        let blocks = markdown("A [#](ad03fc)Salt[#]() and [Oven](item://theurgy:calcination_oven) **b** *i*");
+        let blocks = markdown(
+            "A [#](ad03fc)Salt[#]() and [Oven](item://theurgy:calcination_oven) **b** *i*",
+        );
         let spans = &blocks[0].spans;
         assert_eq!(flat(&blocks), ["A Salt and Oven b i"]);
-        assert!(spans.iter().any(|(s, f)| s == "Salt" && f.color == Some(0xAD03FC)));
-        assert!(spans.iter().any(|(s, f)| s == "Oven" && f.link.as_deref() == Some("item://theurgy:calcination_oven")));
+        assert!(
+            spans
+                .iter()
+                .any(|(s, f)| s == "Salt" && f.color == Some(0xAD03FC))
+        );
+        assert!(
+            spans.iter().any(|(s, f)| s == "Oven"
+                && f.link.as_deref() == Some("item://theurgy:calcination_oven"))
+        );
         assert!(spans.iter().any(|(s, f)| s == "b" && f.bold));
         assert!(spans.iter().any(|(s, f)| s == "i" && f.italic));
     }
@@ -2076,31 +3013,65 @@ mod tests {
         let entry = |id: &str| json!({"id": id});
         let data = BookData {
             categories: vec![json!({"id": "apparatus"})],
-            entries: vec![entry("theurgy:apparatus/intro"), entry("theurgy:apparatus/incubator")],
+            entries: vec![
+                entry("theurgy:apparatus/intro"),
+                entry("theurgy:apparatus/incubator"),
+            ],
             translations: HashMap::new(),
             research: HashMap::new(),
         };
-        assert!(matches!(book_link(&data, "entry://theurgy:the_hermetica/apparatus/incubator"), Some(Link::Entry(1))));
-        assert!(matches!(book_link(&data, "category://theurgy:the_hermetica/apparatus"), Some(Link::Category(0))));
+        assert!(matches!(
+            book_link(&data, "entry://theurgy:the_hermetica/apparatus/incubator"),
+            Some(Link::Entry(1))
+        ));
+        assert!(matches!(
+            book_link(&data, "category://theurgy:the_hermetica/apparatus"),
+            Some(Link::Category(0))
+        ));
         assert!(book_link(&data, "item://theurgy:incubator").is_none());
         // BookPaginatedListScreen: 9 on the first double page, then 22 each.
-        assert_eq!([list_pages(0), list_pages(9), list_pages(10), list_pages(31), list_pages(32)], [1, 1, 2, 2, 3]);
+        assert_eq!(
+            [
+                list_pages(0),
+                list_pages(9),
+                list_pages(10),
+                list_pages(31),
+                list_pages(32)
+            ],
+            [1, 1, 2, 2, 3]
+        );
     }
 
     #[test]
     fn progress_round_trips() {
-        let p = Progress::parse(br#"{"read":["a"],"viewed":["a","b"],"bookmarks":[["b",2]],"unlocked":["a","b"]}"#).unwrap();
+        let p = Progress::parse(
+            br#"{"read":["a"],"viewed":["a","b"],"bookmarks":[["b",2]],"unlocked":["a","b"]}"#,
+        )
+        .unwrap();
         let q = Progress::parse(&p.to_json()).unwrap();
-        assert_eq!((q.read.len(), q.viewed.len(), q.bookmarks, q.unlocked), (1, 2, vec![("b".to_owned(), 2)], vec!["a".to_owned(), "b".to_owned()]));
+        assert_eq!(
+            (q.read.len(), q.viewed.len(), q.bookmarks, q.unlocked),
+            (
+                1,
+                2,
+                vec![("b".to_owned(), 2)],
+                vec!["a".to_owned(), "b".to_owned()]
+            )
+        );
         assert!(Progress::parse(b"{}").is_some_and(|p| p.read.is_empty()));
     }
 
     #[test]
     fn a_word_wider_than_the_line_is_cut_into_pieces_that_fit() {
         let measure = |runs: &[(String, Fmt)]| {
-            runs.iter().map(|(s, _)| s.chars().count() as f32 * 6.0).sum::<f32>()
+            runs.iter()
+                .map(|(s, _)| s.chars().count() as f32 * 6.0)
+                .sum::<f32>()
         };
-        let word = vec![("https://discord.gg/theurgy-alchemists".to_owned(), Fmt::default())];
+        let word = vec![(
+            "https://discord.gg/theurgy-alchemists".to_owned(),
+            Fmt::default(),
+        )];
         let pieces = cut_word(&word, 60.0, &measure);
         assert!(pieces.len() > 1);
         assert!(pieces.iter().all(|piece| measure(piece) <= 60.0));

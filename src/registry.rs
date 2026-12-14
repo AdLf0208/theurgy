@@ -9,11 +9,11 @@ use mod_api::{
     BlockEntityRenderBoundingBoxEvent, BlockEntitySubmitEvent, BlockEntityTickEvent,
     BlockEntityTicksEvent, BlockEntityUpdateTagEvent, BlockPart, BlockSignalEvent, BlockState,
     CanSurviveEvent, ClientHost, Compound, ExpDropEvent, FLUIDS, FluidResource,
-    HasAnalogOutputEvent,
-    Host, ITEM_FLUIDS, ITEMS, InteractionResult, IsSignalSourceEvent, LevelHost, LevelRandomHost,
-    LevelSide, LevelTicksHost, ModContainer, ModEnergyBuffer, ModFluidTanks, OnDestroyedByPlayerEvent,
-    ParticleKey, PreRemoveSideEffectsEvent, Registrar, ResourceHandler, ServerHost, StateForPlacementEvent, Tag,
-    UpdateShapeEvent, UseItemOnEvent, UseWithoutItemEvent,
+    HasAnalogOutputEvent, Host, ITEM_FLUIDS, ITEMS, InteractionResult, IsSignalSourceEvent,
+    LevelHost, LevelRandomHost, LevelSide, LevelTicksHost, ModContainer, ModEnergyBuffer,
+    ModFluidTanks, OnDestroyedByPlayerEvent, ParticleKey, PreRemoveSideEffectsEvent, Registrar,
+    ResourceHandler, ServerHost, StateForPlacementEvent, Tag, UpdateShapeEvent, UseItemOnEvent,
+    UseWithoutItemEvent,
 };
 
 use crate::{
@@ -120,7 +120,10 @@ pub mod particles {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Layout {
-    Stack { slots: usize, inputs: usize },
+    Stack {
+        slots: usize,
+        inputs: usize,
+    },
     Split {
         slots: usize,
         inputs: Vec<usize>,
@@ -130,10 +133,16 @@ enum Layout {
 
 fn layout(block: &str) -> Option<Layout> {
     Some(match block {
-        "theurgy:calcination_oven"
-        | "theurgy:distiller"
-        | "theurgy:liquefaction_cauldron" => Layout::Stack { slots: 2, inputs: 1 },
-        "theurgy:fermentation_vat" | "theurgy:digestion_vat" => Layout::Stack { slots: 4, inputs: 3 },
+        "theurgy:calcination_oven" | "theurgy:distiller" | "theurgy:liquefaction_cauldron" => {
+            Layout::Stack {
+                slots: 2,
+                inputs: 1,
+            }
+        }
+        "theurgy:fermentation_vat" | "theurgy:digestion_vat" => Layout::Stack {
+            slots: 4,
+            inputs: 3,
+        },
         "theurgy:incubator" | "theurgy:reformation_result_pedestal" => Layout::Split {
             slots: 1,
             inputs: vec![],
@@ -271,7 +280,11 @@ pub struct OreExperience;
 #[mod_api::horizon_part]
 impl BlockPart for OreExperience {
     fn exp_drop(&self, _: &dyn LevelHost, event: &mut ExpDropEvent<'_>) -> Option<i32> {
-        Some(items::ore_experience_for([event.pos.x, event.pos.y, event.pos.z]))
+        Some(items::ore_experience_for([
+            event.pos.x,
+            event.pos.y,
+            event.pos.z,
+        ]))
     }
 }
 
@@ -360,7 +373,11 @@ impl BlockEntityPart for TheurgyBlockPart {
         }
     }
 
-    fn block_entity_tick(&self, host_ref: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+    fn block_entity_tick(
+        &self,
+        host_ref: &mut dyn ServerHost,
+        event: &mut BlockEntityTickEvent<'_>,
+    ) {
         let id = event.entity.id().to_owned();
         let pos = event.pos;
         // The upper half of a double-high apparatus neither works nor holds anything: its lower
@@ -436,11 +453,7 @@ impl BlockEntityPart for TheurgyBlockPart {
         render::update_tag(event)
     }
 
-    fn block_entity_submit(
-        &self,
-        host: &dyn ClientHost,
-        event: &mut BlockEntitySubmitEvent<'_>,
-    ) {
+    fn block_entity_submit(&self, host: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) {
         render::submit(host, event);
     }
 
@@ -482,12 +495,10 @@ pub fn register(r: &mut dyn Registrar) {
     // answers only for vanilla buckets.
     r.item_capability(&ITEM_FLUIDS, fluids::BUCKET_ITEM, |host, place| {
         let fluid = host.fluid_key(fluids::SAL_AMMONIAC)?;
-        Some(
-            Box::new(fluids::SalAmmoniacBucket {
-                place: place.clone(),
-                fluid,
-            }) as Box<dyn ResourceHandler<FluidResource>>,
-        )
+        Some(Box::new(fluids::SalAmmoniacBucket {
+            place: place.clone(),
+            fluid,
+        }) as Box<dyn ResourceHandler<FluidResource>>)
     });
 
     // A double-high apparatus's upper half answers items and fluids with the lower half's.
@@ -499,7 +510,10 @@ pub fn register(r: &mut dyn Registrar) {
         }
     }
 
-    for ore in ["theurgy:sal_ammoniac_ore", "theurgy:deepslate_sal_ammoniac_ore"] {
+    for ore in [
+        "theurgy:sal_ammoniac_ore",
+        "theurgy:deepslate_sal_ammoniac_ore",
+    ] {
         let block = r.block_key(ore);
         r.block_part(block, OreExperience);
     }
@@ -566,7 +580,10 @@ mod tests {
         assert_eq!(nbt.get(&"progress".into()), Some(&Tag::Short(0)));
         assert_eq!(nbt.get(&"totalTime".into()), Some(&Tag::Short(0)));
         let brazier = initial_nbt("theurgy:pyromantic_brazier").expect("brazier nbt");
-        assert_eq!(brazier.get(&"remainingLitTime".into()), Some(&Tag::Short(0)));
+        assert_eq!(
+            brazier.get(&"remainingLitTime".into()),
+            Some(&Tag::Short(0))
+        );
     }
 
     #[test]

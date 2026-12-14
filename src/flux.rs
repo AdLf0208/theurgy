@@ -200,8 +200,8 @@ impl CatalystConversion {
             return 0;
         }
         let processed = self.total_mercury_flux_to_convert - self.mercury_flux_to_convert;
-        ((i64::from(processed) * 100) / i64::from(self.total_mercury_flux_to_convert))
-            .clamp(0, 100) as i32
+        ((i64::from(processed) * 100) / i64::from(self.total_mercury_flux_to_convert)).clamp(0, 100)
+            as i32
     }
 
     pub fn can_craft(buffer_space: i32, has_recipe: bool) -> bool {
@@ -447,8 +447,10 @@ pub fn insert_mercury_flux_at(
         return 0;
     }
     if id == "theurgy:mercury_capacitor" {
-        let block_enabled =
-            level.block_property(&*host_ref, target, "enabled").as_deref() != Some("false");
+        let block_enabled = level
+            .block_property(&*host_ref, target, "enabled")
+            .as_deref()
+            != Some("false");
         if !block_enabled || !enabled(&nbt) {
             return 0;
         }
@@ -464,7 +466,8 @@ pub fn insert_mercury_flux_at(
         }
     }
     let stored = tank_energy(&nbt, "mercuryFluxHandler").clamp(0, capacity);
-    let mut receiver = SimpleMercuryFluxHandler::with_energy(capacity, max_insert, capacity, stored);
+    let mut receiver =
+        SimpleMercuryFluxHandler::with_energy(capacity, max_insert, capacity, stored);
     let accepted = receiver.insert(amount);
     if accepted > 0 {
         store_energy_child(&mut nbt, "mercuryFluxHandler", receiver.energy);
@@ -497,8 +500,10 @@ fn push_flux(
             }
         }
         let neighbor = dir.offset(pos);
-        let neighbor_enabled =
-            level.block_property(&*host_ref, neighbor, "enabled").as_deref() != Some("false");
+        let neighbor_enabled = level
+            .block_property(&*host_ref, neighbor, "enabled")
+            .as_deref()
+            != Some("false");
         let allowed = host_ref.block_entity(level, neighbor).is_some_and(|be| {
             let Some(id) = be.kind(&*host_ref).map(|k| k.id(&*host_ref)) else {
                 return false;
@@ -861,7 +866,12 @@ mod tests {
     #[test]
     fn side_mode_cycle_and_ordinal_round_trip() {
         let mut m = SideMode::None;
-        for want in [SideMode::Input, SideMode::Output, SideMode::Both, SideMode::None] {
+        for want in [
+            SideMode::Input,
+            SideMode::Output,
+            SideMode::Both,
+            SideMode::None,
+        ] {
             m = m.cycle();
             assert_eq!(m, want);
             assert_eq!(SideMode::from_ordinal(m.ordinal()), m);
@@ -892,7 +902,10 @@ mod tests {
         let mut nbt = Compound::new();
         save_side_modes(&mut nbt, &modes);
         assert_eq!(load_side_modes(&nbt), modes);
-        assert_eq!(load_side_modes(&Compound::new()), default_capacitor_side_modes());
+        assert_eq!(
+            load_side_modes(&Compound::new()),
+            default_capacitor_side_modes()
+        );
     }
 
     #[test]

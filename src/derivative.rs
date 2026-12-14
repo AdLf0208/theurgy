@@ -64,7 +64,12 @@ pub fn definition_models(node: &Value, out: &mut Vec<String>) {
             }
         }
         "composite" => {
-            for model in node.get("models").and_then(Value::as_array).into_iter().flatten() {
+            for model in node
+                .get("models")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+            {
                 definition_models(model, out);
             }
         }
@@ -129,7 +134,11 @@ impl SpecialModelRenderer for Derivative {
         .unwrap_or_else(|| DEFAULT_JAR.to_owned());
         let item_id = stack.item().id(host_ref);
         let render_source = config::get().render_sulfur_source_item;
-        let mut parts = vec![SpecialModelPart::new(if render_source { jar } else { LABELED_JAR.to_owned() })];
+        let mut parts = vec![SpecialModelPart::new(if render_source {
+            jar
+        } else {
+            LABELED_JAR.to_owned()
+        })];
         if let Some(tier) = client::derivative_tier(host_ref, stack, &item_id) {
             parts.push(
                 SpecialModelPart::new(format!("theurgy:item/jar_label_frame_{tier}_icon"))
@@ -149,7 +158,9 @@ impl SpecialModelRenderer for Derivative {
 }
 
 pub fn register(event: &mut RegisterSpecialModelRendererEvent<'_>) {
-    event.renderers.register(MODEL_TYPE.to_owned(), Arc::new(Derivative));
+    event
+        .renderers
+        .register(MODEL_TYPE.to_owned(), Arc::new(Derivative));
 }
 
 #[cfg(test)]
@@ -159,7 +170,10 @@ mod tests {
 
     fn apply(transform: [f32; 12], point: [f32; 3]) -> [f32; 3] {
         std::array::from_fn(|row| {
-            (0..3).map(|k| transform[row * 4 + k] * point[k]).sum::<f32>() + transform[row * 4 + 3]
+            (0..3)
+                .map(|k| transform[row * 4 + k] * point[k])
+                .sum::<f32>()
+                + transform[row * 4 + 3]
         })
     }
 
@@ -191,7 +205,10 @@ mod tests {
     #[test]
     fn an_item_definition_names_its_plain_models() {
         let mut out = Vec::new();
-        definition_models(&json!({"type": "minecraft:model", "model": "minecraft:item/iron_ingot"}), &mut out);
+        definition_models(
+            &json!({"type": "minecraft:model", "model": "minecraft:item/iron_ingot"}),
+            &mut out,
+        );
         assert_eq!(out, ["minecraft:item/iron_ingot"]);
 
         out.clear();
@@ -223,13 +240,26 @@ mod tests {
 
         // An item drawn by code has no plain model to show.
         out.clear();
-        definition_models(&json!({"type": "minecraft:special", "base": "a:item/base", "model": {"type": "minecraft:chest"}}), &mut out);
+        definition_models(
+            &json!({"type": "minecraft:special", "base": "a:item/base", "model": {"type": "minecraft:chest"}}),
+            &mut out,
+        );
         assert!(out.is_empty());
     }
 
     #[test]
     fn ids_become_resource_names() {
-        assert_eq!(resource_id("minecraft:iron_ingot", "items").map(|id| id.to_string()).as_deref(), Some("minecraft:items/iron_ingot.json"));
-        assert_eq!(resource_id("theurgy:item/jar_label_icon", "models").map(|id| id.to_string()).as_deref(), Some("theurgy:models/item/jar_label_icon.json"));
+        assert_eq!(
+            resource_id("minecraft:iron_ingot", "items")
+                .map(|id| id.to_string())
+                .as_deref(),
+            Some("minecraft:items/iron_ingot.json")
+        );
+        assert_eq!(
+            resource_id("theurgy:item/jar_label_icon", "models")
+                .map(|id| id.to_string())
+                .as_deref(),
+            Some("theurgy:models/item/jar_label_icon.json")
+        );
     }
 }

@@ -129,7 +129,11 @@ pub fn publish(host: &dyn Host) {
         next.insert(kind, Arc::from(rows));
     }
     let mut cooking = HashMap::with_capacity(3);
-    for cook_kind in ["minecraft:smelting", "minecraft:smoking", "minecraft:blasting"] {
+    for cook_kind in [
+        "minecraft:smelting",
+        "minecraft:smoking",
+        "minecraft:blasting",
+    ] {
         let mut ings = Vec::new();
         for recipe in host.recipes_of_type(cook_kind).iter() {
             if let Some(raw) = recipe.json.get("ingredient")

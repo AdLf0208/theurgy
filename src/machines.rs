@@ -7,9 +7,9 @@ use std::sync::{OnceLock, RwLock};
 
 use mod_api::serde_json::Value;
 use mod_api::{
-    AnalogOutputEvent, BlockSignalEvent, Compound, HasAnalogOutputEvent, Host,
-    IsSignalSourceEvent, ItemStack, LevelHost, LevelRef, ModBlockEntityView, NeighbourUpdate,
-    ParticleOptions, ServerHost, Tag,
+    AnalogOutputEvent, BlockSignalEvent, Compound, HasAnalogOutputEvent, Host, IsSignalSourceEvent,
+    ItemStack, LevelHost, LevelRef, ModBlockEntityView, NeighbourUpdate, ParticleOptions,
+    ServerHost, Tag,
 };
 
 use crate::engine::machines::{CraftPlan, MachineLayout, ProcessResult, commit_plan, layout};
@@ -117,11 +117,7 @@ fn read_slot(items: &[Option<ItemStack>], index: usize) -> Option<&ItemStack> {
     items.get(index).and_then(Option::as_ref)
 }
 
-fn read_items(
-    host_ref: &dyn Host,
-    items: &[Option<ItemStack>],
-    count: usize,
-) -> Vec<Option<Item>> {
+fn read_items(host_ref: &dyn Host, items: &[Option<ItemStack>], count: usize) -> Vec<Option<Item>> {
     (0..count)
         .map(|i| {
             read_slot(items, i).map(|stack| Item {
@@ -304,10 +300,7 @@ fn plan_for(
     } else {
         return None;
     };
-    let count = result
-        .get("count")
-        .and_then(Value::as_u64)
-        .unwrap_or(1) as u32;
+    let count = result.get("count").and_then(Value::as_u64).unwrap_or(1) as u32;
     if count == 0 {
         return None;
     }
@@ -394,11 +387,19 @@ fn plan_for_cached(
     let result_json = cached.json.get("result")?;
     let id = result_stack
         .map(|s| s.item().id(host_ref))
-        .or_else(|| result_json.get("id").and_then(Value::as_str).map(str::to_owned))
+        .or_else(|| {
+            result_json
+                .get("id")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        })
         .or_else(|| result_json.as_str().map(str::to_owned))?;
-    let count = result_stack
-        .map(ItemStack::count)
-        .unwrap_or_else(|| result_json.get("count").and_then(Value::as_u64).unwrap_or(1) as u32);
+    let count = result_stack.map(ItemStack::count).unwrap_or_else(|| {
+        result_json
+            .get("count")
+            .and_then(Value::as_u64)
+            .unwrap_or(1) as u32
+    });
     if count == 0 {
         return None;
     }
@@ -631,7 +632,11 @@ pub fn tick(
         if kind == "theurgy:fermentation" {
             let has_output = output_stack.as_ref().is_some_and(|stack| stack.count() > 0);
             let want = if has_output { "true" } else { "false" };
-            if level.block_property(&*host_ref, pos, "has_output").as_deref() != Some(want) {
+            if level
+                .block_property(&*host_ref, pos, "has_output")
+                .as_deref()
+                != Some(want)
+            {
                 host_ref.set_block_property_with(pos, "has_output", want, 3);
             }
         }
@@ -880,7 +885,16 @@ mod tests {
             capacity: MACHINE_TANK_CAPACITY,
         }];
         let mut matcher = |_: &Value, _item: &Item| true;
-        assert!(plan_for("theurgy:liquefaction", &recipe, &items, &tanks, &mut matcher).is_none());
+        assert!(
+            plan_for(
+                "theurgy:liquefaction",
+                &recipe,
+                &items,
+                &tanks,
+                &mut matcher
+            )
+            .is_none()
+        );
     }
 
     #[test]
@@ -915,7 +929,16 @@ mod tests {
             capacity: MACHINE_TANK_CAPACITY,
         }];
         let mut matcher = |_: &Value, _item: &Item| true;
-        assert!(plan_for("theurgy:fermentation", &recipe, &items, &tanks, &mut matcher).is_none());
+        assert!(
+            plan_for(
+                "theurgy:fermentation",
+                &recipe,
+                &items,
+                &tanks,
+                &mut matcher
+            )
+            .is_none()
+        );
     }
 
     #[test]
@@ -932,6 +955,9 @@ mod tests {
             read_tank("theurgy:liquefaction_cauldron", &nbt, 1).fluid,
             None
         );
-        assert_eq!(read_tank("theurgy:liquefaction_cauldron", &nbt, 1).amount, 0);
+        assert_eq!(
+            read_tank("theurgy:liquefaction_cauldron", &nbt, 1).amount,
+            0
+        );
     }
 }

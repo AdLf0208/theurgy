@@ -99,7 +99,8 @@ pub fn parse_json(text: &str) -> Settings {
 }
 
 fn load() -> Settings {
-    let path = std::env::var("THEURGY_CONFIG_FILE").unwrap_or_else(|_| "config/theurgy.json".to_owned());
+    let path =
+        std::env::var("THEURGY_CONFIG_FILE").unwrap_or_else(|_| "config/theurgy.json".to_owned());
     match std::fs::read_to_string(path) {
         Ok(text) => parse_json(&text),
         Err(_) => Settings::default(),

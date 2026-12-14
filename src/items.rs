@@ -9,14 +9,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use mod_api::text::TextStyle;
 use mod_api::{
-    BlockFace, BlockKey, BlockState, BlockUpdateFlags, CanSurviveEvent, ClientHost, Compound, Direction, Flow,
-    Hand, Host, HostSide, HostTransaction, Identifier, InteractionResult, InventoryTickEvent,
-    ItemDecorationsEvent, ItemKey, ItemPart, ItemPlace, ItemStack, LeftClickBlockEvent, LevelHost,
-    LevelRef,
-    LevelTicksHost, LivingEntityUseItemFinishEvent, LootDropsEvent, OnBlockPlacedByEvent,
-    OnDestroyedByPlayerEvent, PrepareItemCraftEvent, ReleaseUsingEvent, RightClickBlockEvent,
-    ServerHost, SoundSource, StateForPlacementEvent, SupportType, Tag, Text, TooltipEvent, TriState,
-    UpdateShapeEvent, UseAnimation, UseAnimationEvent, UseDurationEvent, UseItemEvent, UseOnEvent,
+    BlockFace, BlockKey, BlockState, BlockUpdateFlags, CanSurviveEvent, ClientHost, Compound,
+    Direction, Flow, Hand, Host, HostSide, HostTransaction, Identifier, InteractionResult,
+    InventoryTickEvent, ItemDecorationsEvent, ItemKey, ItemPart, ItemPlace, ItemStack,
+    LeftClickBlockEvent, LevelHost, LevelRef, LevelTicksHost, LivingEntityUseItemFinishEvent,
+    LootDropsEvent, OnBlockPlacedByEvent, OnDestroyedByPlayerEvent, PrepareItemCraftEvent,
+    ReleaseUsingEvent, RightClickBlockEvent, ServerHost, SoundSource, StateForPlacementEvent,
+    SupportType, Tag, Text, TooltipEvent, TriState, UpdateShapeEvent, UseAnimation,
+    UseAnimationEvent, UseDurationEvent, UseItemEvent, UseOnEvent,
 };
 
 use crate::{client, config, host, logistics, selection};
@@ -264,12 +264,7 @@ pub fn set_held_component(
     });
 }
 
-pub fn clear_held_component(
-    host_ref: &mut dyn ServerHost,
-    player_id: u128,
-    hand: Hand,
-    id: &str,
-) {
+pub fn clear_held_component(host_ref: &mut dyn ServerHost, player_id: u128, hand: Hand, id: &str) {
     let _ = update_player_hand(host_ref, player_id, hand, |stack| {
         remove_stack_component(stack, id);
     });
@@ -322,14 +317,15 @@ pub fn uuid_tag(text: &str) -> Option<Tag> {
     }
     let value = u128::from_str_radix(&groups.concat(), 16).ok()?;
     Some(Tag::IntArray(
-        (0..4).rev().map(|n| (value >> (32 * n)) as u32 as i32).collect(),
+        (0..4)
+            .rev()
+            .map(|n| (value >> (32 * n)) as u32 as i32)
+            .collect(),
     ))
 }
 
 fn next_uuid_tag(seed_extra: u64) -> Tag {
-    let s1 = UUID_SEQ
-        .fetch_add(0x9e37_79b9_7f4a_7c15, Ordering::Relaxed)
-        ^ seed_extra;
+    let s1 = UUID_SEQ.fetch_add(0x9e37_79b9_7f4a_7c15, Ordering::Relaxed) ^ seed_extra;
     let mut most = s1.wrapping_mul(0xbf58_476d_1ce4_e5b9);
     let mut least = most.wrapping_mul(0x94d0_49bb_1331_11eb) ^ 0xd1b5_4a32_d192_ed03;
     most = (most & 0xffff_ffff_ffff_0fff) | 0x0000_0000_0000_4000;
@@ -487,9 +483,7 @@ pub fn update_shape(
     if facing != facing_name(opposite_direction(event.direction)) {
         return None;
     }
-    let support_air = level
-        .state_block(event.neighbour)
-        .is_none_or(is_air_name);
+    let support_air = level.state_block(event.neighbour).is_none_or(is_air_name);
     // Conservative sturdy proxy when only BlockState is available on LevelHost:
     // non-air full blocks satisfy support check.
     let support_sturdy = !support_air;
@@ -537,11 +531,7 @@ pub fn can_survive(level: &dyn LevelHost, event: &mut CanSurviveEvent) -> Option
     .into_iter()
     .find(|d| facing_name(*d) == facing)?;
     let n = direction_normal(opposite_direction(direction));
-    let support_pos = [
-        event.pos.x + n[0],
-        event.pos.y + n[1],
-        event.pos.z + n[2],
-    ];
+    let support_pos = [event.pos.x + n[0], event.pos.y + n[1], event.pos.z + n[2]];
     let support_air = level
         .block_state(support_pos)
         .and_then(|s| level.state_block(s))
@@ -554,10 +544,7 @@ static PENDING_SUPPORT_CHECKS: Mutex<Vec<(String, [i32; 3])>> = Mutex::new(Vec::
 
 /// Record a changed block position when an adjacent emitter's support face may
 /// have changed (`Hooks::block_changed`, matching Java `DirectionalBlock.updateShape`).
-pub fn on_neighbor_block_changed(
-    level: &dyn LevelHost,
-    event: &mod_api::BlockChangedEvent,
-) {
+pub fn on_neighbor_block_changed(level: &dyn LevelHost, event: &mod_api::BlockChangedEvent) {
     let changed = [event.pos.x, event.pos.y, event.pos.z];
     let offsets: [[i32; 3]; 6] = [
         [0, -1, 0],
@@ -569,18 +556,19 @@ pub fn on_neighbor_block_changed(
     ];
     let has_adj_emitter = offsets.iter().any(|o| {
         let adj = [changed[0] + o[0], changed[1] + o[1], changed[2] + o[2]];
-        level.block_state(adj).and_then(|s| level.state_block(s)).is_some_and(|b| {
-            matches!(
-                b,
-                "theurgy:caloric_flux_emitter"
-                    | "theurgy:mercury_flux_emitter"
-                    | "theurgy:sulfuric_flux_emitter"
-            )
-        })
+        level
+            .block_state(adj)
+            .and_then(|s| level.state_block(s))
+            .is_some_and(|b| {
+                matches!(
+                    b,
+                    "theurgy:caloric_flux_emitter"
+                        | "theurgy:mercury_flux_emitter"
+                        | "theurgy:sulfuric_flux_emitter"
+                )
+            })
     });
-    if has_adj_emitter
-        && let Ok(mut pending) = PENDING_SUPPORT_CHECKS.lock()
-    {
+    if has_adj_emitter && let Ok(mut pending) = PENDING_SUPPORT_CHECKS.lock() {
         pending.push((event.dimension.key().id().to_owned(), changed));
     }
 }
@@ -627,7 +615,8 @@ pub fn drain_support_checks(host_ref: &mut dyn ServerHost) {
             if level.block_property(&*host_ref, adj, "facing").as_deref() != Some(expected_facing) {
                 continue;
             }
-            if level.block_face_sturdy(&*host_ref, changed, face, SupportType::Full) == Some(false) {
+            if level.block_face_sturdy(&*host_ref, changed, face, SupportType::Full) == Some(false)
+            {
                 let _ = level.destroy_block(host_ref, adj, true, None, false);
             }
         }
@@ -922,11 +911,18 @@ fn attune_rod(
     if !player.is_secondary_use_active(&*host_ref).unwrap_or(false) {
         return None;
     }
-    if !component_bool(&*host_ref, stack, "theurgy:divination_settings_allow_attuning") {
+    if !component_bool(
+        &*host_ref,
+        stack,
+        "theurgy:divination_settings_allow_attuning",
+    ) {
         if let Some(player) = host_ref.player(player_id) {
             let _ = player.action_bar(
                 host_ref,
-                Text::translate("message.theurgy.divination_rod.attuning_not_allowed", Vec::new()),
+                Text::translate(
+                    "message.theurgy.divination_rod.attuning_not_allowed",
+                    Vec::new(),
+                ),
             );
         }
         return Some(InteractionResult::Success);
@@ -937,27 +933,49 @@ fn attune_rod(
     if is_air_name(&block) {
         return Some(InteractionResult::Success);
     }
-    let tier = component_string(&*host_ref, stack, DIVINATION_TIER)
-        .unwrap_or_else(|| "stone".to_owned());
+    let tier =
+        component_string(&*host_ref, stack, DIVINATION_TIER).unwrap_or_else(|| "stone".to_owned());
     if host::in_block_tag(&*host_ref, block_key, incorrect_blocks_tag(&tier)) {
-        rod_message(host_ref, player_id, "message.theurgy.divination_rod.tier_too_low", &block);
+        rod_message(
+            host_ref,
+            player_id,
+            "message.theurgy.divination_rod.tier_too_low",
+            &block,
+        );
         return Some(InteractionResult::Success);
     }
-    let allowed = component_string(&*host_ref, stack, "theurgy:divination_settings_allowed_blocks_tag");
-    let disallowed =
-        component_string(&*host_ref, stack, "theurgy:divination_settings_disallowed_blocks_tag");
+    let allowed = component_string(
+        &*host_ref,
+        stack,
+        "theurgy:divination_settings_allowed_blocks_tag",
+    );
+    let disallowed = component_string(
+        &*host_ref,
+        stack,
+        "theurgy:divination_settings_disallowed_blocks_tag",
+    );
     if let Some(tag) = allowed.as_deref()
         && !tag.is_empty()
         && !host::in_block_tag(&*host_ref, block_key, tag)
     {
-        rod_message(host_ref, player_id, "message.theurgy.divination_rod.block_not_allowed", &block);
+        rod_message(
+            host_ref,
+            player_id,
+            "message.theurgy.divination_rod.block_not_allowed",
+            &block,
+        );
         return Some(InteractionResult::Success);
     }
     if let Some(tag) = disallowed.as_deref()
         && !tag.is_empty()
         && host::in_block_tag(&*host_ref, block_key, tag)
     {
-        rod_message(host_ref, player_id, "message.theurgy.divination_rod.block_disallowed", &block);
+        rod_message(
+            host_ref,
+            player_id,
+            "message.theurgy.divination_rod.block_disallowed",
+            &block,
+        );
         return Some(InteractionResult::Success);
     }
     let linked = translated_source_block(&*host_ref, &block).unwrap_or(block);
@@ -968,7 +986,12 @@ fn attune_rod(
         DIVINATION_LINKED_BLOCK,
         Tag::String(linked.as_str().into()),
     );
-    rod_message(host_ref, player_id, "message.theurgy.divination_rod.linked", &linked);
+    rod_message(
+        host_ref,
+        player_id,
+        "message.theurgy.divination_rod.linked",
+        &linked,
+    );
     if let Some(player) = host_ref.player(player_id) {
         let at = player.entity().position(&*host_ref).unwrap_or([0.0; 3]);
         let _ = level.play_sound(
@@ -1080,12 +1103,18 @@ impl RodScan {
         let radius = component_i32(host_ref, stack, DIVINATION_RANGE)
             .unwrap_or(DIVINATION_MAX_RANGE)
             .clamp(0, DIVINATION_MAX_RANGE);
-        let duration = component_i32(host_ref, stack, DIVINATION_DURATION).unwrap_or(40).max(1);
+        let duration = component_i32(host_ref, stack, DIVINATION_DURATION)
+            .unwrap_or(40)
+            .max(1);
         let (min_y, height) = level.height(host_ref).unwrap_or((-64, 384));
         Self {
             level,
             center,
-            base: [center[0].floor() as i32, center[1].floor() as i32, center[2].floor() as i32],
+            base: [
+                center[0].floor() as i32,
+                center[1].floor() as i32,
+                center[2].floor() as i32,
+            ],
             radius,
             y_bounds: (min_y, min_y + height - 1),
             targets: rod_targets(host_ref, stack),
@@ -1138,9 +1167,13 @@ impl RodScan {
 /// The hit whose centre is nearest to `from` (`BlockPos.distToCenterSqr`).
 pub fn nearest_hit(hits: &[[i32; 3]], from: [f64; 3]) -> Option<[i32; 3]> {
     let distance = |pos: &[i32; 3]| -> f64 {
-        (0..3).map(|a| (f64::from(pos[a]) + 0.5 - from[a]).powi(2)).sum()
+        (0..3)
+            .map(|a| (f64::from(pos[a]) + 0.5 - from[a]).powi(2))
+            .sum()
     };
-    hits.iter().copied().min_by(|a, b| distance(a).total_cmp(&distance(b)))
+    hits.iter()
+        .copied()
+        .min_by(|a, b| distance(a).total_cmp(&distance(b)))
 }
 
 /// The distance bucket of a result seen from `from` (`DivinationRodItem.getDistance`).
@@ -1193,18 +1226,19 @@ pub fn tick_rod_scans(host_ref: &dyn ServerHost) {
     }
 }
 
-pub fn finish_using(
-    host_ref: &mut dyn ServerHost,
-    event: &mut LivingEntityUseItemFinishEvent<'_>,
-) {
+pub fn finish_using(host_ref: &mut dyn ServerHost, event: &mut LivingEntityUseItemFinishEvent<'_>) {
     let item_id = event.stack.item().id(&*host_ref);
     if !item_id.contains("divination_rod") {
         return;
     }
     let mut result_stack = event.stack.clone();
-    let max_damage = component_i32(&*host_ref, event.stack, "theurgy:divination_settings_max_damage")
-        .unwrap_or(1)
-        .max(1) as u32;
+    let max_damage = component_i32(
+        &*host_ref,
+        event.stack,
+        "theurgy:divination_settings_max_damage",
+    )
+    .unwrap_or(1)
+    .max(1) as u32;
     if result_stack.damage() >= max_damage {
         if result_stack.count() > 1 {
             let left = result_stack.count() - 1;
@@ -1230,7 +1264,11 @@ pub fn finish_using(
         let found_pos = scan.finish(&*host_ref, origin);
         let bucket = rod_distance(origin, found_pos);
         if let Some(pos) = found_pos {
-            set_stack_component(&mut result_stack, DIVINATION_POS, Tag::IntArray(pos.to_vec()));
+            set_stack_component(
+                &mut result_stack,
+                DIVINATION_POS,
+                Tag::IntArray(pos.to_vec()),
+            );
         }
         set_stack_component(
             &mut result_stack,
@@ -1294,7 +1332,12 @@ fn wand_colored(text: Text, color: &str) -> Text {
 }
 
 /// The overlay line a wand mode shows for what it just did (`MercurialWandItemMode.onItemUseFirst`).
-fn wand_message(host_ref: &mut dyn ServerHost, player_id: u128, suffix: &str, arguments: Vec<Text>) {
+fn wand_message(
+    host_ref: &mut dyn ServerHost,
+    player_id: u128,
+    suffix: &str,
+    arguments: Vec<Text>,
+) {
     if let Some(player) = host_ref.player(player_id) {
         let key = format!("item.mode.theurgy.mercurial_wand.{suffix}");
         let _ = player.action_bar(host_ref, Text::translate(key, arguments));
@@ -1316,13 +1359,20 @@ pub fn wand_side_mode_text(ordinal: i32) -> Text {
 /// The side mode a capacitor face has before the wand ever touched it: output on top and
 /// bottom, input on the sides.
 pub fn default_side_mode(direction: &str) -> i32 {
-    if matches!(direction, "UP" | "DOWN") { 2 } else { 1 }
+    if matches!(direction, "UP" | "DOWN") {
+        2
+    } else {
+        1
+    }
 }
 
 /// `SelectFrequencyMode.changeFrequency` and its overlay line: the wand in the main hand, when
 /// it is in the select-frequency mode, moves its frequency by `delta`.
 pub fn change_wand_frequency(host_ref: &mut dyn ServerHost, player_id: u128, delta: i32) -> bool {
-    let place = ItemPlace::PlayerHand { player: player_id, hand: Hand::Main };
+    let place = ItemPlace::PlayerHand {
+        player: player_id,
+        hand: Hand::Main,
+    };
     let Some(held) = place.stack(host_ref) else {
         return false;
     };
@@ -1330,7 +1380,13 @@ pub fn change_wand_frequency(host_ref: &mut dyn ServerHost, player_id: u128, del
         return false;
     }
     let frequency = component_i32(&*host_ref, &held, SELECTED_FREQUENCY).unwrap_or(0) + delta;
-    set_held_component(host_ref, player_id, Hand::Main, SELECTED_FREQUENCY, Tag::Int(frequency));
+    set_held_component(
+        host_ref,
+        player_id,
+        Hand::Main,
+        SELECTED_FREQUENCY,
+        Tag::Int(frequency),
+    );
     let shown = wand_colored(Text::literal(frequency.to_string()), "green");
     wand_message(host_ref, player_id, "select_frequency", vec![shown]);
     true
@@ -1384,7 +1440,12 @@ fn wand_use_on(
                 let _ = be.merge_data(host_ref, nbt);
                 host_ref.block_entity_sync(pos);
                 let shown = wand_colored(wand_direction_text(next), "green");
-                wand_message(host_ref, player_id, "rotate_selected_direction.success", vec![shown]);
+                wand_message(
+                    host_ref,
+                    player_id,
+                    "rotate_selected_direction.success",
+                    vec![shown],
+                );
             }
             true
         }
@@ -1395,8 +1456,15 @@ fn wand_use_on(
                 nbt.insert("enabled".into(), Tag::Byte(i8::from(!current)));
                 let _ = be.merge_data(host_ref, nbt);
                 host_ref.block_entity_sync(pos);
-                let (word, color) = if current { ("disabled", "red") } else { ("enabled", "green") };
-                let state = Text::translate(format!("item.mode.theurgy.mercurial_wand.{word}"), Vec::new());
+                let (word, color) = if current {
+                    ("disabled", "red")
+                } else {
+                    ("enabled", "green")
+                };
+                let state = Text::translate(
+                    format!("item.mode.theurgy.mercurial_wand.{word}"),
+                    Vec::new(),
+                );
                 wand_message(
                     host_ref,
                     player_id,
@@ -1408,7 +1476,13 @@ fn wand_use_on(
         }
         2 => {
             let frequency = component_i32(&*host_ref, stack, SELECTED_FREQUENCY).unwrap_or(0) + 1;
-            set_held_component(host_ref, player_id, hand, SELECTED_FREQUENCY, Tag::Int(frequency));
+            set_held_component(
+                host_ref,
+                player_id,
+                hand,
+                SELECTED_FREQUENCY,
+                Tag::Int(frequency),
+            );
             let shown = wand_colored(Text::literal(frequency.to_string()), "green");
             wand_message(host_ref, player_id, "select_frequency", vec![shown]);
             true
@@ -1421,7 +1495,12 @@ fn wand_use_on(
                 let _ = be.merge_data(host_ref, nbt);
                 host_ref.block_entity_sync(pos);
                 let shown = wand_colored(Text::literal(frequency.to_string()), "green");
-                wand_message(host_ref, player_id, "set_selected_frequency.success", vec![shown]);
+                wand_message(
+                    host_ref,
+                    player_id,
+                    "set_selected_frequency.success",
+                    vec![shown],
+                );
             }
             true
         }
@@ -1447,7 +1526,10 @@ fn wand_use_on(
                     host_ref,
                     player_id,
                     "cycle_capacitor_side.success",
-                    vec![wand_colored(side, "aqua"), wand_colored(wand_side_mode_text(next), "green")],
+                    vec![
+                        wand_colored(side, "aqua"),
+                        wand_colored(wand_side_mode_text(next), "green"),
+                    ],
                 );
             }
             true
@@ -1574,7 +1656,8 @@ pub fn right_click_block_direct(
     if item_id == MERCURIAL_WAND && wand_use_on(host_ref, stack, player, hand, level, pos, face) {
         return true;
     }
-    if item_id == WIRE_ITEM && logistics::wire_use_on(host_ref, player, hand, level, dim, stack, pos)
+    if item_id == WIRE_ITEM
+        && logistics::wire_use_on(host_ref, player, hand, level, dim, stack, pos)
     {
         return true;
     }
@@ -1731,7 +1814,11 @@ fn tooltip_data(host_ref: &dyn ClientHost, item_id: &str, item_key: ItemKey) -> 
         ["abundant", "common", "rare", "precious"]
             .into_iter()
             .find(|tier| {
-                host::in_item_tag(host_ref, item_key, &format!("theurgy:alchemical_sulfurs/{tier}"))
+                host::in_item_tag(
+                    host_ref,
+                    item_key,
+                    &format!("theurgy:alchemical_sulfurs/{tier}"),
+                )
             })
     }
     .unwrap_or("abundant");
@@ -1761,7 +1848,11 @@ fn tooltip_data(host_ref: &dyn ClientHost, item_id: &str, item_key: ItemKey) -> 
         ]
         .into_iter()
         .find(|kind| {
-            host::in_item_tag(host_ref, item_key, &format!("theurgy:alchemical_sulfurs/{kind}"))
+            host::in_item_tag(
+                host_ref,
+                item_key,
+                &format!("theurgy:alchemical_sulfurs/{kind}"),
+            )
         })
         .unwrap_or("misc");
         out.push(wrap_in_square_brackets(
@@ -1888,11 +1979,7 @@ impl ItemPart for TheurgyItemPart {
         client::item_decorations(host, event);
     }
 
-    fn on_block_placed_by(
-        &self,
-        host: &mut dyn ServerHost,
-        event: &mut OnBlockPlacedByEvent<'_>,
-    ) {
+    fn on_block_placed_by(&self, host: &mut dyn ServerHost, event: &mut OnBlockPlacedByEvent<'_>) {
         on_block_placed_by(host, event);
     }
 
@@ -2058,7 +2145,8 @@ impl ItemPart for TheurgyItemPart {
             return Some(InteractionResult::Success);
         }
         if item_id.contains("divination_rod")
-            && let Some(res) = attune_rod(host_ref, event.stack, event.player, event.hand, event.pos)
+            && let Some(res) =
+                attune_rod(host_ref, event.stack, event.player, event.hand, event.pos)
         {
             return Some(res);
         }
@@ -2085,11 +2173,17 @@ impl ItemPart for TheurgyItemPart {
 pub fn carried_components(nbt: &Compound) -> Vec<(&'static str, Tag)> {
     let mut out = Vec::new();
     if let Some(Tag::Compound(handler)) = nbt.get(&"mercuryFluxHandler".into()) {
-        out.push(("theurgy:mercury_flux_storage", Tag::Int(host::int(handler, "energy", 0))));
+        out.push((
+            "theurgy:mercury_flux_storage",
+            Tag::Int(host::int(handler, "energy", 0)),
+        ));
     }
     for (key, component) in [
         ("mercuryFluxToConvert", "theurgy:mercury_flux_to_convert"),
-        ("currentMercuryFluxPerTick", "theurgy:current_mercury_flux_per_tick"),
+        (
+            "currentMercuryFluxPerTick",
+            "theurgy:current_mercury_flux_per_tick",
+        ),
     ] {
         if let Some(Tag::Int(value)) = nbt.get(&key.into()) {
             out.push((component, Tag::Int(*value)));
@@ -2257,19 +2351,26 @@ mod tests {
         // The middle column of a radius 4 scan runs the full height of the sphere.
         let side = 9;
         let middle = 4 * side + 4;
-        assert_eq!(scan_column(center, base, 4, (-64, 319), middle), Some((0, 0, 60, 67)));
+        assert_eq!(
+            scan_column(center, base, 4, (-64, 319), middle),
+            Some((0, 0, 60, 67))
+        );
         // A corner column of the square lies outside the sphere, and so does anything past it.
         assert_eq!(scan_column(center, base, 4, (-64, 319), 0), None);
         assert_eq!(scan_column(center, base, 4, (-64, 319), side * side), None);
         // The level's height cuts the column; a sphere wholly above the level has none.
-        assert_eq!(scan_column(center, base, 4, (62, 65), middle), Some((0, 0, 62, 65)));
+        assert_eq!(
+            scan_column(center, base, 4, (62, 65), middle),
+            Some((0, 0, 62, 65))
+        );
         assert_eq!(scan_column(center, base, 4, (-64, 50), middle), None);
 
         // Every block whose centre is within the radius is read exactly once, and no other.
         let radius = 6;
         let mut read = std::collections::HashSet::new();
         for index in 0..(2 * radius as u32 + 1).pow(2) {
-            if let Some((x, z, first, last)) = scan_column(center, base, radius, (-64, 319), index) {
+            if let Some((x, z, first, last)) = scan_column(center, base, radius, (-64, 319), index)
+            {
                 for y in first..=last {
                     assert!(read.insert([x, y, z]));
                 }
@@ -2281,7 +2382,11 @@ mod tests {
                     let d2 = (f64::from(x) + 0.5 - center[0]).powi(2)
                         + (f64::from(y) + 0.5 - center[1]).powi(2)
                         + (f64::from(z) + 0.5 - center[2]).powi(2);
-                    assert_eq!(read.contains(&[x, y, z]), d2 <= f64::from(radius * radius), "{x} {y} {z}");
+                    assert_eq!(
+                        read.contains(&[x, y, z]),
+                        d2 <= f64::from(radius * radius),
+                        "{x} {y} {z}"
+                    );
                 }
             }
         }
@@ -2383,7 +2488,12 @@ mod tests {
         assert!(carried.contains(&("theurgy:logistics_nexus_id", Tag::String("pair".into()))));
         assert_eq!(
             uuid_tag("3c07ab98-ee96-481c-a250-3cab1f69b0b7"),
-            Some(Tag::IntArray(vec![1007135640, -292141028, -1571799893, 527020215]))
+            Some(Tag::IntArray(vec![
+                1007135640,
+                -292141028,
+                -1571799893,
+                527020215
+            ]))
         );
         assert_eq!(uuid_tag("pair"), None);
         assert_eq!(carried.len(), 3);
@@ -2396,7 +2506,11 @@ mod tests {
             let xp = ore_experience(roll);
             assert!((2..=5).contains(&xp), "{roll}: {xp}");
         }
-        assert!((0..256).map(|i| ore_experience_for([i, 64, -i])).all(|xp| (2..=5).contains(&xp)));
+        assert!(
+            (0..256)
+                .map(|i| ore_experience_for([i, 64, -i]))
+                .all(|xp| (2..=5).contains(&xp))
+        );
     }
 
     /// Every sulfur-attuned rod names a sulfur item the mod declares: an item model and a
@@ -2406,7 +2520,11 @@ mod tests {
         let mut checked = 0;
         for entry in std::fs::read_dir("data/theurgy/recipe/crafting/shaped").expect("recipes") {
             let path = entry.expect("entry").path();
-            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_owned();
+            let name = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or_default()
+                .to_owned();
             if !name.starts_with("sulfur_attuned_") {
                 continue;
             }

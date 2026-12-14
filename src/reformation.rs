@@ -191,11 +191,10 @@ pub fn tick(
         if !complete {
             continue;
         }
-        let Some(mut result_stack) = cached
-            .result
-            .clone()
-            .or_else(|| json.get("result").and_then(|r| recipes::parse_result(&*host_ref, r)))
-        else {
+        let Some(mut result_stack) = cached.result.clone().or_else(|| {
+            json.get("result")
+                .and_then(|r| recipes::parse_result(&*host_ref, r))
+        }) else {
             continue;
         };
         // ReformationRecipe.assemble copies target components to the result.

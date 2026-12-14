@@ -65,8 +65,7 @@ impl ListFilter {
             return true;
         }
         let matched = self.entries.iter().any(|entry| {
-            entry.item() == stack.item()
-                && (!self.respect || entry.is_stackable_with(stack))
+            entry.item() == stack.item() && (!self.respect || entry.is_stackable_with(stack))
         });
         if self.deny { !matched } else { matched }
     }
@@ -214,19 +213,29 @@ impl AttributeFilter {
                 continue;
             };
             let parsed = match kind.as_str() {
-                "codedefinedgui:in_tag" => payload_str(payload, "id")
-                    .map(|tag| AttributeRule::InTag { tag, inverted }),
+                "codedefinedgui:in_tag" => {
+                    payload_str(payload, "id").map(|tag| AttributeRule::InTag { tag, inverted })
+                }
                 "codedefinedgui:standard" => payload_str(payload, "value")
                     .and_then(|v| StandardKind::parse(&v))
                     .map(|kind| AttributeRule::Standard { kind, inverted }),
-                "codedefinedgui:added_by" => payload_str(payload, "id")
-                    .map(|namespace| AttributeRule::AddedBy { namespace, inverted }),
-                "codedefinedgui:has_enchantment" | "codedefinedgui:enchantment" => payload_str(payload, "id")
-                    .map(|id| AttributeRule::Enchantment { id, inverted }),
-                "codedefinedgui:has_fluid" | "codedefinedgui:fluid_contents" => payload_str(payload, "id")
-                    .map(|id| AttributeRule::FluidContents { id, inverted }),
-                "codedefinedgui:has_name" | "codedefinedgui:item_name" => payload_str(payload, "value")
-                    .map(|value| AttributeRule::ItemName { value, inverted }),
+                "codedefinedgui:added_by" => {
+                    payload_str(payload, "id").map(|namespace| AttributeRule::AddedBy {
+                        namespace,
+                        inverted,
+                    })
+                }
+                "codedefinedgui:has_enchantment" | "codedefinedgui:enchantment" => {
+                    payload_str(payload, "id").map(|id| AttributeRule::Enchantment { id, inverted })
+                }
+                "codedefinedgui:has_fluid" | "codedefinedgui:fluid_contents" => {
+                    payload_str(payload, "id")
+                        .map(|id| AttributeRule::FluidContents { id, inverted })
+                }
+                "codedefinedgui:has_name" | "codedefinedgui:item_name" => {
+                    payload_str(payload, "value")
+                        .map(|value| AttributeRule::ItemName { value, inverted })
+                }
                 _ => None,
             };
             out.rules.push(parsed.unwrap_or(AttributeRule::Unknown));
@@ -356,11 +365,9 @@ pub fn eval_standard(host_ref: &dyn Host, kind: &StandardKind, stack: &ItemStack
             items::component_tag(host_ref, stack, "minecraft:enchantments"),
             Some(Tag::Compound(levels)) if !levels.is_empty()
         ),
-        StandardKind::Renamed => {
-            stack
-                .components()
-                .is_some_and(|c| c.as_nbt().contains_key(&"minecraft:custom_name".into()))
-        }
+        StandardKind::Renamed => stack
+            .components()
+            .is_some_and(|c| c.as_nbt().contains_key(&"minecraft:custom_name".into())),
         StandardKind::Damaged => stack.damage() > 0,
         StandardKind::BadlyDamaged => host_ref
             .max_damage(key)
@@ -616,7 +623,9 @@ pub fn ghost_source(value: &Value) -> Option<GhostSource> {
     if let Some(slot) = index("keep") {
         return Some(GhostSource::Kept(usize::try_from(slot).ok()?));
     }
-    index("inv").and_then(|slot| u32::try_from(slot).ok()).map(GhostSource::Inventory)
+    index("inv")
+        .and_then(|slot| u32::try_from(slot).ok())
+        .map(GhostSource::Inventory)
 }
 
 fn ghost_template(
@@ -627,15 +636,23 @@ fn ghost_template(
 ) -> Option<Option<Tag>> {
     match source {
         GhostSource::Empty => Some(None),
-        GhostSource::Kept(slot) => {
-            Some(stored.iter().find(|(at, _)| *at == slot).map(|(_, item)| item.clone()))
-        }
+        GhostSource::Kept(slot) => Some(
+            stored
+                .iter()
+                .find(|(at, _)| *at == slot)
+                .map(|(_, item)| item.clone()),
+        ),
         GhostSource::Inventory(slot) => {
             let inventory = host_ref.player(player_id)?.inventory_slots(host_ref)?;
             let mut stack = inventory.into_iter().find(|(at, _)| *at == slot)?.1;
             // A filter is never listed in a filter: upstream locks the slot the open filter is in.
             let id = stack.item().id(host_ref);
-            if stack.count() == 0 || matches!(id.as_str(), "theurgy:list_filter" | "theurgy:attribute_filter") {
+            if stack.count() == 0
+                || matches!(
+                    id.as_str(),
+                    "theurgy:list_filter" | "theurgy:attribute_filter"
+                )
+            {
                 return None;
             }
             let _ = stack.set_count(1);
@@ -652,11 +669,17 @@ fn commit_list(
     filter: &mut ItemStack,
     draft: &Value,
 ) -> bool {
-    let Some(mode) = draft.get("mode").and_then(Value::as_str).filter(|m| matches!(*m, "allow" | "deny"))
+    let Some(mode) = draft
+        .get("mode")
+        .and_then(Value::as_str)
+        .filter(|m| matches!(*m, "allow" | "deny"))
     else {
         return false;
     };
-    let Some(slots) = draft.get("slots").and_then(Value::as_array).filter(|s| s.len() <= LIST_SLOTS)
+    let Some(slots) = draft
+        .get("slots")
+        .and_then(Value::as_array)
+        .filter(|s| s.len() <= LIST_SLOTS)
     else {
         return false;
     };
@@ -674,8 +697,14 @@ fn commit_list(
     }
     let mut cfg = compound(items::component_tag(host_ref, filter, LIST_CONFIG));
     cfg.insert("mode".into(), Tag::String(mode.into()));
-    let respect = draft.get("respect").and_then(Value::as_bool).unwrap_or(false);
-    cfg.insert("respect_data_components".into(), Tag::Byte(i8::from(respect)));
+    let respect = draft
+        .get("respect")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    cfg.insert(
+        "respect_data_components".into(),
+        Tag::Byte(i8::from(respect)),
+    );
     items::set_stack_component(filter, LIST_CONFIG, Tag::Compound(cfg));
     items::set_stack_component(filter, LIST_CONTENTS, Tag::List(contents));
     true
@@ -689,8 +718,14 @@ pub fn draft_rule(stored: &[Tag], value: &Value) -> Option<Tag> {
     }
     let type_id = value.get("type").and_then(Value::as_str)?;
     let (type_id, key) = RULE_TYPES.iter().find(|(id, _)| *id == type_id)?;
-    let text = value.get("value").and_then(Value::as_str).filter(|v| !v.is_empty() && v.len() <= 256)?;
-    let inverted = value.get("inverted").and_then(Value::as_bool).unwrap_or(false);
+    let text = value
+        .get("value")
+        .and_then(Value::as_str)
+        .filter(|v| !v.is_empty() && v.len() <= 256)?;
+    let inverted = value
+        .get("inverted")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     Some(rule_tag(type_id, key, text, inverted))
 }
 
@@ -709,7 +744,10 @@ fn commit_attribute(
     else {
         return false;
     };
-    let Some(drafts) = draft.get("rules").and_then(Value::as_array).filter(|r| r.len() <= MAX_RULES)
+    let Some(drafts) = draft
+        .get("rules")
+        .and_then(Value::as_array)
+        .filter(|r| r.len() <= MAX_RULES)
     else {
         return false;
     };
@@ -731,7 +769,10 @@ fn commit_attribute(
     cfg.insert("mode".into(), Tag::String(mode.into()));
     cfg.insert("rules".into(), Tag::List(rules));
     items::set_stack_component(filter, ATTRIBUTE_CONFIG, Tag::Compound(cfg));
-    let reference = reference.map(|item| slot_entry(0, item)).into_iter().collect();
+    let reference = reference
+        .map(|item| slot_entry(0, item))
+        .into_iter()
+        .collect();
     items::set_stack_component(filter, ATTRIBUTE_REFERENCE, Tag::List(reference));
     true
 }
@@ -1043,8 +1084,14 @@ mod tests {
     #[test]
     fn a_draft_names_where_each_ghost_comes_from() {
         assert_eq!(ghost_source(&Value::Null), Some(GhostSource::Empty));
-        assert_eq!(ghost_source(&json!({"keep": 3})), Some(GhostSource::Kept(3)));
-        assert_eq!(ghost_source(&json!({"inv": 17})), Some(GhostSource::Inventory(17)));
+        assert_eq!(
+            ghost_source(&json!({"keep": 3})),
+            Some(GhostSource::Kept(3))
+        );
+        assert_eq!(
+            ghost_source(&json!({"inv": 17})),
+            Some(GhostSource::Inventory(17))
+        );
         // A stack is never taken from the client: only a place the server can look at.
         assert_eq!(ghost_source(&json!({"id": "minecraft:diamond"})), None);
         assert_eq!(ghost_source(&json!({"inv": -1})), None);
@@ -1052,24 +1099,57 @@ mod tests {
 
     #[test]
     fn a_draft_rule_is_kept_or_built_from_a_known_type() {
-        let stored = vec![rule_tag("codedefinedgui:standard", "value", "renamed", true)];
-        assert_eq!(draft_rule(&stored, &json!({"keep": 0})), Some(stored[0].clone()));
+        let stored = vec![rule_tag(
+            "codedefinedgui:standard",
+            "value",
+            "renamed",
+            true,
+        )];
+        assert_eq!(
+            draft_rule(&stored, &json!({"keep": 0})),
+            Some(stored[0].clone())
+        );
         assert_eq!(draft_rule(&stored, &json!({"keep": 1})), None);
         let built = draft_rule(
             &stored,
             &json!({"type": "codedefinedgui:in_tag", "value": "c:ingots", "inverted": true}),
         )
         .expect("rule");
-        assert_eq!(built, rule_tag("codedefinedgui:in_tag", "id", "c:ingots", true));
-        assert_eq!(draft_rule(&stored, &json!({"type": "codedefinedgui:bogus", "value": "x"})), None);
-        assert_eq!(draft_rule(&stored, &json!({"type": "codedefinedgui:in_tag", "value": ""})), None);
+        assert_eq!(
+            built,
+            rule_tag("codedefinedgui:in_tag", "id", "c:ingots", true)
+        );
+        assert_eq!(
+            draft_rule(
+                &stored,
+                &json!({"type": "codedefinedgui:bogus", "value": "x"})
+            ),
+            None
+        );
+        assert_eq!(
+            draft_rule(
+                &stored,
+                &json!({"type": "codedefinedgui:in_tag", "value": ""})
+            ),
+            None
+        );
 
         // Every type the screen can add parses back into a rule the filter can evaluate.
         for (type_id, key) in RULE_TYPES {
-            let value = if type_id == "codedefinedgui:standard" { "renamed" } else { "minecraft:thing" };
+            let value = if type_id == "codedefinedgui:standard" {
+                "renamed"
+            } else {
+                "minecraft:thing"
+            };
             let mut cfg = Compound::new();
-            cfg.insert("rules".into(), Tag::List(vec![rule_tag(type_id, key, value, false)]));
-            assert!(AttributeFilter::from_config_nbt(Some(&cfg)).is_valid(), "{type_id}");
+            cfg.insert(
+                "rules".into(),
+                Tag::List(vec![rule_tag(type_id, key, value, false)]),
+            );
+            assert!(
+                AttributeFilter::from_config_nbt(Some(&cfg)).is_valid(),
+                "{type_id}"
+            );
         }
     }
 

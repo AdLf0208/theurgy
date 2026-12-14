@@ -19,8 +19,9 @@ pub fn tag_json(tag: &Tag) -> Value {
         Tag::Long(v) => serde_json::json!(*v),
         Tag::Float(bits) => serde_json::Number::from_f64(f64::from(f32::from_bits(*bits)))
             .map_or(Value::Null, Value::Number),
-        Tag::Double(bits) => serde_json::Number::from_f64(f64::from_bits(*bits))
-            .map_or(Value::Null, Value::Number),
+        Tag::Double(bits) => {
+            serde_json::Number::from_f64(f64::from_bits(*bits)).map_or(Value::Null, Value::Number)
+        }
         Tag::ByteArray(v) => serde_json::json!(v),
         Tag::String(v) => serde_json::json!(v.to_string_lossy()),
         Tag::List(v) => Value::Array(v.iter().map(tag_json).collect()),
@@ -146,18 +147,17 @@ pub fn run(host_ref: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>) ->
         .dimension
         .id(&*host_ref)
         .unwrap_or_else(|| host_ref.dimension().to_owned());
-    let level = host_ref.level(&dim).or_else(|| host::level_in_place(host_ref));
+    let level = host_ref
+        .level(&dim)
+        .or_else(|| host::level_in_place(host_ref));
     let Some(level) = level else {
         feedback(host_ref, r#"{"error":"no level"}"#.to_owned());
         return Flow::Cancel;
     };
-    let pos = event
-        .command
-        .argument("pos")
-        .and_then(|v| match v {
-            CommandArgumentValue::BlockPos(p) => Some(*p),
-            _ => None,
-        });
+    let pos = event.command.argument("pos").and_then(|v| match v {
+        CommandArgumentValue::BlockPos(p) => Some(*p),
+        _ => None,
+    });
     let Some(pos) = pos else {
         feedback(host_ref, r#"{"error":"missing pos"}"#.to_owned());
         return Flow::Cancel;
@@ -257,10 +257,7 @@ pub fn run(host_ref: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>) ->
         }
         "theurgy_proxy_read" => {
             let result = logistics::proxy_read_fluid(host_ref, level, &dim, pos);
-            feedback(
-                host_ref,
-                serde_json::json!({"fluid": result}).to_string(),
-            );
+            feedback(host_ref, serde_json::json!({"fluid": result}).to_string());
             Flow::Cancel
         }
         "theurgy_proxy_drain" => {

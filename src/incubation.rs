@@ -227,8 +227,7 @@ fn output_can_fit(existing: Option<&ItemStack>, result: &ItemStack, max_stack: u
         None => result.count() <= max_stack,
         Some(old) if old.count() == 0 => result.count() <= max_stack,
         Some(old) => {
-            old.is_stackable_with(result)
-                && old.count().saturating_add(result.count()) <= max_stack
+            old.is_stackable_with(result) && old.count().saturating_add(result.count()) <= max_stack
         }
     }
 }
@@ -298,12 +297,7 @@ fn perform_craft(
 /// `entity.data[9]` so external vessel edits (including `/data merge` or player
 /// swaps) trigger `input_changed` just like Java's `onContentsChanged`, while
 /// `0` means uninitialized after chunk/world load (never resets saved progress).
-fn vessel_signature(
-    host_ref: &dyn Host,
-    m: &ItemStack,
-    sa: &ItemStack,
-    su: &ItemStack,
-) -> i32 {
+fn vessel_signature(host_ref: &dyn Host, m: &ItemStack, sa: &ItemStack, su: &ItemStack) -> i32 {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for stack in [m, sa, su] {
         for b in stack.item().id(host_ref).as_bytes() {
@@ -402,7 +396,11 @@ fn tick_incubator(
     let result = recipe_result(&*host_ref, &shape.result);
     let can_craft = result.as_ref().is_some_and(|out| {
         let max_stack = host::item_max_stack(&*host_ref, out).min(MAX_STACK);
-        output_can_fit(entity.items.first().and_then(Option::as_ref), out, max_stack)
+        output_can_fit(
+            entity.items.first().and_then(Option::as_ref),
+            out,
+            max_stack,
+        )
     });
 
     let time = shape.time.max(0);
@@ -444,11 +442,7 @@ fn tick_incubator(
 
 /// Pure fit check used by unit tests without needing a live `ItemKey` registry.
 #[cfg(test)]
-fn slot_fits(
-    existing: Option<(&str, u32)>,
-    incoming: (&str, u32),
-    max_stack: u32,
-) -> bool {
+fn slot_fits(existing: Option<(&str, u32)>, incoming: (&str, u32), max_stack: u32) -> bool {
     if incoming.1 == 0 {
         return false;
     }
@@ -536,10 +530,26 @@ mod tests {
             30
         );
         assert!(slot_fits(None, ("theurgy:result", 1), 64));
-        assert!(!slot_fits(Some(("minecraft:stone", 64)), ("minecraft:stone", 1), 64));
-        assert!(!slot_fits(Some(("minecraft:stone", 1)), ("minecraft:dirt", 1), 64));
-        assert!(slot_fits(Some(("minecraft:stone", 63)), ("minecraft:stone", 1), 64));
-        assert!(slot_fits(Some(("minecraft:stone", 0)), ("minecraft:dirt", 1), 64));
+        assert!(!slot_fits(
+            Some(("minecraft:stone", 64)),
+            ("minecraft:stone", 1),
+            64
+        ));
+        assert!(!slot_fits(
+            Some(("minecraft:stone", 1)),
+            ("minecraft:dirt", 1),
+            64
+        ));
+        assert!(slot_fits(
+            Some(("minecraft:stone", 63)),
+            ("minecraft:stone", 1),
+            64
+        ));
+        assert!(slot_fits(
+            Some(("minecraft:stone", 0)),
+            ("minecraft:dirt", 1),
+            64
+        ));
     }
 
     #[test]

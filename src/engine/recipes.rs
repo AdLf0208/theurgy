@@ -24,7 +24,14 @@ pub struct Recipe<'a> {
 
 pub fn sized_ingredient(value: &Value) -> (&Value, u32) {
     if let Some(inner) = value.get("ingredient") {
-        (inner, value.get("count").and_then(Value::as_u64).unwrap_or(1).min(u64::from(u32::MAX)) as u32)
+        (
+            inner,
+            value
+                .get("count")
+                .and_then(Value::as_u64)
+                .unwrap_or(1)
+                .min(u64::from(u32::MAX)) as u32,
+        )
     } else {
         (value, 1)
     }
@@ -35,10 +42,18 @@ pub fn ingredient_parts<'a>(kind: &str, json: &'a Value) -> Vec<(&'a Value, u32)
         "theurgy:calcination"
         | "theurgy:distillation"
         | "theurgy:liquefaction"
-        | "theurgy:catalysation" => json.get("ingredient").map(sized_ingredient).into_iter().collect(),
+        | "theurgy:catalysation" => json
+            .get("ingredient")
+            .map(sized_ingredient)
+            .into_iter()
+            .collect(),
         "theurgy:fermentation" | "theurgy:digestion" => json
-            .get("ingredients").and_then(Value::as_array).into_iter().flatten()
-            .map(sized_ingredient).collect(),
+            .get("ingredients")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .map(sized_ingredient)
+            .collect(),
         _ => Vec::new(),
     }
 }
@@ -51,7 +66,10 @@ pub fn fluid_part<'a>(kind: &str, json: &'a Value) -> Option<(&'a str, i32)> {
     };
     let value = json.get(field)?;
     let id = value.get("ingredient")?.as_str()?;
-    Some((id, value.get("amount")?.as_i64()?.clamp(0, i64::from(i32::MAX)) as i32))
+    Some((
+        id,
+        value.get("amount")?.as_i64()?.clamp(0, i64::from(i32::MAX)) as i32,
+    ))
 }
 
 /// Finds a recipe from the current server table. Ingredient tags/components are
@@ -63,12 +81,19 @@ pub fn find_recipe<'a, F>(
     tank: Option<&Tank>,
     mut matches: F,
 ) -> Option<&'a Recipe<'a>>
-where F: FnMut(&Value, &Item) -> bool {
+where
+    F: FnMut(&Value, &Item) -> bool,
+{
     recipes.iter().find(|recipe| {
         let parts = ingredient_parts(kind, recipe.json);
-        if parts.is_empty() || parts.iter().any(|(ingredient, count)| {
-            !items.iter().flatten().any(|item| item.count >= *count && matches(ingredient, item))
-        }) {
+        if parts.is_empty()
+            || parts.iter().any(|(ingredient, count)| {
+                !items
+                    .iter()
+                    .flatten()
+                    .any(|item| item.count >= *count && matches(ingredient, item))
+            })
+        {
             return false;
         }
         if let Some((fluid, amount)) = fluid_part(kind, recipe.json) {
@@ -81,7 +106,11 @@ where F: FnMut(&Value, &Item) -> bool {
 pub fn can_fit(output: Option<&Item>, result: &Item) -> bool {
     match output {
         None => result.count <= result.max_stack,
-        Some(old) => old.id == result.id && u64::from(old.count) + u64::from(result.count) <= u64::from(old.max_stack.min(result.max_stack)),
+        Some(old) => {
+            old.id == result.id
+                && u64::from(old.count) + u64::from(result.count)
+                    <= u64::from(old.max_stack.min(result.max_stack))
+        }
     }
 }
 
@@ -90,27 +119,79 @@ mod tests {
     use super::*;
     use mod_api::serde_json::json;
     fn item(id: &str, count: u32) -> Item {
-        Item { id: id.into(), count, max_stack: 64 }
+        Item {
+            id: id.into(),
+            count,
+            max_stack: 64,
+        }
     }
     #[test]
     fn sized_count_is_required_not_just_item_type() {
         let json = json!({"ingredient":{"ingredient":"minecraft:beef","count":2}});
-        let recipes = [Recipe { id: "beef", json: &json, time: 100 }];
-        assert!(find_recipe("theurgy:distillation", &recipes,
-            &[Some(item("minecraft:beef", 1))], None, |_, _| true).is_none());
-        assert!(find_recipe("theurgy:distillation", &recipes,
-            &[Some(item("minecraft:beef", 2))], None, |_, _| true).is_some());
+        let recipes = [Recipe {
+            id: "beef",
+            json: &json,
+            time: 100,
+        }];
+        assert!(
+            find_recipe(
+                "theurgy:distillation",
+                &recipes,
+                &[Some(item("minecraft:beef", 1))],
+                None,
+                |_, _| true
+            )
+            .is_none()
+        );
+        assert!(
+            find_recipe(
+                "theurgy:distillation",
+                &recipes,
+                &[Some(item("minecraft:beef", 2))],
+                None,
+                |_, _| true
+            )
+            .is_some()
+        );
     }
     #[test]
     fn solvent_identity_and_amount_are_both_required() {
         let json = json!({"ingredient":"minecraft:oak_log",
             "solvent":{"ingredient":"theurgy:sal_ammoniac","amount":10}});
-        let recipes = [Recipe { id: "x", json: &json, time: 100 }];
+        let recipes = [Recipe {
+            id: "x",
+            json: &json,
+            time: 100,
+        }];
         let items = [Some(item("minecraft:oak_log", 1))];
-        assert!(find_recipe("theurgy:liquefaction", &recipes, &items,
-            Some(&Tank { fluid: Some("minecraft:water".into()), amount: 1000, capacity: 10000 }), |_, _| true).is_none());
-        assert!(find_recipe("theurgy:liquefaction", &recipes, &items,
-            Some(&Tank { fluid: Some("theurgy:sal_ammoniac".into()), amount: 9, capacity: 10000 }), |_, _| true).is_none());
+        assert!(
+            find_recipe(
+                "theurgy:liquefaction",
+                &recipes,
+                &items,
+                Some(&Tank {
+                    fluid: Some("minecraft:water".into()),
+                    amount: 1000,
+                    capacity: 10000
+                }),
+                |_, _| true
+            )
+            .is_none()
+        );
+        assert!(
+            find_recipe(
+                "theurgy:liquefaction",
+                &recipes,
+                &items,
+                Some(&Tank {
+                    fluid: Some("theurgy:sal_ammoniac".into()),
+                    amount: 9,
+                    capacity: 10000
+                }),
+                |_, _| true
+            )
+            .is_none()
+        );
     }
     #[test]
     fn catalysation_ingredient_is_a_plain_item_id() {
