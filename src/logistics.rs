@@ -10,6 +10,135 @@
 /// A block position in the logistics graph.
 pub type Pos = [i32; 3];
 
+/// A logistics node's six-way facing (`DirectionalBlock.FACING`): the face it
+/// was placed against, pointing away from the block it interacts with. The
+/// node targets the block behind its facing
+/// (`Logistics…BlockItem.updateCustomBlockEntityTag` records
+/// `pos.relative(FACING.getOpposite())`), and the wand's direction override
+/// replaces the direction its target is asked through (`getTargetContext`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Facing {
+    /// `facing=down`.
+    Down,
+    /// `facing=up`: upstream's `registerDefaultState`.
+    #[default]
+    Up,
+    /// `facing=north`.
+    North,
+    /// `facing=south`.
+    South,
+    /// `facing=west`.
+    West,
+    /// `facing=east`.
+    East,
+}
+
+impl Facing {
+    /// Every facing in vanilla's `Direction` declaration order.
+    pub const ALL: [Self; 6] = [
+        Self::Down,
+        Self::Up,
+        Self::North,
+        Self::South,
+        Self::West,
+        Self::East,
+    ];
+
+    /// The block-state property value.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Down => "down",
+            Self::Up => "up",
+            Self::North => "north",
+            Self::South => "south",
+            Self::West => "west",
+            Self::East => "east",
+        }
+    }
+
+    /// A property value back to a facing; anything else is `None`.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|facing| facing.as_str() == name)
+    }
+
+    /// `Direction.get3DDataValue` (the wand's stored override value).
+    #[must_use]
+    pub const fn data(self) -> i32 {
+        match self {
+            Self::Down => 0,
+            Self::Up => 1,
+            Self::North => 2,
+            Self::South => 3,
+            Self::West => 4,
+            Self::East => 5,
+        }
+    }
+
+    /// A stored 3D data value back to a facing; anything else is `None`.
+    #[must_use]
+    pub fn from_data(value: i32) -> Option<Self> {
+        Self::ALL.into_iter().find(|facing| facing.data() == value)
+    }
+
+    /// The opposite direction.
+    #[must_use]
+    pub const fn opposite(self) -> Self {
+        match self {
+            Self::Down => Self::Up,
+            Self::Up => Self::Down,
+            Self::North => Self::South,
+            Self::South => Self::North,
+            Self::West => Self::East,
+            Self::East => Self::West,
+        }
+    }
+
+    /// The step to the neighbour this facing points into
+    /// (`Direction.getUnitVec3i`).
+    #[must_use]
+    pub const fn offset(self) -> [i32; 3] {
+        match self {
+            Self::Down => [0, -1, 0],
+            Self::Up => [0, 1, 0],
+            Self::North => [0, 0, -1],
+            Self::South => [0, 0, 1],
+            Self::West => [-1, 0, 0],
+            Self::East => [1, 0, 0],
+        }
+    }
+}
+
+/// The neighbour `pos` targets: the block behind its facing, exactly where
+/// upstream's `BlockItem` records it at placement.
+#[must_use]
+pub fn target_of(pos: Pos, facing: Facing) -> Pos {
+    let step = facing.opposite().offset();
+    [pos[0] + step[0], pos[1] + step[1], pos[2] + step[2]]
+}
+
+/// The direction a target is asked through (`LeafNodeBehaviour.getTargetContext`):
+/// the wand's override when one is set, else the node's own facing.
+#[must_use]
+pub fn target_context(facing: Facing, direction_override: Option<i32>) -> Facing {
+    direction_override
+        .and_then(Facing::from_data)
+        .unwrap_or(facing)
+}
+
+/// `DirectionalBlock.getStateForPlacement`: the clicked face becomes the
+/// facing, flipped when the block behind it is the same block already facing
+/// that way (so two nodes placed back to back point away from each other).
+/// `behind` is `(same block, its facing)` when a facing block stands there.
+#[must_use]
+pub fn placement_facing(clicked: Facing, behind: Option<(bool, Facing)>) -> Facing {
+    match behind {
+        Some((true, facing)) if facing == clicked => clicked.opposite(),
+        _ => clicked,
+    }
+}
+
 /// The copper wire's maximum Manhattan range (`new WireItem(..., 32)`).
 pub const WIRE_MAX_RANGE: i32 = 32;
 /// The extractors' slow tick (`EXTRACTION_EVERY_N_TICKS`): one second.
@@ -328,6 +457,93 @@ mod tests {
         assert_eq!(item_extraction(None, 64, true, true, true), 0);
     }
 
+    /// Wand mode cycling wraps through all four upstream modes in enum
+    /// order (MercurialWandItemMode.Type), both directions.
+    #[test]
+    fn wand_mode_shift_wraps() {
+        use crate::wand::WandMode;
+        assert_eq!(WandMode::CycleDirection.shift(1), WandMode::SwitchEnabled);
+        assert_eq!(WandMode::SwitchEnabled.shift(1), WandMode::SelectFrequency);
+        assert_eq!(WandMode::SelectFrequency.shift(1), WandMode::SetFrequency);
+        assert_eq!(WandMode::SetFrequency.shift(1), WandMode::CycleDirection);
+        assert_eq!(WandMode::CycleDirection.shift(-1), WandMode::SetFrequency);
+        assert_eq!(WandMode::CycleDirection.shift(0), WandMode::CycleDirection);
+        assert_eq!(WandMode::CycleDirection.as_str(), "cycle_direction");
+        assert_eq!(WandMode::SetFrequency.as_str(), "set_selected_frequency");
+    }
+
+    /// Selected frequency is unbounded upstream (changeFrequency adds
+    /// the delta with no clamp): 0 - 1 = -1, and back.
+    #[test]
+    fn wand_selected_frequency_is_unbounded() {
+        use crate::wand::WandState;
+        let mut wand = WandState::default();
+        assert_eq!(wand.selected_frequency, 0);
+        wand.select_frequency(1);
+        wand.select_frequency(1);
+        assert_eq!(wand.selected_frequency, 2);
+        wand.select_frequency(-1);
+        wand.select_frequency(-1);
+        wand.select_frequency(-1);
+        assert_eq!(wand.selected_frequency, -1);
+        assert_eq!(
+            wand.summary(),
+            "mode cycle_direction, selected_frequency -1"
+        );
+    }
+
+    /// Leaf defaults upstream: frequency 0, enabled true, no direction
+    /// override; toggles and setters mutate exactly their own field.
+    #[test]
+    fn leaf_config_defaults_and_mutations() {
+        use crate::wand::LeafConfig;
+        let mut config = LeafConfig::default();
+        assert_eq!(config.frequency, 0);
+        assert!(config.enabled);
+        assert_eq!(config.direction_override, None);
+        config.toggle_enabled();
+        assert!(!config.enabled);
+        config.toggle_enabled();
+        assert!(config.enabled);
+        config.set_frequency(7);
+        assert_eq!(config.frequency, 7);
+        assert!(config.enabled, "frequency setter leaves enabled alone");
+    }
+
+    /// The upstream direction tables verbatim (3D data values
+    /// DOWN=0 UP=1 NORTH=2 SOUTH=3 WEST=4 EAST=5): next cycles
+    /// UP->NORTH->WEST->SOUTH->EAST->DOWN->UP; previous is the jar's
+    /// own (non-inverse) table. A cycle from no override starts at the
+    /// node's facing (`getTargetContext`).
+    #[test]
+    fn wand_direction_tables() {
+        use crate::wand::{
+            DIR_EAST, DIR_NORTH, DIR_UP, DIR_WEST, cycle_override, direction_name, next_direction,
+            previous_direction,
+        };
+        assert_eq!(direction_name(1), "up");
+        assert_eq!(next_direction(1), 2);
+        assert_eq!(next_direction(2), 4);
+        assert_eq!(next_direction(3), 5);
+        assert_eq!(next_direction(4), 3);
+        assert_eq!(next_direction(5), 0);
+        assert_eq!(next_direction(0), 1);
+        assert_eq!(previous_direction(1), 0);
+        assert_eq!(previous_direction(2), 1);
+        assert_eq!(previous_direction(3), 0);
+        assert_eq!(previous_direction(4), 2);
+        assert_eq!(previous_direction(5), 3);
+        assert_eq!(previous_direction(0), 2);
+        assert_eq!(cycle_override(None, DIR_UP), DIR_NORTH);
+        assert_eq!(cycle_override(None, DIR_NORTH), DIR_WEST);
+        assert_eq!(
+            cycle_override(Some(1), DIR_EAST),
+            2,
+            "a stored override ignores the facing"
+        );
+        assert_eq!(cycle_override(Some(0), DIR_EAST), 1);
+    }
+
     /// Extraction slow ticks land every 20 game ticks.
     #[test]
     fn extraction_lands_every_twenty_ticks() {
@@ -339,5 +555,73 @@ mod tests {
         assert_eq!(FLUID_MAX_EXTRACTION_MB, 5000);
         assert_eq!(ITEM_MAX_EXTRACTION, 64);
         assert_eq!(DEFAULT_FREQUENCY, 0);
+    }
+
+    /// A node targets the block behind its facing, whatever the axis.
+    #[test]
+    fn a_node_targets_the_block_behind_its_facing() {
+        assert_eq!(target_of([0, 0, 0], Facing::North), [0, 0, 1]);
+        assert_eq!(target_of([0, 0, 0], Facing::South), [0, 0, -1]);
+        assert_eq!(target_of([5, 6, 7], Facing::East), [4, 6, 7]);
+        assert_eq!(target_of([5, 6, 7], Facing::West), [6, 6, 7]);
+        assert_eq!(target_of([5, 6, 7], Facing::Up), [5, 5, 7]);
+        assert_eq!(target_of([5, 6, 7], Facing::Down), [5, 7, 7]);
+    }
+
+    /// Facing names and data values are vanilla's, round-tripping, and the
+    /// data values agree with the wand's `Direction` constants.
+    #[test]
+    fn facing_names_and_data_values_round_trip() {
+        for facing in Facing::ALL {
+            assert_eq!(Facing::from_name(facing.as_str()), Some(facing));
+            assert_eq!(Facing::from_data(facing.data()), Some(facing));
+        }
+        assert_eq!(Facing::default(), Facing::Up, "upstream's default state");
+        assert_eq!(Facing::from_name("sideways"), None);
+        assert_eq!(Facing::from_data(6), None);
+        use crate::wand::{DIR_DOWN, DIR_EAST, DIR_NORTH, DIR_SOUTH, DIR_UP, DIR_WEST};
+        assert_eq!(
+            [
+                Facing::Down.data(),
+                Facing::Up.data(),
+                Facing::North.data(),
+                Facing::South.data(),
+                Facing::West.data(),
+                Facing::East.data()
+            ],
+            [DIR_DOWN, DIR_UP, DIR_NORTH, DIR_SOUTH, DIR_WEST, DIR_EAST],
+            "Direction.get3DDataValue order"
+        );
+    }
+
+    /// The wand override replaces the direction a target is asked through,
+    /// never the target itself; an unknown stored value falls back to facing.
+    #[test]
+    fn the_target_context_is_the_override_or_the_facing() {
+        assert_eq!(target_context(Facing::North, None), Facing::North);
+        assert_eq!(
+            target_context(Facing::North, Some(Facing::Up.data())),
+            Facing::Up
+        );
+        assert_eq!(target_context(Facing::North, Some(99)), Facing::North);
+    }
+
+    /// Upstream's placement rule, including the same-block flip.
+    #[test]
+    fn stacking_a_node_on_a_node_flips_the_facing() {
+        assert_eq!(placement_facing(Facing::East, None), Facing::East);
+        assert_eq!(
+            placement_facing(Facing::East, Some((true, Facing::East))),
+            Facing::West,
+            "a node clicked on another's facing side points back at it"
+        );
+        assert_eq!(
+            placement_facing(Facing::East, Some((true, Facing::North))),
+            Facing::East
+        );
+        assert_eq!(
+            placement_facing(Facing::East, Some((false, Facing::East))),
+            Facing::East
+        );
     }
 }

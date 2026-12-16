@@ -21,6 +21,7 @@ pub mod digestion;
 pub mod distillation;
 pub mod divination;
 pub mod fermentation;
+pub mod filters;
 pub mod incubation;
 pub mod liquefaction;
 pub mod logistics;
@@ -28,14 +29,16 @@ pub mod ores;
 pub mod reformation;
 pub mod runtime;
 pub mod support;
+pub mod wand;
 
 use mod_api::{
     self, BlockEntityEvent, BlockEntityPart, BlockEntityTickEvent, BlockEntityTicksEvent,
-    BlockPart, ClientHost, Compound, ExpDropEvent, Flow, Hooks, Host, HostSide, InteractionResult,
-    ItemCraftedEvent, ItemPart, LevelHost, LevelSide, LivingEntityUseItemFinishEvent,
-    RegisterCommandsEvent, Registrar, RegistrationContext, ReleaseUsingEvent, RunModCommandEvent,
-    ServerHost, UseAnimation, UseAnimationEvent, UseDurationEvent, UseItemEvent, UseItemOnEvent,
-    UseOnEvent, UseWithoutItemEvent,
+    BlockPart, BlockState, ClientHost, Compound, ExpDropEvent, Flow, Hooks, Host, HostSide,
+    InteractionResult, ItemCraftedEvent, ItemPart, LevelHost, LevelSide,
+    LivingEntityUseItemFinishEvent, RegisterCommandsEvent, Registrar, RegistrationContext,
+    ReleaseUsingEvent, RunModCommandEvent, ServerHost, StateForPlacementEvent, UseAnimation,
+    UseAnimationEvent, UseDurationEvent, UseItemEvent, UseItemOnEvent, UseOnEvent,
+    UseWithoutItemEvent,
 };
 
 #[derive(Default)]
@@ -697,6 +700,14 @@ pub(crate) struct ConnectorNodePart;
 
 #[mod_api::horizon_part]
 impl BlockPart for ConnectorNodePart {
+    fn state_for_placement(
+        &self,
+        level: &dyn LevelHost,
+        event: &mut StateForPlacementEvent<'_>,
+    ) -> Option<Option<BlockState>> {
+        support::logistics_state_for_placement(level, event)
+    }
+
     fn use_item_on(
         &self,
         host: &mut dyn ServerHost,
@@ -728,6 +739,14 @@ pub(crate) struct FluidExtractorPart;
 
 #[mod_api::horizon_part]
 impl BlockPart for FluidExtractorPart {
+    fn state_for_placement(
+        &self,
+        level: &dyn LevelHost,
+        event: &mut StateForPlacementEvent<'_>,
+    ) -> Option<Option<BlockState>> {
+        support::logistics_state_for_placement(level, event)
+    }
+
     fn use_item_on(
         &self,
         host: &mut dyn ServerHost,
@@ -766,6 +785,14 @@ pub(crate) struct FluidInserterPart;
 
 #[mod_api::horizon_part]
 impl BlockPart for FluidInserterPart {
+    fn state_for_placement(
+        &self,
+        level: &dyn LevelHost,
+        event: &mut StateForPlacementEvent<'_>,
+    ) -> Option<Option<BlockState>> {
+        support::logistics_state_for_placement(level, event)
+    }
+
     fn use_item_on(
         &self,
         host: &mut dyn ServerHost,
@@ -797,6 +824,14 @@ pub(crate) struct ItemExtractorPart;
 
 #[mod_api::horizon_part]
 impl BlockPart for ItemExtractorPart {
+    fn state_for_placement(
+        &self,
+        level: &dyn LevelHost,
+        event: &mut StateForPlacementEvent<'_>,
+    ) -> Option<Option<BlockState>> {
+        support::logistics_state_for_placement(level, event)
+    }
+
     fn use_item_on(
         &self,
         host: &mut dyn ServerHost,
@@ -835,6 +870,14 @@ pub(crate) struct ItemInserterPart;
 
 #[mod_api::horizon_part]
 impl BlockPart for ItemInserterPart {
+    fn state_for_placement(
+        &self,
+        level: &dyn LevelHost,
+        event: &mut StateForPlacementEvent<'_>,
+    ) -> Option<Option<BlockState>> {
+        support::logistics_state_for_placement(level, event)
+    }
+
     fn use_item_on(
         &self,
         host: &mut dyn ServerHost,

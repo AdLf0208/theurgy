@@ -39,11 +39,16 @@ against its own pinned game build.
   gives it back.
 * `/theurgy info <pos>`, `/theurgy recipe <item>` and `/theurgy recipes` for the
   harness and for players who want the jar's numbers in text.
+* Mercurial filters (0.2.17): a list filter configured in hand with
+  `/theurgy filter` and clicked onto a logistics extractor/inserter gates
+  item and fluid transfers on both ends of a wire (sneak-click takes it
+  back); the attribute filter ships unconfigured; the jar helper icons
+  ship as inert render items.
 
 ## Layout
 
 ```
-horizon-mod.toml            the only manifest: id, version 0.2.16, api 0.2, [native] pins
+horizon-mod.toml            the only manifest: id, version 0.2.17, api 0.2, [native] pins
 Cargo.toml                  one crate; the only dependency is horizon-mod-api from .horizon/sdk/
 src/lib.rs                  the one `impl Hooks` and the two block-entity Parts
 src/runtime.rs              the pure engine: 86 recipes, the oven, the brazier (17 tests)

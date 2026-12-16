@@ -13,13 +13,14 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicI64, Ordering};
 
 use mod_api::{
-    BlockClick, BlockEntityRef, BlockEntityTickEvent, Command, CommandArgument,
+    BlockClick, BlockEntityRef, BlockEntityTickEvent, BlockState, Command, CommandArgument,
     CommandArgumentValue, CommandSource, Compound, Direction, FLUIDS, Flow, FluidIdentity,
     FluidResource, FluidStack, Hand, Host, HostTransaction, ITEMS, Identifier, InteractionResult,
-    ItemCraftedEvent, ItemKey, ItemPlace, ItemResource, ItemStack, LevelRef,
+    ItemCraftedEvent, ItemKey, ItemPlace, ItemResource, ItemStack, LevelHost, LevelRef,
     LivingEntityUseItemFinishEvent, ModBlockEntityView, ModContainer, ModFluidTanks, PlayerRef,
-    Registrar, ReleaseUsingEvent, RunModCommandEvent, ServerHost, Tag, Text, UseDurationEvent,
-    UseItemEvent, UseItemOnEvent, UseOnEvent, UseWithoutItemEvent, WorldFluid, fluid_util,
+    Registrar, ReleaseUsingEvent, RunModCommandEvent, ServerHost, StateForPlacementEvent, Tag,
+    Text, UseDurationEvent, UseItemEvent, UseItemOnEvent, UseOnEvent, UseWithoutItemEvent,
+    WorldFluid, fluid_util,
 };
 
 use crate::accumulation::{self, AccBucketMove, AccStep, Accumulator};
@@ -27,13 +28,15 @@ use crate::caloric;
 use crate::digestion::{self, DigestionBucketMove, DigestionStep, DigestionVat};
 use crate::distillation::{self, Distiller};
 use crate::fermentation::{self, Vat, VatBucketMove, VatStep};
+use crate::filters::{self, AppliedFilter, AttributeMode, AttributeTest, FilterEntry};
 use crate::incubation::{self, IncubationStep, Incubator, VesselKind};
 use crate::liquefaction::{self, BucketMove, Cauldron, CauldronStep};
-use crate::logistics;
+use crate::logistics::{self, Facing};
 use crate::reformation::{self, Catalyst, CatalystStep, Emitter, PedestalKind, ReformationStep};
 use crate::runtime::{
     self, Brazier, Ingredient, LEVEL_ADMINS, Oven, Step, heat_sample_due, may_inspect,
 };
+use crate::wand::{self, LeafConfig, WandMode, WandState};
 
 /// The four blocks (upstream `BlockRegistry`).
 pub const OVEN: &str = "theurgy:calcination_oven";
@@ -102,6 +105,24 @@ const LOGISTICS_KINDS: [&str; 5] = [
 const KEY_WIRE_COUNT: &str = "wireCount";
 /// The extractor's round-robin distributor index (`-1` before the first pick).
 const KEY_DISTRIBUTOR: &str = "distributorIndex";
+/// A leaf node's applied filter in its saved compound (`FilterBehaviour`
+/// upstream): kind (0 none, 1 list, 2 attribute), the list flags, and
+/// `filter{i}Item`/`filter{i}Data` per ghost entry.
+const KEY_FILTER_KIND: &str = "filterKind";
+const KEY_FILTER_DENY: &str = "filterDeny";
+const KEY_FILTER_RESPECT: &str = "filterRespect";
+const KEY_FILTER_COUNT: &str = "filterCount";
+/// An applied attribute filter's mode and `InTag` tests in the same
+/// compound (`FILTER_MODE` + `MatchedAttributes` upstream).
+const KEY_FILTER_ATTR_MODE: &str = "filterAttrMode";
+const KEY_FILTER_ATTR_COUNT: &str = "filterAttrCount";
+/// A leaf node's wand-configurable state in its saved compound
+/// (`LeafNodeBehaviour` frequency/enabled + direction override):
+/// frequency int, enabled int (absent = true, upstream default),
+/// direction override int (-1/absent = none).
+const KEY_NODE_FREQ: &str = "nodeFrequency";
+const KEY_NODE_ENABLED: &str = "nodeEnabled";
+const KEY_NODE_DIR: &str = "nodeDir";
 /// The first wire endpoint a copper-wire click stored, awaiting its second
 /// click (upstream keeps it on the wire item's stack; this port's only
 /// session-wide stand-in, recorded in `notes.md`).
@@ -511,6 +532,26 @@ pub fn declare_commands(commands: &mut Vec<Command>) {
     commands.push(Command::new("theurgy recipe <item:item>"));
     commands.push(Command::new("theurgy recipes"));
     commands.push(Command::new("theurgy rod"));
+    commands.push(Command::new("theurgy filter"));
+    commands.push(Command::new("theurgy filter show"));
+    commands.push(Command::new("theurgy filter add <item:item>"));
+    commands.push(Command::new("theurgy filter remove <item:item>"));
+    commands.push(Command::new("theurgy filter allow"));
+    commands.push(Command::new("theurgy filter deny"));
+    commands.push(Command::new("theurgy filter respect"));
+    commands.push(Command::new("theurgy filter ignore"));
+    commands.push(Command::new("theurgy filter tagadd <tag:text>"));
+    commands.push(Command::new("theurgy filter tagaddinv <tag:text>"));
+    commands.push(Command::new("theurgy filter tagremove <tag:text>"));
+    commands.push(Command::new("theurgy filter attror"));
+    commands.push(Command::new("theurgy filter attrand"));
+    commands.push(Command::new("theurgy filter attrdeny"));
+    commands.push(Command::new("theurgy wand"));
+    commands.push(Command::new("theurgy wand show"));
+    commands.push(Command::new("theurgy wand mode <mode:word>"));
+    commands.push(Command::new("theurgy wand freq <freq:integer>"));
+    commands.push(Command::new("theurgy wand freqadd"));
+    commands.push(Command::new("theurgy wand freqsub"));
 }
 
 // ---------------------------------------------------------------------------
@@ -2111,33 +2152,68 @@ fn reachable_nodes_seeded(
     found
 }
 
-/// The six neighbour offsets with the face of the neighbour that looks back
-/// at the node (the capability context upstream asks its target through).
-const NEIGHBOUR_FACES: [([i32; 3], Direction); 6] = [
-    ([0, 1, 0], Direction::Down),
-    ([0, -1, 0], Direction::Up),
-    ([0, 0, -1], Direction::South),
-    ([0, 0, 1], Direction::North),
-    ([1, 0, 0], Direction::West),
-    ([-1, 0, 0], Direction::East),
-];
+/// The node's declared facing at `pos` (the content `facing` property);
+/// UP when the state read does not answer, upstream's default state.
+fn node_facing(host: &dyn Host, level: LevelRef, pos: [i32; 3]) -> Facing {
+    level
+        .block_property(host, pos, "facing")
+        .and_then(|name| Facing::from_name(&name))
+        .unwrap_or_default()
+}
 
-/// The fluid handler beside a leaf node, as `(position, face)`: this port's
-/// stand-in for upstream's placement target (the block behind the node's
-/// facing, recorded at placement by its `BlockItem`). The first neighbour
-/// in [`NEIGHBOUR_FACES`] order that answers the fluids capability is the
-/// target; a rightly built rig puts exactly one handler beside a node.
+/// The `mod_api::Direction` of a facing (the capability context's type).
+fn direction_of(facing: Facing) -> Direction {
+    match facing {
+        Facing::Down => Direction::Down,
+        Facing::Up => Direction::Up,
+        Facing::North => Direction::North,
+        Facing::South => Direction::South,
+        Facing::West => Direction::West,
+        Facing::East => Direction::East,
+    }
+}
+
+/// The facing of a `mod_api::Direction`.
+fn facing_of(direction: Direction) -> Facing {
+    match direction {
+        Direction::Down => Facing::Down,
+        Direction::Up => Facing::Up,
+        Direction::North => Facing::North,
+        Direction::South => Facing::South,
+        Direction::West => Facing::West,
+        Direction::East => Facing::East,
+    }
+}
+
+/// The block a leaf targets and the face it asks it through:
+/// the block behind its facing, seen through the wand override or the facing
+/// (`LeafNodeBehaviour.getTargetContext`).
+fn leaf_target(
+    host: &dyn Host,
+    level: LevelRef,
+    pos: [i32; 3],
+    direction_override: Option<i32>,
+) -> ([i32; 3], Direction) {
+    let facing = node_facing(host, level, pos);
+    (
+        logistics::target_of(pos, facing),
+        direction_of(logistics::target_context(facing, direction_override)),
+    )
+}
+
+/// The fluid handler beside a leaf node, as `(position, face)`: the block
+/// behind the node's facing, where upstream's `BlockItem` records its target
+/// at placement, asked through the wand override or the facing.
 fn fluid_target(
     host: &mut dyn ServerHost,
     level: LevelRef,
     pos: [i32; 3],
+    direction_override: Option<i32>,
 ) -> Option<([i32; 3], Direction)> {
-    NEIGHBOUR_FACES.iter().find_map(|&(offset, face)| {
-        let at = [pos[0] + offset[0], pos[1] + offset[1], pos[2] + offset[2]];
-        level
-            .capability(host, &FLUIDS, at, Some(face))
-            .map(|_| (at, face))
-    })
+    let (at, face) = leaf_target(&*host, level, pos, direction_override);
+    level
+        .capability(host, &FLUIDS, at, Some(face))
+        .map(|_| (at, face))
 }
 
 /// The item handler beside a leaf node, as [`fluid_target`] is for fluids.
@@ -2145,14 +2221,82 @@ fn item_target(
     host: &mut dyn ServerHost,
     level: LevelRef,
     pos: [i32; 3],
+    direction_override: Option<i32>,
 ) -> Option<([i32; 3], Direction)> {
-    NEIGHBOUR_FACES.iter().find_map(|&(offset, face)| {
-        let at = [pos[0] + offset[0], pos[1] + offset[1], pos[2] + offset[2]];
-        level
-            .capability(host, &ITEMS, at, Some(face))
-            .filter(|handler| handler.size(&mut *host) > 0)
-            .map(|_| (at, face))
-    })
+    let (at, face) = leaf_target(&*host, level, pos, direction_override);
+    level
+        .capability(host, &ITEMS, at, Some(face))
+        .filter(|handler| handler.size(&mut *host) > 0)
+        .map(|_| (at, face))
+}
+
+/// `DirectionalBlock.getStateForPlacement` for the five logistics nodes: the
+/// clicked face becomes `facing`, flipped when the clicked block is another
+/// node already facing that way (two nodes placed back to back point apart).
+pub fn logistics_state_for_placement(
+    level: &dyn LevelHost,
+    event: &mut StateForPlacementEvent<'_>,
+) -> Option<Option<BlockState>> {
+    let clicked = facing_of(event.context.face);
+    let hit = event.context.hit_pos;
+    let behind = level.block_state([hit.x, hit.y, hit.z]);
+    let behind_block = behind.and_then(|state| level.state_block(state));
+    let same = behind_block.is_some() && behind_block == level.state_block(event.state);
+    let behind_facing = behind
+        .and_then(|state| level.state_property(state, "facing"))
+        .and_then(Facing::from_name);
+    let behind = match (same, behind_facing) {
+        (true, Some(facing)) => Some((true, facing)),
+        _ => None,
+    };
+    let facing = logistics::placement_facing(clicked, behind);
+    Some(level.state_with_property(event.state, "facing", facing.as_str()))
+}
+
+/// The readout's fluid target: the handler's position and first tank,
+/// `empty` when nothing stands behind the facing.
+fn fluid_target_text(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    pos: [i32; 3],
+    config: LeafConfig,
+) -> String {
+    let Some((at, face)) = fluid_target(host, level, pos, config.direction_override) else {
+        return "empty".to_owned();
+    };
+    let contents = level
+        .capability(&mut *host, &FLUIDS, at, Some(face))
+        .and_then(|handler| tank_contents(&mut *host, &handler));
+    match contents {
+        Some((fluid, mb)) => format!("{at:?} {fluid} x{mb}"),
+        None => format!("{at:?} empty"),
+    }
+}
+
+/// The readout's item target: the handler's position and first non-empty
+/// slot, `empty` when nothing stands behind the facing.
+fn item_target_text(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    pos: [i32; 3],
+    config: LeafConfig,
+) -> String {
+    let Some((at, face)) = item_target(host, level, pos, config.direction_override) else {
+        return "empty".to_owned();
+    };
+    let contents = level
+        .capability(&mut *host, &ITEMS, at, Some(face))
+        .and_then(|handler| {
+            (0..handler.size(&mut *host)).find_map(|slot| {
+                let resource = handler.resource(&mut *host, slot)?;
+                let amount = handler.amount(&mut *host, slot);
+                (amount > 0).then(|| (resource.item().id(&*host), amount))
+            })
+        });
+    match contents {
+        Some((item, count)) => format!("{at:?} {item} x{count}"),
+        None => format!("{at:?} empty"),
+    }
 }
 
 /// A fluid handler's first tank as `(fluid id, mB)`, empty as `None`.
@@ -2187,11 +2331,23 @@ pub fn fluid_extractor_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTi
     if !logistics::extraction_due(now) {
         return;
     }
-    let Some((source_at, source_face)) = fluid_target(host, level, pos) else {
+    // Wand-enabled/frequency state (upstream tickServer early-returns
+    // when disabled; inserters on another frequency are other
+    // sub-networks and never candidates).
+    let own_config = leaf_config_of(&event.entity.nbt);
+    if !own_config.enabled {
+        return;
+    }
+    let Some((source_at, source_face)) =
+        fluid_target(host, level, pos, own_config.direction_override)
+    else {
         return;
     };
     let seed_wires = read_wires(&event.entity.nbt);
-    let inserters = reachable_nodes_seeded(&*host, level, pos, &seed_wires, FLUID_INSERTER);
+    let inserters: Vec<_> = reachable_nodes_seeded(&*host, level, pos, &seed_wires, FLUID_INSERTER)
+        .into_iter()
+        .filter(|at| own_config.interacts_with(node_config(&*host, level, *at)))
+        .collect();
     if inserters.is_empty() {
         return;
     }
@@ -2205,7 +2361,10 @@ pub fn fluid_extractor_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTi
         return;
     };
     let dest_at = inserters[pick];
-    let Some((dest_at, dest_face)) = fluid_target(host, level, dest_at) else {
+    let dest_config = node_config(&*host, level, dest_at);
+    let Some((dest_at, dest_face)) =
+        fluid_target(host, level, dest_at, dest_config.direction_override)
+    else {
         return;
     };
     let Some(source_handler) = level.capability(host, &FLUIDS, source_at, Some(source_face)) else {
@@ -2225,6 +2384,12 @@ pub fn fluid_extractor_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTi
         }
         None => 0,
     };
+    // Both ends' filters must pass the fluid (`LogisticsFluidExtractorBehaviour`).
+    let own_filter = applied_filter_of(&event.entity.nbt);
+    let dest_filter = node_filter(&*host, level, dest_at);
+    if !own_filter.test_fluid(&source_fluid) || !dest_filter.test_fluid(&source_fluid) {
+        return;
+    }
     let moved = logistics::fluid_extraction(
         Some((source_fluid.as_str(), source_mb)),
         dest_contents.as_ref().map(|(fluid, _)| fluid.as_str()),
@@ -2277,11 +2442,20 @@ pub fn item_extractor_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTic
     if !logistics::extraction_due(now) {
         return;
     }
-    let Some((source_at, source_face)) = item_target(host, level, pos) else {
+    let own_config = leaf_config_of(&event.entity.nbt);
+    if !own_config.enabled {
+        return;
+    }
+    let Some((source_at, source_face)) =
+        item_target(host, level, pos, own_config.direction_override)
+    else {
         return;
     };
     let seed_wires = read_wires(&event.entity.nbt);
-    let inserters = reachable_nodes_seeded(&*host, level, pos, &seed_wires, ITEM_INSERTER);
+    let inserters: Vec<_> = reachable_nodes_seeded(&*host, level, pos, &seed_wires, ITEM_INSERTER)
+        .into_iter()
+        .filter(|at| own_config.interacts_with(node_config(&*host, level, *at)))
+        .collect();
     if inserters.is_empty() {
         return;
     }
@@ -2295,21 +2469,35 @@ pub fn item_extractor_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTic
         return;
     };
     let dest_at = inserters[pick];
-    let Some((dest_at, dest_face)) = item_target(host, level, dest_at) else {
+    let dest_config = node_config(&*host, level, dest_at);
+    let Some((dest_at, dest_face)) =
+        item_target(host, level, dest_at, dest_config.direction_override)
+    else {
         return;
     };
     let Some(source_handler) = level.capability(host, &ITEMS, source_at, Some(source_face)) else {
         return;
     };
+    // The first slot passing BOTH filters moves (`LogisticsItemExtractorBehaviour`).
+    let own_filter = applied_filter_of(&event.entity.nbt);
+    let dest_filter = node_filter(&*host, level, dest_at);
     let mut source_slot = None;
     let mut source_resource = None;
     for slot in 0..source_handler.size(&mut *host) {
         if source_handler.amount(&mut *host, slot) > 0
             && let Some(resource) = source_handler.resource(&mut *host, slot)
         {
-            source_slot = Some(slot);
-            source_resource = Some(resource);
-            break;
+            let stack = resource.as_stack();
+            let id = stack.item().id(&*host);
+            let data = stack_data_text(stack);
+            let in_tag = |item: &str, tag: &str| in_item_tag(&*host, item, tag);
+            if own_filter.test_item_tagged(&id, &data, &in_tag)
+                && dest_filter.test_item_tagged(&id, &data, &in_tag)
+            {
+                source_slot = Some(slot);
+                source_resource = Some(resource);
+                break;
+            }
         }
     }
     let (Some(slot), Some(resource)) = (source_slot, source_resource) else {
@@ -2404,6 +2592,12 @@ pub fn logistics_use_item_on(
     host: &mut dyn ServerHost,
     event: &mut UseItemOnEvent<'_>,
 ) -> Option<InteractionResult> {
+    if held_is_wand(&*host, event) {
+        return wand_apply(host, event);
+    }
+    if held_is_filter(&*host, event) {
+        return filter_apply(host, event);
+    }
     if !held_is_wire(&*host, event) {
         return None;
     }
@@ -2498,6 +2692,25 @@ pub fn logistics_use_without_item(
     }
     let data = entity.data(&*host).unwrap_or_default();
     let wires = read_wires(&data).len();
+    // Sneak with an empty hand takes the applied filter back
+    // (`FilterBehaviour.useItemOn`), ahead of the wire readout.
+    let applied = applied_filter_of(&data);
+    if !applied.is_empty() {
+        let sneaking = host
+            .player(event.click.player)
+            .and_then(|player| player.is_secondary_use_active(&*host))
+            .unwrap_or(false);
+        if sneaking {
+            set_node_filter(host, level, pos, &AppliedFilter::None);
+            if let Some(stack) = build_filter_stack(&*host, &applied)
+                && let Some(player) = host.player(event.click.player)
+            {
+                let _ = player.give_stack(host, stack);
+            }
+            feedback(host, format!("filter removed: {}", applied.summary()));
+            return Some(InteractionResult::Success);
+        }
+    }
     let (fluid_in, item_in) = (
         reachable_nodes(&*host, level, pos, FLUID_INSERTER).len(),
         reachable_nodes(&*host, level, pos, ITEM_INSERTER).len(),
@@ -2513,6 +2726,784 @@ pub fn logistics_use_without_item(
         ),
     );
     Some(InteractionResult::Success)
+}
+
+// ---------------------------------------------------------------------------
+// Mercurial filters (0.2.17)
+// ---------------------------------------------------------------------------
+
+/// The filter configuration key inside `minecraft:custom_data` on a list
+/// filter stack (upstream's typed components: `filter_items`,
+/// `filter_is_deny_list`, `filter_respects_data_components`).
+const FILTER_STACK_KEY: &str = "theurgy_filter";
+
+/// Whether `id` is a logistics leaf an applied filter can live on (the
+/// connector node is a graph hop with no filter upstream).
+fn is_leaf_node(id: &str) -> bool {
+    id == ITEM_EXTRACTOR || id == ITEM_INSERTER || id == FLUID_EXTRACTOR || id == FLUID_INSERTER
+}
+
+/// The filter applied to a node, from its saved compound.
+fn applied_filter_of(data: &Compound) -> AppliedFilter {
+    match read_int(data, KEY_FILTER_KIND) {
+        1 => {
+            let count = read_int(data, KEY_FILTER_COUNT).max(0) as usize;
+            let entries = (0..count)
+                .map(|index| FilterEntry {
+                    item: read_str(data, &format!("filter{index}Item")),
+                    data: read_str(data, &format!("filter{index}Data")),
+                })
+                .collect();
+            AppliedFilter::List {
+                entries,
+                deny: read_int(data, KEY_FILTER_DENY) != 0,
+                respect: read_int(data, KEY_FILTER_RESPECT) != 0,
+            }
+        }
+        2 => {
+            let count = read_int(data, KEY_FILTER_ATTR_COUNT).max(0) as usize;
+            let tests = (0..count)
+                .map(|index| AttributeTest {
+                    tag: read_str(data, &format!("filterAttr{index}Tag")),
+                    inverted: read_int(data, &format!("filterAttr{index}Inv")) != 0,
+                })
+                .collect();
+            AppliedFilter::Attribute {
+                tests,
+                mode: AttributeMode::from_int(read_int(data, KEY_FILTER_ATTR_MODE)),
+            }
+        }
+        _ => AppliedFilter::None,
+    }
+}
+
+/// Write `filter` into a saved-compound shape (stale entry keys past the
+/// count are ignored by [`applied_filter_of`]).
+fn write_applied_filter(data: &mut Compound, filter: &AppliedFilter) {
+    match filter {
+        AppliedFilter::None => {
+            write_int(data, KEY_FILTER_KIND, 0);
+            write_int(data, KEY_FILTER_COUNT, 0);
+        }
+        AppliedFilter::Attribute { tests, mode } => {
+            write_int(data, KEY_FILTER_KIND, 2);
+            write_int(data, KEY_FILTER_COUNT, 0);
+            write_int(data, KEY_FILTER_ATTR_MODE, mode.to_int());
+            write_int(
+                data,
+                KEY_FILTER_ATTR_COUNT,
+                i32::try_from(tests.len()).unwrap_or(i32::MAX),
+            );
+            for (index, test) in tests.iter().enumerate() {
+                write_str(data, &format!("filterAttr{index}Tag"), &test.tag);
+                write_int(
+                    data,
+                    &format!("filterAttr{index}Inv"),
+                    i32::from(test.inverted),
+                );
+            }
+        }
+        AppliedFilter::List {
+            entries,
+            deny,
+            respect,
+        } => {
+            write_int(data, KEY_FILTER_KIND, 1);
+            write_int(data, KEY_FILTER_DENY, i32::from(*deny));
+            write_int(data, KEY_FILTER_RESPECT, i32::from(*respect));
+            write_int(
+                data,
+                KEY_FILTER_COUNT,
+                i32::try_from(entries.len()).unwrap_or(i32::MAX),
+            );
+            for (index, entry) in entries.iter().enumerate() {
+                write_str(data, &format!("filter{index}Item"), &entry.item);
+                write_str(data, &format!("filter{index}Data"), &entry.data);
+            }
+        }
+    }
+}
+
+/// A leaf node's wand-configurable state from its saved compound
+/// (upstream defaults: frequency 0, enabled true, no direction
+/// override; an absent enabled key reads true so pre-wand saves stay
+/// enabled).
+fn leaf_config_of(data: &Compound) -> LeafConfig {
+    let enabled = match data.get(&KEY_NODE_ENABLED.into()) {
+        Some(Tag::Int(value)) => *value != 0,
+        Some(Tag::Byte(value)) => *value != 0,
+        _ => true,
+    };
+    // An absent key is no override: `read_int` would answer 0, which is
+    // DOWN, so a fresh leaf used to read `dir down` (hosted e2e, run
+    // 49564103436). -1 is the written form of none.
+    let dir = match data.get(&KEY_NODE_DIR.into()) {
+        Some(Tag::Int(value)) => Some(*value),
+        Some(Tag::Byte(value)) => Some(i32::from(*value)),
+        _ => None,
+    };
+    LeafConfig {
+        frequency: read_int(data, KEY_NODE_FREQ),
+        enabled,
+        direction_override: dir.filter(|value| *value >= 0),
+    }
+}
+
+/// Write `config` into a saved-compound shape.
+fn write_leaf_config(data: &mut Compound, config: &LeafConfig) {
+    write_int(data, KEY_NODE_FREQ, config.frequency);
+    write_int(data, KEY_NODE_ENABLED, i32::from(config.enabled));
+    write_int(data, KEY_NODE_DIR, config.direction_override.unwrap_or(-1));
+}
+
+/// The wand-configurable state of the node at `pos`, freshly read.
+fn node_config(host: &dyn Host, level: LevelRef, pos: [i32; 3]) -> LeafConfig {
+    host.block_entity(level, pos)
+        .and_then(|entity| entity.data(host))
+        .map(|data| leaf_config_of(&data))
+        .unwrap_or_default()
+}
+
+/// Store `config` on the node at `pos` (the `set_node_filter` merge).
+fn set_node_config(host: &mut dyn ServerHost, level: LevelRef, at: [i32; 3], config: &LeafConfig) {
+    let Some(entity) = host.block_entity(level, at) else {
+        return;
+    };
+    let mut patch = Compound::new();
+    write_leaf_config(&mut patch, config);
+    let _ = entity.merge_data(host, patch);
+}
+
+/// The filter on the node at `pos`, freshly read.
+fn node_filter(host: &dyn Host, level: LevelRef, pos: [i32; 3]) -> AppliedFilter {
+    host.block_entity(level, pos)
+        .and_then(|entity| entity.data(host))
+        .map(|data| applied_filter_of(&data))
+        .unwrap_or_default()
+}
+
+/// Store `filter` on the node at `pos` (the `set_wire` merge pattern).
+fn set_node_filter(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    at: [i32; 3],
+    filter: &AppliedFilter,
+) {
+    let Some(entity) = host.block_entity(level, at) else {
+        return;
+    };
+    let mut patch = Compound::new();
+    write_applied_filter(&mut patch, filter);
+    let _ = entity.merge_data(host, patch);
+}
+
+/// A stack's data fingerprint for respect-data matching: its
+/// `custom_data` compound as text (empty for a plain stack).
+fn stack_data_text(stack: &ItemStack) -> String {
+    format!("{:?}", rod_custom_data_of(stack))
+}
+
+/// The list configuration carried by a list filter stack.
+fn list_filter_of_stack(host: &dyn Host, stack: &ItemStack) -> Option<AppliedFilter> {
+    if stack.item().id(host) != filters::LIST_FILTER {
+        return None;
+    }
+    let outer = rod_custom_data_of(stack);
+    let inner = match outer.get(&FILTER_STACK_KEY.into()) {
+        Some(Tag::Compound(data)) => data.clone(),
+        _ => Compound::new(),
+    };
+    let flag = |key: &str| matches!(inner.get(&key.into()), Some(Tag::Int(value)) if *value != 0);
+    let entries = match inner.get(&"entries".into()) {
+        Some(Tag::List(items)) => items
+            .iter()
+            .filter_map(|item| match item {
+                Tag::Compound(entry) => Some(FilterEntry {
+                    item: rod_data_string(entry, "item").unwrap_or_default(),
+                    data: rod_data_string(entry, "data").unwrap_or_default(),
+                }),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    Some(AppliedFilter::List {
+        entries,
+        deny: flag("deny"),
+        respect: flag("respect"),
+    })
+}
+
+/// The attribute configuration carried by an attribute filter stack
+/// (`FILTER_ATTRIBUTES` + `FILTER_MODE` upstream; unconfigured stacks
+/// read as the empty test list).
+fn attribute_filter_of_stack(host: &dyn Host, stack: &ItemStack) -> Option<AppliedFilter> {
+    if stack.item().id(host) != filters::ATTRIBUTE_FILTER {
+        return None;
+    }
+    let outer = rod_custom_data_of(stack);
+    let inner = match outer.get(&FILTER_STACK_KEY.into()) {
+        Some(Tag::Compound(data)) => data.clone(),
+        _ => Compound::new(),
+    };
+    let mode = match inner.get(&"attr_mode".into()) {
+        Some(Tag::Int(value)) => AttributeMode::from_int(*value),
+        _ => AttributeMode::AcceptOr,
+    };
+    let tests = match inner.get(&"attr_tests".into()) {
+        Some(Tag::List(items)) => items
+            .iter()
+            .filter_map(|item| match item {
+                Tag::Compound(test) => Some(AttributeTest {
+                    tag: rod_data_string(test, "tag").unwrap_or_default(),
+                    inverted: matches!(test.get(&"inverted".into()), Some(Tag::Int(v)) if *v != 0),
+                }),
+                _ => None,
+            })
+            .filter(|test| !test.tag.is_empty())
+            .collect(),
+        _ => Vec::new(),
+    };
+    Some(AppliedFilter::Attribute { tests, mode })
+}
+
+/// The filter a held stack represents, by its item id.
+fn filter_of_held(host: &dyn Host, stack: &ItemStack) -> Option<AppliedFilter> {
+    let id = stack.item().id(host);
+    if id == filters::ATTRIBUTE_FILTER {
+        attribute_filter_of_stack(host, stack)
+    } else {
+        list_filter_of_stack(host, stack)
+    }
+}
+
+/// The `theurgy_filter` custom-data compound for a held filter stack.
+fn filter_inner_compound(filter: &AppliedFilter) -> Compound {
+    let mut inner = Compound::new();
+    if let AppliedFilter::Attribute { tests, mode } = filter {
+        inner.insert("attr_mode".into(), Tag::Int(mode.to_int()));
+        inner.insert(
+            "attr_tests".into(),
+            Tag::List(
+                tests
+                    .iter()
+                    .map(|test| {
+                        let mut compound = Compound::new();
+                        compound.insert("tag".into(), Tag::String(test.tag.as_str().into()));
+                        compound.insert("inverted".into(), Tag::Int(i32::from(test.inverted)));
+                        Tag::Compound(compound)
+                    })
+                    .collect(),
+            ),
+        );
+    }
+    if let AppliedFilter::List {
+        entries,
+        deny,
+        respect,
+    } = filter
+    {
+        inner.insert("deny".into(), Tag::Int(i32::from(*deny)));
+        inner.insert("respect".into(), Tag::Int(i32::from(*respect)));
+        inner.insert(
+            "entries".into(),
+            Tag::List(
+                entries
+                    .iter()
+                    .map(|entry| {
+                        let mut compound = Compound::new();
+                        compound.insert("item".into(), Tag::String(entry.item.as_str().into()));
+                        compound.insert("data".into(), Tag::String(entry.data.as_str().into()));
+                        Tag::Compound(compound)
+                    })
+                    .collect(),
+            ),
+        );
+    }
+    inner
+}
+
+/// Replace a list filter stack's configuration under its own key, keeping
+/// every other component (the `write_rod_data` pattern).
+fn write_filter_to_stack(stack: &mut ItemStack, filter: &AppliedFilter) {
+    let mut outer = rod_custom_data_of(stack);
+    outer.insert(
+        FILTER_STACK_KEY.into(),
+        Tag::Compound(filter_inner_compound(filter)),
+    );
+    let mut patch = Compound::new();
+    patch.insert(ROD_CUSTOM_DATA.into(), Tag::Compound(outer));
+    let _ = stack.apply_components(&patch);
+}
+
+/// A fresh filter item stack carrying `filter` (the removal give-back).
+fn build_filter_stack(host: &dyn Host, filter: &AppliedFilter) -> Option<ItemStack> {
+    let id = match filter {
+        AppliedFilter::None => return None,
+        AppliedFilter::List { .. } => filters::LIST_FILTER,
+        AppliedFilter::Attribute { .. } => filters::ATTRIBUTE_FILTER,
+    };
+    let key = item_key(host, id)?;
+    let mut stack = ItemStack::new(key, 1)?;
+    if !matches!(filter, AppliedFilter::None) {
+        write_filter_to_stack(&mut stack, filter);
+    }
+    Some(stack)
+}
+
+/// The wand state key inside `minecraft:custom_data` on a wand stack
+/// (upstream's `MERCURIAL_WAND_ITEM_MODE` + `SELECTED_FREQUENCY`
+/// components).
+const WAND_STACK_KEY: &str = "theurgy_wand";
+
+/// The wand state carried by a wand stack.
+fn wand_of_stack(host: &dyn Host, stack: &ItemStack) -> Option<WandState> {
+    if stack.item().id(host) != wand::MERCURIAL_WAND {
+        return None;
+    }
+    let outer = rod_custom_data_of(stack);
+    let inner = match outer.get(&WAND_STACK_KEY.into()) {
+        Some(Tag::Compound(data)) => data.clone(),
+        _ => Compound::new(),
+    };
+    let int_of = |key: &str| match inner.get(&key.into()) {
+        Some(Tag::Int(value)) => *value,
+        _ => 0,
+    };
+    Some(WandState {
+        mode: WandMode::from_int(int_of("mode")),
+        selected_frequency: int_of("selected_frequency"),
+    })
+}
+
+/// Replace a wand stack's state under its own key (`write_filter_to_stack`).
+fn write_wand_to_stack(stack: &mut ItemStack, state: &WandState) {
+    let mut inner = Compound::new();
+    inner.insert("mode".into(), Tag::Int(state.mode.to_int()));
+    inner.insert(
+        "selected_frequency".into(),
+        Tag::Int(state.selected_frequency),
+    );
+    let mut outer = rod_custom_data_of(stack);
+    outer.insert(WAND_STACK_KEY.into(), Tag::Compound(inner));
+    let mut patch = Compound::new();
+    patch.insert(ROD_CUSTOM_DATA.into(), Tag::Compound(outer));
+    let _ = stack.apply_components(&patch);
+}
+
+/// Whether the click holds the mercurial wand.
+fn held_is_wand(host: &dyn Host, event: &UseItemOnEvent<'_>) -> bool {
+    event
+        .click
+        .stack
+        .is_some_and(|stack| stack.count() > 0 && stack.item().id(host) == wand::MERCURIAL_WAND)
+}
+
+/// A leaf clicked with the wand in hand: the active mode acts
+/// (`MercurialWandItemMode.onItemUseFirst` upstream — select-frequency
+/// increments the stack itself; the other three configure the clicked
+/// leaf and swallow the click). Connector hops are not leaves.
+fn wand_apply(
+    host: &mut dyn ServerHost,
+    event: &mut UseItemOnEvent<'_>,
+) -> Option<InteractionResult> {
+    let level = host.level(event.click.dimension.key().id())?;
+    let pos = event.click.pos;
+    let entity = host.block_entity(level, pos)?;
+    let kind = entity.kind(&*host)?;
+    if !is_leaf_node(&kind.id(&*host)) {
+        return None;
+    }
+    let held = event.click.stack?;
+    let mut state = wand_of_stack(&*host, held)?;
+    match state.mode {
+        WandMode::SelectFrequency => {
+            state.select_frequency(1);
+            let mut next = held.clone();
+            write_wand_to_stack(&mut next, &state);
+            if let Some(player) = host.player(event.click.player) {
+                let _ = write_held(host, player, event.click.hand, &next);
+            }
+            feedback(
+                host,
+                format!("wand selected frequency: {}", state.selected_frequency),
+            );
+        }
+        WandMode::SetFrequency => {
+            let mut config = node_config(&*host, level, pos);
+            config.set_frequency(state.selected_frequency);
+            set_node_config(host, level, pos, &config);
+            feedback(host, format!("frequency set: {}", config.frequency));
+        }
+        WandMode::SwitchEnabled => {
+            let mut config = node_config(&*host, level, pos);
+            config.toggle_enabled();
+            set_node_config(host, level, pos, &config);
+            feedback(host, format!("logistics enabled: {}", config.enabled));
+        }
+        WandMode::CycleDirection => {
+            let mut config = node_config(&*host, level, pos);
+            let facing = node_facing(&*host, level, pos);
+            config.cycle_direction(facing.data());
+            set_node_config(host, level, pos, &config);
+            let dir = config
+                .direction_override
+                .map_or("none", wand::direction_name);
+            feedback(host, format!("target direction: {dir}"));
+        }
+    }
+    Some(InteractionResult::Success)
+}
+
+/// `/theurgy wand ...`: configure the held wand by command — the
+/// scroll mode-switch upstream (`ModeItem.onScroll`) has no
+/// harness-readable port surface, so mode/frequency ride commands
+/// (the filter GUI deviation pattern). Replies are exact.
+fn wand_command_line(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    sub: &str,
+    event: &RunModCommandEvent<'_>,
+) -> String {
+    let Some((_, held)) = held_main_stack(&*host, player) else {
+        return "no wand held (hold the mercurial wand in the main hand)".to_owned();
+    };
+    let Some(mut state) = wand_of_stack(&*host, &held) else {
+        return "no wand held (hold the mercurial wand in the main hand)".to_owned();
+    };
+    let store = |host: &mut dyn ServerHost, state: &WandState| {
+        let mut next = held.clone();
+        write_wand_to_stack(&mut next, state);
+        write_held(host, player, Hand::Main, &next)
+    };
+    match sub {
+        "show" | "" => format!("held wand: {}", state.summary()),
+        "mode" => {
+            let Some(CommandArgumentValue::String(name)) = event.command.argument("mode").cloned()
+            else {
+                return "usage: /theurgy wand mode <mode:word>".to_owned();
+            };
+            let mode = match name.as_str() {
+                "cycle_direction" => WandMode::CycleDirection,
+                "switch_logistics_enabled" => WandMode::SwitchEnabled,
+                "select_frequency" => WandMode::SelectFrequency,
+                "set_selected_frequency" => WandMode::SetFrequency,
+                _ => {
+                    return "usage: /theurgy wand mode cycle_direction|switch_logistics_enabled|select_frequency|set_selected_frequency"
+                        .to_owned();
+                }
+            };
+            state.mode = mode;
+            let _ = store(host, &state);
+            format!(
+                "wand mode: {}; held wand: {}",
+                mode.as_str(),
+                state.summary()
+            )
+        }
+        "freq" => {
+            let Some(CommandArgumentValue::Integer(freq)) = event.command.argument("freq").cloned()
+            else {
+                return "usage: /theurgy wand freq <freq:integer>".to_owned();
+            };
+            state.selected_frequency = freq;
+            let _ = store(host, &state);
+            format!(
+                "wand selected frequency: {}; held wand: {}",
+                state.selected_frequency,
+                state.summary()
+            )
+        }
+        "freqadd" | "freqsub" => {
+            state.select_frequency(if sub == "freqadd" { 1 } else { -1 });
+            let _ = store(host, &state);
+            format!(
+                "wand selected frequency: {}; held wand: {}",
+                state.selected_frequency,
+                state.summary()
+            )
+        }
+        _ => "usage: /theurgy wand show|mode|freq|freqadd|freqsub ...".to_owned(),
+    }
+}
+
+/// Whether the click holds a filter item.
+fn held_is_filter(host: &dyn Host, event: &UseItemOnEvent<'_>) -> bool {
+    event.click.stack.is_some_and(|stack| {
+        stack.count() > 0
+            && (stack.item().id(host) == filters::LIST_FILTER
+                || stack.item().id(host) == filters::ATTRIBUTE_FILTER)
+    })
+}
+
+/// A leaf clicked with a filter in hand (`FilterBehaviour.useItemOn`): an
+/// empty node takes a non-empty filter (consuming one), an unconfigured
+/// list filter is refused without consuming, and a node already filtered
+/// passes the click through.
+fn filter_apply(
+    host: &mut dyn ServerHost,
+    event: &mut UseItemOnEvent<'_>,
+) -> Option<InteractionResult> {
+    let level = host.level(event.click.dimension.key().id())?;
+    let pos = event.click.pos;
+    let entity = host.block_entity(level, pos)?;
+    let kind = entity.kind(&*host)?;
+    if !is_leaf_node(&kind.id(&*host)) {
+        return None;
+    }
+    let held = event.click.stack?;
+    let applied = filter_of_held(&*host, held)?;
+    let current = applied_filter_of(&entity.data(&*host).unwrap_or_default());
+    if !current.is_empty() {
+        return None;
+    }
+    if matches!(applied, AppliedFilter::List { .. }) && applied.is_empty() {
+        feedback(
+            host,
+            "filter refused: the list filter in hand has no entries".to_string(),
+        );
+        return Some(InteractionResult::Success);
+    }
+    let mut one = held.clone();
+    let _ = one.set_count(1);
+    let resource = ItemResource::of(&one);
+    let hand = ItemPlace::PlayerHand {
+        player: event.click.player,
+        hand: event.click.hand,
+    };
+    let consumed = host.transaction(|host, tx| {
+        if hand.extract(host, tx, &resource, 1) < 1 {
+            Err(())
+        } else {
+            Ok::<(), ()>(())
+        }
+    });
+    if consumed.is_err() {
+        feedback(
+            host,
+            "filter refused: no filter to spend in the hand".to_string(),
+        );
+        return Some(InteractionResult::Success);
+    }
+    set_node_filter(host, level, pos, &applied);
+    feedback(host, format!("filter applied: {}", applied.summary()));
+    Some(InteractionResult::Success)
+}
+
+/// The stack in the player's main hand, with its inventory slot.
+fn held_main_stack(host: &dyn Host, player: PlayerRef) -> Option<(u32, ItemStack)> {
+    let selected = player.selected_slot(host)?;
+    let slots = player.inventory_slots(host)?;
+    slots
+        .iter()
+        .find(|(slot, _)| usize::try_from(*slot).ok() == Some(selected))
+        .map(|(slot, stack)| (*slot, stack.clone()))
+}
+
+/// `/theurgy filter ...`: configure the held list filter by command — the
+/// GUI upstream opens (`FilterItem.use`) has no port surface a harness can
+/// drive, so the same configuration rides commands (recorded deviation,
+/// the akashictome fallback pattern). Replies are exact, one per outcome.
+fn filter_command_line(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    sub: &str,
+    event: &RunModCommandEvent<'_>,
+) -> String {
+    let Some((_, held)) = held_main_stack(&*host, player) else {
+        return "no filter held (hold a filter in the main hand)".to_owned();
+    };
+    let held_id = held.item().id(&*host);
+    if held_id == filters::ATTRIBUTE_FILTER {
+        // Configure the held attribute filter by command, as the list
+        // filter below rides commands for its GUI: `InTag` tests with an
+        // inverted form and the three upstream modes. Fluids stay
+        // hard-blocked upstream regardless of configuration.
+        let Some(AppliedFilter::Attribute {
+            mut tests,
+            mut mode,
+        }) = attribute_filter_of_stack(&*host, &held)
+        else {
+            return "no attribute filter held (hold an attribute filter in the main hand)"
+                .to_owned();
+        };
+        let store = |host: &mut dyn ServerHost, tests: &[AttributeTest], mode: AttributeMode| {
+            let filter = AppliedFilter::Attribute {
+                tests: tests.to_vec(),
+                mode,
+            };
+            let mut next = held.clone();
+            write_filter_to_stack(&mut next, &filter);
+            write_held(host, player, Hand::Main, &next)
+        };
+        let tag_argument = |event: &RunModCommandEvent<'_>| {
+            let Some(CommandArgumentValue::String(raw)) = event.command.argument("tag").cloned()
+            else {
+                return None;
+            };
+            let tag = raw.strip_prefix('#').unwrap_or(&raw).trim();
+            if tag.is_empty() {
+                return None;
+            }
+            Some(if tag.contains(':') {
+                tag.to_owned()
+            } else {
+                format!("minecraft:{tag}")
+            })
+        };
+        return match sub {
+            "show" | "" => format!(
+                "held filter: {}",
+                AppliedFilter::Attribute {
+                    tests: tests.clone(),
+                    mode
+                }
+                .summary()
+            ),
+            "tagadd" | "tagaddinv" => {
+                let Some(tag) = tag_argument(event) else {
+                    return "usage: /theurgy filter tagadd|tagaddinv <tag:text>".to_owned();
+                };
+                let inverted = sub == "tagaddinv";
+                tests.push(AttributeTest { tag: tag.clone(), inverted });
+                let _ = store(host, &tests, mode);
+                format!(
+                    "attribute tag added: {}{tag}; held filter: {}",
+                    if inverted { "!" } else { "" },
+                    AppliedFilter::Attribute {
+                        tests: tests.clone(),
+                        mode
+                    }
+                    .summary()
+                )
+            }
+            "tagremove" => {
+                let Some(tag) = tag_argument(event) else {
+                    return "usage: /theurgy filter tagremove <tag:text>".to_owned();
+                };
+                let Some(index) = tests.iter().position(|test| test.tag == tag) else {
+                    return format!("attribute refused: no tag test #{tag} in the held filter");
+                };
+                tests.remove(index);
+                let _ = store(host, &tests, mode);
+                format!(
+                    "attribute tag removed: #{tag}; held filter: {}",
+                    AppliedFilter::Attribute {
+                        tests: tests.clone(),
+                        mode
+                    }
+                    .summary()
+                )
+            }
+            "attror" | "attrand" | "attrdeny" => {
+                mode = match sub {
+                    "attrand" => AttributeMode::AcceptAnd,
+                    "attrdeny" => AttributeMode::DenyList,
+                    _ => AttributeMode::AcceptOr,
+                };
+                let _ = store(host, &tests, mode);
+                format!(
+                    "filter mode: {}; held filter: {}",
+                    mode.as_str(),
+                    AppliedFilter::Attribute {
+                        tests: tests.clone(),
+                        mode
+                    }
+                    .summary()
+                )
+            }
+            _ => "usage: /theurgy filter tagadd|tagaddinv|tagremove <tag:text> or attror|attrand|attrdeny|show"
+                .to_owned(),
+        };
+    }
+    let Some(AppliedFilter::List {
+        mut entries,
+        mut deny,
+        mut respect,
+    }) = list_filter_of_stack(&*host, &held)
+    else {
+        return "no list filter held (hold a list filter in the main hand)".to_owned();
+    };
+    let summary = |entries: &[FilterEntry], deny: bool, respect: bool| {
+        AppliedFilter::List {
+            entries: entries.to_vec(),
+            deny,
+            respect,
+        }
+        .summary()
+    };
+    let store = |host: &mut dyn ServerHost, entries: &[FilterEntry], deny: bool, respect: bool| {
+        let filter = AppliedFilter::List {
+            entries: entries.to_vec(),
+            deny,
+            respect,
+        };
+        let mut next = held.clone();
+        write_filter_to_stack(&mut next, &filter);
+        write_held(host, player, Hand::Main, &next)
+    };
+    match sub {
+        "add" => {
+            let Some(CommandArgumentValue::Item(item_stack)) =
+                event.command.argument("item").cloned()
+            else {
+                return "usage: /theurgy filter add <item>".to_owned();
+            };
+            let item = item_stack.item().id(&*host);
+            let entry = FilterEntry {
+                data: stack_data_text(&item_stack),
+                item: item.clone(),
+            };
+            if filters::add_entry(&mut entries, entry) {
+                let _ = store(host, &entries, deny, respect);
+                format!(
+                    "filter entry added: {item}; held filter: {}",
+                    summary(&entries, deny, respect)
+                )
+            } else {
+                format!(
+                    "filter refused: the ghost inventory is full (18 entries); {item} not added"
+                )
+            }
+        }
+        "remove" => {
+            let Some(CommandArgumentValue::Item(item_stack)) =
+                event.command.argument("item").cloned()
+            else {
+                return "usage: /theurgy filter remove <item>".to_owned();
+            };
+            let item = item_stack.item().id(&*host);
+            if filters::remove_entry(&mut entries, &item) {
+                let _ = store(host, &entries, deny, respect);
+                format!(
+                    "filter entry removed: {item}; held filter: {}",
+                    summary(&entries, deny, respect)
+                )
+            } else {
+                format!("filter refused: no entry {item} in the held filter")
+            }
+        }
+        "allow" | "deny" => {
+            deny = sub == "deny";
+            let _ = store(host, &entries, deny, respect);
+            format!(
+                "filter mode: {}; held filter: {}",
+                if deny { "deny" } else { "allow" },
+                summary(&entries, deny, respect)
+            )
+        }
+        "respect" | "ignore" => {
+            respect = sub == "respect";
+            let _ = store(host, &entries, deny, respect);
+            format!(
+                "filter respect: {}; held filter: {}",
+                if respect { "on" } else { "off" },
+                summary(&entries, deny, respect)
+            )
+        }
+        "show" | "" => format!("held filter: {}", summary(&entries, deny, respect)),
+        _ => "usage: /theurgy filter add|remove|allow|deny|respect|ignore|show ...".to_owned(),
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -4024,8 +5015,45 @@ pub fn run_command(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>
             feedback(host, line);
             Flow::Cancel
         }
+        Some("filter") => {
+            // Configure the held list filter by command (the GUI upstream
+            // opens has no harness-readable port surface; recorded
+            // deviation in the filters section above).
+            let sub = event
+                .command
+                .literals
+                .get(2)
+                .map(String::as_str)
+                .unwrap_or("");
+            let line = match event.source {
+                CommandSource::Player { player, .. } => {
+                    filter_command_line(host, *player, sub, event)
+                }
+                _ => "usage: /theurgy filter ... (held by a player)".to_string(),
+            };
+            feedback(host, line);
+            Flow::Cancel
+        }
+        Some("wand") => {
+            // Configure the held wand by command (scroll mode-switching
+            // has no harness-readable port surface; recorded deviation).
+            let sub = event
+                .command
+                .literals
+                .get(2)
+                .map(String::as_str)
+                .unwrap_or("");
+            let line = match event.source {
+                CommandSource::Player { player, .. } => {
+                    wand_command_line(host, *player, sub, event)
+                }
+                _ => "usage: /theurgy wand ... (held by a player)".to_string(),
+            };
+            feedback(host, line);
+            Flow::Cancel
+        }
         _ => {
-            feedback(host, "usage: /theurgy info|recipe|recipes|rod ...");
+            feedback(host, "usage: /theurgy info|recipe|recipes|rod|wand ...");
             Flow::Cancel
         }
     }
@@ -4299,82 +5327,77 @@ fn readout(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> String 
         }
         Some(CONNECTOR_NODE) => {
             format!(
-                "Mercurial Connection Node at {pos:?}: wires {}, t={}",
+                "Mercurial Connection Node at {pos:?}: wires {}, facing {}, t={}",
                 read_wires(&data).len(),
+                node_facing(&*host, level, pos).as_str(),
                 level.game_time(&*host).unwrap_or(0)
             )
         }
         Some(FLUID_EXTRACTOR) => {
-            let target = fluid_target(host, level, pos).and_then(|(at, face)| {
-                level
-                    .capability(&mut *host, &FLUIDS, at, Some(face))
-                    .and_then(|handler| tank_contents(&mut *host, &handler))
-            });
-            let target = match target {
-                Some((fluid, mb)) => format!("{fluid} x{mb}"),
-                None => "empty".to_owned(),
-            };
+            let config = leaf_config_of(&data);
+            let target = fluid_target_text(host, level, pos, config);
             format!(
-                "Mercurial Fluid Extractor at {pos:?}: target {target}, wires {}, inserters {}, t={}",
+                "Mercurial Fluid Extractor at {pos:?}: target {target}, wires {}, inserters {}, filter {}, freq {}, enabled {}, dir {}, facing {}, t={}",
                 read_wires(&data).len(),
                 reachable_nodes(&*host, level, pos, FLUID_INSERTER).len(),
+                applied_filter_of(&data).summary(),
+                config.frequency,
+                config.enabled,
+                config
+                    .direction_override
+                    .map_or("none", wand::direction_name),
+                node_facing(&*host, level, pos).as_str(),
                 level.game_time(&*host).unwrap_or(0)
             )
         }
         Some(FLUID_INSERTER) => {
-            let target = fluid_target(host, level, pos).and_then(|(at, face)| {
-                level
-                    .capability(&mut *host, &FLUIDS, at, Some(face))
-                    .and_then(|handler| tank_contents(&mut *host, &handler))
-            });
-            let target = match target {
-                Some((fluid, mb)) => format!("{fluid} x{mb}"),
-                None => "empty".to_owned(),
-            };
+            let config = leaf_config_of(&data);
+            let target = fluid_target_text(host, level, pos, config);
             format!(
-                "Mercurial Fluid Inserter at {pos:?}: target {target}, wires {}, extractors {}, t={}",
+                "Mercurial Fluid Inserter at {pos:?}: target {target}, wires {}, extractors {}, filter {}, freq {}, enabled {}, dir {}, facing {}, t={}",
                 read_wires(&data).len(),
                 reachable_nodes(&*host, level, pos, FLUID_EXTRACTOR).len(),
+                applied_filter_of(&data).summary(),
+                config.frequency,
+                config.enabled,
+                config
+                    .direction_override
+                    .map_or("none", wand::direction_name),
+                node_facing(&*host, level, pos).as_str(),
                 level.game_time(&*host).unwrap_or(0)
             )
         }
         Some(ITEM_EXTRACTOR) => {
-            let target = item_target(host, level, pos).and_then(|(at, face)| {
-                let handler = level.capability(&mut *host, &ITEMS, at, Some(face))?;
-                (0..handler.size(&mut *host)).find_map(|slot| {
-                    let resource = handler.resource(&mut *host, slot)?;
-                    let amount = handler.amount(&mut *host, slot);
-                    (amount > 0).then(|| (resource.item().id(&*host), amount))
-                })
-            });
-            let target = match target {
-                Some((item, count)) => format!("{item} x{count}"),
-                None => "empty".to_owned(),
-            };
+            let config = leaf_config_of(&data);
+            let target = item_target_text(host, level, pos, config);
             format!(
-                "Mercurial Item Extractor at {pos:?}: target {target}, wires {}, inserters {}, t={}",
+                "Mercurial Item Extractor at {pos:?}: target {target}, wires {}, inserters {}, filter {}, freq {}, enabled {}, dir {}, facing {}, t={}",
                 read_wires(&data).len(),
                 reachable_nodes(&*host, level, pos, ITEM_INSERTER).len(),
+                applied_filter_of(&data).summary(),
+                config.frequency,
+                config.enabled,
+                config
+                    .direction_override
+                    .map_or("none", wand::direction_name),
+                node_facing(&*host, level, pos).as_str(),
                 level.game_time(&*host).unwrap_or(0)
             )
         }
         Some(ITEM_INSERTER) => {
-            let target = item_target(host, level, pos).and_then(|(at, face)| {
-                let handler = level.capability(&mut *host, &ITEMS, at, Some(face))?;
-                (0..handler.size(&mut *host)).find_map(|slot| {
-                    let resource = handler.resource(&mut *host, slot)?;
-                    let amount = handler.amount(&mut *host, slot);
-                    (amount > 0).then(|| (resource.item().id(&*host), amount))
-                })
-            });
-            let target = match target {
-                Some((item, count)) => format!("{item} x{count}"),
-                None => "empty".to_owned(),
-            };
+            let config = leaf_config_of(&data);
+            let target = item_target_text(host, level, pos, config);
             format!(
-                "Mercurial Item Inserter at {pos:?}: target {target}, wires {}, extractors {}, t={}",
+                "Mercurial Item Inserter at {pos:?}: target {target}, wires {}, extractors {}, filter {}, freq {}, enabled {}, dir {}, facing {}, t={}",
                 read_wires(&data).len(),
                 reachable_nodes(&*host, level, pos, ITEM_EXTRACTOR).len(),
+                applied_filter_of(&data).summary(),
+                config.frequency,
+                config.enabled,
+                config
+                    .direction_override
+                    .map_or("none", wand::direction_name),
+                node_facing(&*host, level, pos).as_str(),
                 level.game_time(&*host).unwrap_or(0)
             )
         }
@@ -5217,6 +6240,32 @@ mod tests {
         write_str(&mut nbt, KEY_INPUT_ITEM, "minecraft:blackstone");
         assert_eq!(read_str(&nbt, KEY_INPUT_ITEM), "minecraft:blackstone");
         assert_eq!(read_str(&nbt, "missing"), "");
+    }
+
+    #[test]
+    fn an_absent_direction_reads_as_none() {
+        let mut nbt = Compound::new();
+        assert_eq!(
+            leaf_config_of(&nbt).direction_override,
+            None,
+            "a fresh leaf has no direction override (not DOWN)"
+        );
+        write_leaf_config(&mut nbt, &LeafConfig::default());
+        assert_eq!(
+            leaf_config_of(&nbt).direction_override,
+            None,
+            "the none override round-trips as -1"
+        );
+        let cycled = LeafConfig {
+            direction_override: Some(wand::DIR_UP),
+            ..LeafConfig::default()
+        };
+        write_leaf_config(&mut nbt, &cycled);
+        assert_eq!(
+            leaf_config_of(&nbt).direction_override,
+            Some(wand::DIR_UP),
+            "a cycled override reads back"
+        );
     }
 
     #[test]

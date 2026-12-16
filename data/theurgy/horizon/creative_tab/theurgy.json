@@ -357,7 +357,20 @@
     "theurgy:sulfur_attuned_divination_rod_common",
     "theurgy:sulfur_attuned_divination_rod_rare",
     "theurgy:sulfur_attuned_divination_rod_precious",
-    "theurgy:amethyst_divination_rod"
+    "theurgy:amethyst_divination_rod",
+    "theurgy:list_filter",
+    "theurgy:attribute_filter",
+    "theurgy:mercurial_wand",
+    "theurgy:empty_jar_icon",
+    "theurgy:empty_jar_iron_band_icon",
+    "theurgy:empty_jar_labeled_icon",
+    "theurgy:empty_ceramic_jar_icon",
+    "theurgy:empty_ceramic_jar_labeled_icon",
+    "theurgy:jar_label_icon",
+    "theurgy:jar_label_frame_abundant_icon",
+    "theurgy:jar_label_frame_common_icon",
+    "theurgy:jar_label_frame_rare_icon",
+    "theurgy:jar_label_frame_precious_icon"
   ],
   "title": "Theurgy"
 }
