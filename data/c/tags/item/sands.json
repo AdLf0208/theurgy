@@ -1,6 +1,6 @@
 {
   "values": [
-    "minecraft:red_sand",
-    "minecraft:sand"
+    "#c:sands/colorless",
+    "#c:sands/red"
   ]
 }

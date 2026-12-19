@@ -1,7 +1,9 @@
 {
-  "variants": {
-    "": {
-      "model": "minecraft:block/furnace"
+  "multipart": [
+    {
+      "apply": {
+        "model": "theurgy:block/sal_ammoniac_tank"
+      }
     }
-  }
+  ]
 }

@@ -1,12 +1,18 @@
 {
+  "template": "minecraft:glass",
+  "item": true,
   "properties": {
-    "explosion_resistance": 1.0,
-    "hardness": 1.0,
-    "light": 0,
-    "map_color": 6,
-    "occludes": false,
+    "hardness": 1,
+    "explosion_resistance": 1,
     "requires_tool": false,
-    "sounds": "minecraft:copper_block"
+    "sounds": "minecraft:iron_block"
   },
-  "template": "minecraft:copper_block"
+  "state_properties": {
+    "enabled": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "enabled": "true"
+  }
 }

@@ -1,3 +1,12 @@
 {
-  "template": "minecraft:gunpowder"
+  "template": "minecraft:diamond",
+  "components": {
+    "minecraft:item_name": {
+      "translate": "item.theurgy.alchemical_sulfur_nutmeg",
+      "with": [
+        {"translate": "item.theurgy.alchemical_sulfur_nutmeg.source"},
+        {"translate": "theurgytheurgy.alchemical_tier.abundant"}
+      ]
+    }
+  }
 }

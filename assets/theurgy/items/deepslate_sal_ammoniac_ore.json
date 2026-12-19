@@ -1,6 +1,6 @@
 {
   "model": {
-    "model": "theurgy:block/deepslate_sal_ammoniac_ore",
-    "type": "minecraft:model"
+    "type": "minecraft:model",
+    "model": "theurgy:item/deepslate_sal_ammoniac_ore"
   }
 }

@@ -1,12 +1,91 @@
 {
+  "template": "minecraft:glass",
+  "item": true,
   "properties": {
-    "explosion_resistance": 1.0,
-    "hardness": 1.0,
-    "light": 0,
-    "map_color": 6,
-    "occludes": false,
+    "hardness": 1,
+    "explosion_resistance": 1,
     "requires_tool": false,
-    "sounds": "minecraft:copper_block"
+    "sounds": "minecraft:iron_block"
   },
-  "template": "minecraft:copper_block"
+  "shapes": {
+    "property": "facing",
+    "values": {
+      "east": [
+        [
+          0,
+          0.25,
+          0.25,
+          0.25,
+          0.75,
+          0.75
+        ]
+      ],
+      "west": [
+        [
+          0.75,
+          0.25,
+          0.25,
+          1,
+          0.75,
+          0.75
+        ]
+      ],
+      "north": [
+        [
+          0.25,
+          0.25,
+          0.75,
+          0.75,
+          0.75,
+          1
+        ]
+      ],
+      "south": [
+        [
+          0.25,
+          0.25,
+          0,
+          0.75,
+          0.75,
+          0.25
+        ]
+      ],
+      "up": [
+        [
+          0.25,
+          0,
+          0.25,
+          0.75,
+          0.25,
+          0.75
+        ]
+      ],
+      "down": [
+        [
+          0.25,
+          0.75,
+          0.25,
+          0.75,
+          1,
+          0.75
+        ]
+      ]
+    }
+  },
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "down",
+        "up",
+        "north",
+        "south",
+        "west",
+        "east"
+      ]
+    }
+  },
+  "default_state": {
+    "facing": "up"
+  }
 }

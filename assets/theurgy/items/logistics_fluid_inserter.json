@@ -1,6 +1,6 @@
 {
   "model": {
-    "model": "theurgy:block/logistics_fluid_inserter",
-    "type": "minecraft:model"
+    "type": "minecraft:model",
+    "model": "theurgy:item/logistics_fluid_inserter"
   }
 }

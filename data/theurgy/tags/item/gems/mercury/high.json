@@ -1,6 +1,6 @@
 {
   "values": [
-    "minecraft:diamond",
-    "minecraft:emerald"
+    "#c:gems/diamond",
+    "#c:gems/emerald"
   ]
 }

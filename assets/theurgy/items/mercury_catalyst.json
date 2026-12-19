@@ -1,6 +1,11 @@
 {
   "model": {
-    "model": "theurgy:block/mercury_catalyst",
-    "type": "minecraft:model"
+    "type": "minecraft:model",
+    "model": "theurgy:item/mercury_catalyst",
+    "tints": [
+      {
+        "type": "theurgy:mercury_catalyst_tint"
+      }
+    ]
   }
 }

@@ -1,6 +1,6 @@
 {
   "model": {
-    "model": "theurgy:block/reformation_target_pedestal",
-    "type": "minecraft:model"
+    "type": "minecraft:model",
+    "model": "theurgy:item/reformation_target_pedestal"
   }
 }

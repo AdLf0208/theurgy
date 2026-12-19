@@ -1,10 +1,20 @@
 {
-  "variants": {
-    "lit=false": {
-      "model": "minecraft:block/furnace"
+  "multipart": [
+    {
+      "apply": {
+        "model": "theurgy:block/liquefaction_cauldron_lower"
+      },
+      "when": {
+        "half": "lower"
+      }
     },
-    "lit=true": {
-      "model": "minecraft:block/furnace_on"
+    {
+      "apply": {
+        "model": "theurgy:block/liquefaction_cauldron_upper"
+      },
+      "when": {
+        "half": "upper"
+      }
     }
-  }
+  ]
 }

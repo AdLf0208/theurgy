@@ -1,6 +1,10 @@
 {
   "model": {
-    "model": "theurgy:item/alchemical_salt",
-    "type": "minecraft:model"
+    "type": "minecraft:special",
+    "base": "theurgy:item/empty_ceramic_jar_icon",
+    "model": {
+      "type": "theurgy:alchemical_derivative",
+      "jar": "theurgy:item/empty_ceramic_jar_icon"
+    }
   }
 }

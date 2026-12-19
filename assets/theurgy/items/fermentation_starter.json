@@ -1,6 +1,6 @@
 {
   "model": {
-    "model": "theurgy:item/fermentation_starter",
-    "type": "minecraft:model"
+    "type": "minecraft:model",
+    "model": "theurgy:item/fermentation_starter"
   }
 }

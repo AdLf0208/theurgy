@@ -1,6 +1,6 @@
 {
   "model": {
-    "model": "theurgy:block/sulfuric_flux_emitter",
-    "type": "minecraft:model"
+    "type": "minecraft:model",
+    "model": "theurgy:item/sulfuric_flux_emitter"
   }
 }

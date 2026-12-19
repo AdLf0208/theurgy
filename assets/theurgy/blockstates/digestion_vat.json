@@ -1,10 +1,9 @@
 {
-  "variants": {
-    "open=false": {
-      "model": "minecraft:block/furnace_on"
-    },
-    "open=true": {
-      "model": "minecraft:block/furnace"
+  "multipart": [
+    {
+      "apply": {
+        "model": "theurgy:block/digestion_vat"
+      }
     }
-  }
+  ]
 }

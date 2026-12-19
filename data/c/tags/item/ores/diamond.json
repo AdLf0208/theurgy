@@ -1,6 +1,5 @@
 {
   "values": [
-    "minecraft:deepslate_diamond_ore",
-    "minecraft:diamond_ore"
+    "#minecraft:diamond_ores"
   ]
 }
