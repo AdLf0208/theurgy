@@ -1,0 +1,56 @@
+[
+ {
+  "file": "lava_from_crystallized_lava.json",
+  "evaporant": null,
+  "solute": {
+   "kind": "item",
+   "items": [
+    "theurgy:crystallized_lava"
+   ]
+  },
+  "output": "minecraft:lava",
+  "output_mb": 1000,
+  "time": 100
+ },
+ {
+  "file": "sal_ammoniac_from_water.json",
+  "evaporant": {
+   "fluid": "minecraft:water",
+   "fluid_mb": 1000
+  },
+  "solute": null,
+  "output": "theurgy:sal_ammoniac",
+  "output_mb": 100,
+  "time": 100
+ },
+ {
+  "file": "sal_ammoniac_from_water_and_sal_ammoniac_crystal.json",
+  "evaporant": {
+   "fluid": "minecraft:water",
+   "fluid_mb": 1000
+  },
+  "solute": {
+   "kind": "tag",
+   "tag": "c:gems/sal_ammoniac",
+   "items": [
+    "theurgy:sal_ammoniac_crystal"
+   ]
+  },
+  "output": "theurgy:sal_ammoniac",
+  "output_mb": 1000,
+  "time": 100
+ },
+ {
+  "file": "water_from_crystallized_water.json",
+  "evaporant": null,
+  "solute": {
+   "kind": "item",
+   "items": [
+    "theurgy:crystallized_water"
+   ]
+  },
+  "output": "minecraft:water",
+  "output_mb": 1000,
+  "time": 100
+ }
+]

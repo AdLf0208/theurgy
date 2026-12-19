@@ -7,6 +7,8 @@
 //! copper wire item connects two blocks within Manhattan range 32
 //! (`ItemRegistry.COPPER_WIRE`, a `WireItem` of max range 32).
 
+use crate::filters::AppliedFilter;
+
 /// A block position in the logistics graph.
 pub type Pos = [i32; 3];
 
@@ -139,6 +141,49 @@ pub fn placement_facing(clicked: Facing, behind: Option<(bool, Facing)>) -> Faci
     }
 }
 
+/// Whether a node survives the block behind its facing (upstream
+/// `canSurvive`): any block that is not air holds it — the item, fluid and
+/// connection node classes all accept a non-solid machine face too. An
+/// unreadable state reads as air.
+#[must_use]
+pub fn survives_behind(behind: Option<&str>) -> bool {
+    behind.is_some_and(|id| !is_air(id))
+}
+
+/// Vanilla's `BlockState.isAir`: the three air blocks.
+fn is_air(id: &str) -> bool {
+    matches!(
+        id,
+        "minecraft:air" | "minecraft:cave_air" | "minecraft:void_air"
+    )
+}
+
+/// Whether an `update_shape` drops the node to air: upstream returns air
+/// only when the changed neighbour is the block behind the facing
+/// (`changed == facing.opposite()`) and that neighbour no longer satisfies
+/// [`survives_behind`]; every other direction keeps the node's state.
+#[must_use]
+pub fn drops_on_update(facing: Facing, changed: Facing, neighbour_is_air: bool) -> bool {
+    changed == facing.opposite() && neighbour_is_air
+}
+
+/// Whether an applied filter means the node carries one (upstream
+/// `HAS_FILTER`: `!filter().isEmpty()`): any configured filter, including an
+/// unconfigured attribute filter item (never empty upstream).
+#[must_use]
+pub fn carries_filter(applied: &AppliedFilter) -> bool {
+    !applied.is_empty()
+}
+
+/// Upstream's write-on-change rule
+/// (`LogisticsItemConnectorBlockEntity.updateBlockStateToMatchFilter`): the
+/// new `has_filter` value only when the block state disagrees with the
+/// filter, `None` when it already matches (each write is a block update).
+#[must_use]
+pub fn has_filter_update(current: bool, carries: bool) -> Option<bool> {
+    (current != carries).then_some(carries)
+}
+
 /// The copper wire's maximum Manhattan range (`new WireItem(..., 32)`).
 pub const WIRE_MAX_RANGE: i32 = 32;
 /// The extractors' slow tick (`EXTRACTION_EVERY_N_TICKS`): one second.
@@ -185,6 +230,27 @@ pub fn toggle_wire(edges: &mut Vec<(Pos, Pos)>, a: Pos, b: Pos) -> usize {
         None => edges.push((a, b)),
     }
     edges.len()
+}
+
+/// The copper wires a removed node refunds: one per stored wire edge
+/// (upstream `Wires.removeWiresFor(pos)` returns every `Wire` touching the
+/// node, and this port stores each edge at both ends), saturating at
+/// `u32::MAX` for a stack count.
+#[must_use]
+pub fn wire_refund(wires: &[Pos]) -> u32 {
+    u32::try_from(wires.len()).unwrap_or(u32::MAX)
+}
+
+/// A surviving neighbour's wire list once `removed` is gone: every entry
+/// equal to it is dropped (upstream's graph is keyed by position, so
+/// removing a node removes the whole edge from both ends).
+#[must_use]
+pub fn wires_after_removal(neighbours: &[Pos], removed: Pos) -> Vec<Pos> {
+    neighbours
+        .iter()
+        .copied()
+        .filter(|held| *held != removed)
+        .collect()
 }
 
 /// Every position reachable from `start` through `edges` (undirected),
@@ -622,6 +688,113 @@ mod tests {
         assert_eq!(
             placement_facing(Facing::East, Some((false, Facing::East))),
             Facing::East
+        );
+    }
+
+    /// Upstream `canSurvive`: any block that is not air holds a node; the
+    /// three air blocks and an unreadable state do not.
+    #[test]
+    fn a_node_survives_on_any_non_air_block() {
+        assert!(survives_behind(Some("minecraft:stone")));
+        assert!(survives_behind(Some("minecraft:chest")));
+        assert!(
+            survives_behind(Some("theurgy:logistics_connector_node")),
+            "a node may stand against another node"
+        );
+        assert!(!survives_behind(Some("minecraft:air")));
+        assert!(!survives_behind(Some("minecraft:cave_air")));
+        assert!(!survives_behind(Some("minecraft:void_air")));
+        assert!(
+            !survives_behind(None),
+            "an unreadable block state reads as air"
+        );
+    }
+
+    /// A removed node refunds one copper wire per stored edge, and none
+    /// for a node that was never wired.
+    #[test]
+    fn a_removed_node_refunds_one_wire_per_edge() {
+        assert_eq!(wire_refund(&[]), 0);
+        assert_eq!(wire_refund(&[B]), 1);
+        assert_eq!(wire_refund(&[B, C, D]), 3);
+    }
+
+    /// A survivor's list loses exactly the removed node; every other entry
+    /// stays, in order.
+    #[test]
+    fn a_survivor_forgets_only_the_removed_node() {
+        assert_eq!(wires_after_removal(&[A, C, A], A), vec![C]);
+        assert_eq!(wires_after_removal(&[B, C], A), vec![B, C]);
+        assert_eq!(wires_after_removal(&[A], A), Vec::<Pos>::new());
+        assert_eq!(wires_after_removal(&[], A), Vec::<Pos>::new());
+    }
+
+    /// Upstream `updateShape`: only the direction behind the facing can
+    /// drop the node, and only once that neighbour is air; a non-air
+    /// neighbour and every other direction keep the node as it is.
+    #[test]
+    fn update_shape_drops_only_when_the_target_is_air() {
+        for facing in Facing::ALL {
+            let behind = facing.opposite();
+            assert!(drops_on_update(facing, behind, true));
+            assert!(!drops_on_update(facing, behind, false));
+            for other in Facing::ALL.into_iter().filter(|&dir| dir != behind) {
+                assert!(
+                    !drops_on_update(facing, other, true),
+                    "{facing:?}: a neighbour on the {other:?} side never drops the node"
+                );
+            }
+        }
+        assert!(drops_on_update(Facing::East, Facing::West, true));
+        assert!(!drops_on_update(Facing::East, Facing::East, true));
+    }
+
+    /// Any configured filter is carried; no filter or an empty list is not,
+    /// and an attribute filter item counts even unconfigured.
+    #[test]
+    fn has_filter_follows_the_applied_filter() {
+        use crate::filters::{AppliedFilter, AttributeMode, FilterEntry};
+        assert!(!carries_filter(&AppliedFilter::None));
+        assert!(
+            !carries_filter(&AppliedFilter::List {
+                entries: Vec::new(),
+                deny: false,
+                respect: false,
+            }),
+            "an empty list filter is not applied at all"
+        );
+        assert!(carries_filter(&AppliedFilter::List {
+            entries: vec![FilterEntry {
+                item: "minecraft:stone".into(),
+                data: String::new(),
+            }],
+            deny: true,
+            respect: false,
+        }));
+        assert!(
+            carries_filter(&AppliedFilter::Attribute {
+                tests: Vec::new(),
+                mode: AttributeMode::AcceptOr,
+            }),
+            "an attribute filter item is never empty upstream"
+        );
+    }
+
+    /// The state is written only when it disagrees with the filter:
+    /// applying writes true, taking back writes false, a match writes nothing.
+    #[test]
+    fn has_filter_is_written_only_on_a_change() {
+        assert_eq!(has_filter_update(false, false), None);
+        assert_eq!(has_filter_update(true, true), None);
+        assert_eq!(
+            has_filter_update(false, true),
+            Some(true),
+            "apply writes true"
+        );
+        assert_eq!(
+            has_filter_update(true, false),
+            Some(false),
+            "take writes false"
         );
     }
 }

@@ -1,6 +1,7 @@
 {
   "default_state": {
-    "facing": "up"
+    "facing": "up",
+    "has_filter": "false"
   },
   "properties": {
     "explosion_resistance": 0.1,
@@ -22,6 +23,9 @@
         "west",
         "east"
       ]
+    },
+    "has_filter": {
+      "type": "boolean"
     }
   },
   "template": "minecraft:copper_block"

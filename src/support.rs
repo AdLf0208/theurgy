@@ -13,14 +13,15 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicI64, Ordering};
 
 use mod_api::{
-    BlockClick, BlockEntityRef, BlockEntityTickEvent, BlockState, Command, CommandArgument,
-    CommandArgumentValue, CommandSource, Compound, Direction, FLUIDS, Flow, FluidIdentity,
-    FluidResource, FluidStack, Hand, Host, HostTransaction, ITEMS, Identifier, InteractionResult,
-    ItemCraftedEvent, ItemKey, ItemPlace, ItemResource, ItemStack, LevelHost, LevelRef,
-    LivingEntityUseItemFinishEvent, ModBlockEntityView, ModContainer, ModFluidTanks, PlayerRef,
-    Registrar, ReleaseUsingEvent, RunModCommandEvent, ServerHost, StateForPlacementEvent, Tag,
-    Text, UseDurationEvent, UseItemEvent, UseItemOnEvent, UseOnEvent, UseWithoutItemEvent,
-    WorldFluid, fluid_util,
+    BlockClick, BlockEntityRef, BlockEntityTickEvent, BlockSide, BlockState, BreakBlockEvent,
+    CanSurviveEvent, CapabilityKey, Command, CommandArgument, CommandArgumentValue, CommandSource,
+    Compound, Direction, FLUIDS, Flow, FluidIdentity, FluidResource, FluidStack, Hand, Host,
+    HostTransaction, ITEMS, Identifier, InteractionResult, ItemCraftedEvent, ItemKey, ItemPlace,
+    ItemResource, ItemStack, LevelHost, LevelRef, LevelTicksHost, LivingEntityUseItemFinishEvent,
+    MenuClickedEvent, MenuClosedEvent, MenuRef, MenuReplace, ModBlockEntityView, ModContainer,
+    ModFluidTanks, PlayerRef, Registrar, ReleaseUsingEvent, RunModCommandEvent, ServerHost,
+    StateForPlacementEvent, Tag, Text, UpdateShapeEvent, UseDurationEvent, UseItemEvent,
+    UseItemOnEvent, UseOnEvent, UseWithoutItemEvent, WorldFluid, fluid_util,
 };
 
 use crate::accumulation::{self, AccBucketMove, AccStep, Accumulator};
@@ -28,7 +29,9 @@ use crate::caloric;
 use crate::digestion::{self, DigestionBucketMove, DigestionStep, DigestionVat};
 use crate::distillation::{self, Distiller};
 use crate::fermentation::{self, Vat, VatBucketMove, VatStep};
+use crate::filters::AttributeKind;
 use crate::filters::{self, AppliedFilter, AttributeMode, AttributeTest, FilterEntry};
+use crate::heat;
 use crate::incubation::{self, IncubationStep, Incubator, VesselKind};
 use crate::liquefaction::{self, BucketMove, Cauldron, CauldronStep};
 use crate::logistics::{self, Facing};
@@ -366,6 +369,9 @@ pub fn declare(r: &mut dyn Registrar) {
     r.block_part(deepslate_sal_ore, crate::SalAmmoniacOrePart);
     // The divination rods (0.2.16): one stateless ItemPart on each rod item.
     declare_rods(r);
+    // The attribute filter's right click opens its menu (0.2.32).
+    let attribute_filter = r.item_key(filters::ATTRIBUTE_FILTER);
+    r.item_part(attribute_filter, crate::AttributeFilterPart);
     r.block_container(&oven, oven_container());
     r.block_container(&brazier, brazier_container());
     // The distiller's combined wrapper is the oven's shape: fill the input,
@@ -410,6 +416,17 @@ pub fn declare(r: &mut dyn Registrar) {
     // The tank: no item container upstream (only its fluid handler is
     // registered); its 2-bucket tank takes any fluid.
     r.block_fluids(&sal_tank, tank_fluids());
+    // The heat capabilities (upstream's HEAT_PROVIDER on the brazier and
+    // HEAT_RECEIVER on the four heat consumers): this mod declares both
+    // itself, since the pin's capability list has no heat entry.
+    r.block_capability(&HEAT_PROVIDER, &brazier, |_host, at, _state, _entity| {
+        Some(Box::new(BrazierHeat { at }))
+    });
+    for block in [oven, distiller, cauldron, incubator] {
+        r.block_capability(&HEAT_RECEIVER, &block, |_host, at, _state, _entity| {
+            Some(Box::new(ConsumerHeat { at }))
+        });
+    }
 }
 
 /// The tank below the accumulator: upstream's `Tank(BUCKET_VOLUME * 2)`
@@ -543,6 +560,22 @@ pub fn declare_commands(commands: &mut Vec<Command>) {
     commands.push(Command::new("theurgy filter tagadd <tag:text>"));
     commands.push(Command::new("theurgy filter tagaddinv <tag:text>"));
     commands.push(Command::new("theurgy filter tagremove <tag:text>"));
+    commands.push(Command::new("theurgy filter traitadd <trait:word>"));
+    commands.push(Command::new("theurgy filter traitaddinv <trait:word>"));
+    commands.push(Command::new("theurgy filter traitremove <trait:word>"));
+    commands.push(Command::new("theurgy filter enchantadd <enchantment:text>"));
+    commands.push(Command::new(
+        "theurgy filter enchantaddinv <enchantment:text>",
+    ));
+    commands.push(Command::new(
+        "theurgy filter enchantremove <enchantment:text>",
+    ));
+    commands.push(Command::new("theurgy filter nameadd <name:text>"));
+    commands.push(Command::new("theurgy filter nameaddinv <name:text>"));
+    commands.push(Command::new("theurgy filter nameremove <name:text>"));
+    commands.push(Command::new("theurgy filter addedby <mod:text>"));
+    commands.push(Command::new("theurgy filter addedbyinv <mod:text>"));
+    commands.push(Command::new("theurgy filter addedbyremove <mod:text>"));
     commands.push(Command::new("theurgy filter attror"));
     commands.push(Command::new("theurgy filter attrand"));
     commands.push(Command::new("theurgy filter attrdeny"));
@@ -570,14 +603,11 @@ pub fn oven_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>
     }
     let now = level.game_time(&*host).unwrap_or(0).max(0).unsigned_abs();
     if heat_sample_due(now) {
-        // `HeatConsumerBehaviour.isHeated`: the lit provider below first,
-        // else this consumer's own receiver hot-until (the caloric
+        // `HeatConsumerBehaviour.isHeated`: a heat provider on any side
+        // first, else this consumer's own receiver hot-until (the caloric
         // emitter's push, `caloric::is_hot`).
-        let heated = heat_below(&*host, level, pos)
-            || caloric::is_hot(
-                read_long(&event.entity.nbt, KEY_HOT_UNTIL),
-                i64::try_from(now).unwrap_or(i64::MAX),
-            );
+        let hot_until = read_long(&event.entity.nbt, KEY_HOT_UNTIL);
+        let heated = sampled_heat(host, level, pos, hot_until, now);
         write_int(&mut event.entity.nbt, KEY_HEAT, i32::from(heated));
         set_lit(host, level, pos, heated);
     }
@@ -666,14 +696,11 @@ pub fn distiller_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEven
     }
     let now = level.game_time(&*host).unwrap_or(0).max(0).unsigned_abs();
     if heat_sample_due(now) {
-        // `HeatConsumerBehaviour.isHeated`: the lit provider below first,
-        // else this consumer's own receiver hot-until (the caloric
+        // `HeatConsumerBehaviour.isHeated`: a heat provider on any side
+        // first, else this consumer's own receiver hot-until (the caloric
         // emitter's push, `caloric::is_hot`).
-        let heated = heat_below(&*host, level, pos)
-            || caloric::is_hot(
-                read_long(&event.entity.nbt, KEY_HOT_UNTIL),
-                i64::try_from(now).unwrap_or(i64::MAX),
-            );
+        let hot_until = read_long(&event.entity.nbt, KEY_HOT_UNTIL);
+        let heated = sampled_heat(host, level, pos, hot_until, now);
         write_int(&mut event.entity.nbt, KEY_HEAT, i32::from(heated));
         set_lit(host, level, pos, heated);
     }
@@ -760,14 +787,11 @@ pub fn cauldron_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent
     }
     let now = level.game_time(&*host).unwrap_or(0).max(0).unsigned_abs();
     if heat_sample_due(now) {
-        // `HeatConsumerBehaviour.isHeated`: the lit provider below first,
-        // else this consumer's own receiver hot-until (the caloric
+        // `HeatConsumerBehaviour.isHeated`: a heat provider on any side
+        // first, else this consumer's own receiver hot-until (the caloric
         // emitter's push, `caloric::is_hot`).
-        let heated = heat_below(&*host, level, pos)
-            || caloric::is_hot(
-                read_long(&event.entity.nbt, KEY_HOT_UNTIL),
-                i64::try_from(now).unwrap_or(i64::MAX),
-            );
+        let hot_until = read_long(&event.entity.nbt, KEY_HOT_UNTIL);
+        let heated = sampled_heat(host, level, pos, hot_until, now);
         write_int(&mut event.entity.nbt, KEY_HEAT, i32::from(heated));
         set_lit(host, level, pos, heated);
     }
@@ -1212,14 +1236,11 @@ pub fn incubator_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEven
     }
     let now = level.game_time(&*host).unwrap_or(0).max(0).unsigned_abs();
     if heat_sample_due(now) {
-        // `HeatConsumerBehaviour.isHeated`: the lit provider below first,
-        // else this consumer's own receiver hot-until (the caloric
+        // `HeatConsumerBehaviour.isHeated`: a heat provider on any side
+        // first, else this consumer's own receiver hot-until (the caloric
         // emitter's push, `caloric::is_hot`).
-        let heated = heat_below(&*host, level, pos)
-            || caloric::is_hot(
-                read_long(&event.entity.nbt, KEY_HOT_UNTIL),
-                i64::try_from(now).unwrap_or(i64::MAX),
-            );
+        let hot_until = read_long(&event.entity.nbt, KEY_HOT_UNTIL);
+        let heated = sampled_heat(host, level, pos, hot_until, now);
         write_int(&mut event.entity.nbt, KEY_HEAT, i32::from(heated));
         // `HeatConsumerBehaviour` writes `lit` only where the block has the
         // property; the incubator declares none.
@@ -1628,9 +1649,10 @@ fn read_caloric_target(data: &Compound) -> Option<[i32; 3]> {
 /// `CaloricFluxEmitterBlockEntity.tickServer`: every 20 ticks, while
 /// enabled (no neighbour redstone signal), spend 100 stored flux to keep
 /// the linked consumer hot for 120 ticks — only when that consumer could
-/// craft and is not already hot past the next slow tick. The spend lands
-/// in the consumer's saved `hotUntil` (`setHotUntil` upstream), which its
-/// 20-tick heat sample then reads.
+/// craft and is not already hot past the next slow tick. The consumer is
+/// reached through the mod's `HEAT_RECEIVER` capability (upstream's
+/// `getCapability(HEAT_RECEIVER, …)`), and the push lands in its saved
+/// `hotUntil` through `HeatReceiver::set_hot_until` (`setHotUntil`).
 pub fn caloric_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
     let Some(level) = level_in_place(host) else {
         return;
@@ -1642,39 +1664,26 @@ pub fn caloric_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<
     }
     let now = i64::try_from(now_u64).unwrap_or(i64::MAX);
     let enabled = !level.has_neighbor_signal(&*host, pos);
-    let mut flux = read_int(&event.entity.nbt, KEY_FLUX)
-        .clamp(0, i32::try_from(caloric::FLUX_CAPACITY).unwrap_or(i32::MAX))
-        as u32;
+    let flux = read_int(&event.entity.nbt, KEY_FLUX)
+        .clamp(0, i32::try_from(caloric::FLUX_CAPACITY).unwrap_or(i32::MAX)) as u32;
     let Some(target) =
         read_caloric_target(&event.entity.nbt).filter(|at| caloric::in_range(pos, *at))
     else {
         return;
     };
-    let Some(entity) = host.block_entity(level, target) else {
+    let Some(receiver) = level.capability(&mut *host, &HEAT_RECEIVER, target, None) else {
         return;
     };
-    let Some(kind) = entity.kind(&*host).map(|kind| kind.id(&*host)) else {
+    let ready = receiver.ready_to_receive(&mut *host);
+    let hot_until = receiver.hot_until(&mut *host);
+    let Some((left, until)) = caloric::push(now, enabled, flux, ready, hot_until) else {
         return;
     };
-    if !matches!(kind.as_str(), OVEN | DISTILLER | CAULDRON | INCUBATOR) {
-        return;
-    }
-    if !consumer_ready(host, level, target, &kind) {
-        return;
-    }
-    let saved = entity.data(&*host).unwrap_or_default();
-    let hot_until = read_long(&saved, KEY_HOT_UNTIL);
-    let Some((left, until)) = caloric::push(now, enabled, flux, true, hot_until) else {
-        return;
-    };
-    let mut patch = Compound::new();
-    write_long(&mut patch, KEY_HOT_UNTIL, until);
-    if entity.merge_data(host, patch).is_ok() {
-        flux = left;
+    if receiver.set_hot_until(&mut *host, until) {
         write_int(
             &mut event.entity.nbt,
             KEY_FLUX,
-            i32::try_from(flux).unwrap_or(i32::MAX),
+            i32::try_from(left).unwrap_or(i32::MAX),
         );
     }
 }
@@ -2101,11 +2110,66 @@ fn set_wire(host: &mut dyn ServerHost, level: LevelRef, at: [i32; 3], other: [i3
             wires.push(other);
         }
     } else {
-        wires.retain(|held| *held != other);
+        wires = logistics::wires_after_removal(&wires, other);
     }
     let mut patch = Compound::new();
     write_wires(&mut patch, &wires);
     let _ = entity.merge_data(host, patch);
+}
+
+/// Upstream `LogisticsItemConnectorBlock.onRemove` (the fluid connector and
+/// the connection node classes run the same removal): a broken logistics node
+/// refunds one copper wire per stored wire edge and the filter item it
+/// carries, and every surviving node forgets it
+/// (`Wires.get(level).removeWiresFor(pos)`).
+///
+/// The pin gives this moment no writable hook of its own: `block_drops` and
+/// `affect_neighbors_after_removal` run on a read-only `LevelHost` (the first
+/// cannot even build an `ItemStack` - `LevelHost` has no `item_key` - and the
+/// second only collects neighbour updates). `break_block` is the removal hook
+/// that carries a `ServerHost`, so the player-break path is ported here; a
+/// piston or `/setblock` removal keeps upstream's refund unimplemented
+/// (recorded in `notes.md`).
+pub fn logistics_break_block(host: &mut dyn ServerHost, event: &mut BreakBlockEvent<'_>) {
+    if event.cancelled {
+        return;
+    }
+    let pos = event.pos;
+    let Some(level) = level_in_place(&*host) else {
+        return;
+    };
+    let Some(entity) = host.block_entity(level, pos) else {
+        return;
+    };
+    if !is_logistics(&*host, entity) {
+        return;
+    }
+    let data = entity.data(&*host).unwrap_or_default();
+    let wires = read_wires(&data);
+    let applied = applied_filter_of(&data);
+    // One copper-wire stack for every edge, as upstream pops
+    // `new ItemStack(COPPER_WIRE, removedWires)`.
+    let refund = logistics::wire_refund(&wires);
+    if refund > 0
+        && let Some(key) = item_key(&*host, COPPER_WIRE)
+        && let Some(stack) = ItemStack::new(key, refund)
+    {
+        let _ = level.pop_resource(&mut *host, pos, stack);
+    }
+    // The filter's own `onRemove` drops the configured filter item.
+    if !applied.is_empty()
+        && let Some(stack) = build_filter_stack(&*host, &applied)
+    {
+        let _ = level.pop_resource(&mut *host, pos, stack);
+    }
+    // Every survivor drops the edge to the removed node.
+    for other in wires {
+        if let Some(neighbour) = host.block_entity(level, other)
+            && is_logistics(&*host, neighbour)
+        {
+            set_wire(host, level, other, pos, false);
+        }
+    }
 }
 
 /// Every logistics block of kind `want` reachable from `start` through
@@ -2251,6 +2315,40 @@ pub fn logistics_state_for_placement(
     };
     let facing = logistics::placement_facing(clicked, behind);
     Some(level.state_with_property(event.state, "facing", facing.as_str()))
+}
+
+/// Upstream `LogisticsConnectionNodeBlock.canSurvive`: the block behind the
+/// node's facing (its recorded target) must not be air. Replaces vanilla's
+/// rule for the five logistics nodes; an unreadable neighbour reads as air.
+pub fn logistics_can_survive(level: &dyn LevelHost, event: &mut CanSurviveEvent) -> Option<bool> {
+    let facing = level
+        .state_property(event.state, "facing")
+        .and_then(Facing::from_name)
+        .unwrap_or_default();
+    let behind = logistics::target_of([event.pos.x, event.pos.y, event.pos.z], facing);
+    let behind = level
+        .block_state(behind)
+        .and_then(|state| level.state_block(state));
+    Some(logistics::survives_behind(behind))
+}
+
+/// Upstream `LogisticsConnectionNodeBlock.updateShape`: the node drops to air
+/// when the neighbour on the side behind its facing is gone; any other
+/// neighbour keeps its state.
+pub fn logistics_update_shape(
+    level: &mut dyn LevelTicksHost,
+    event: &mut UpdateShapeEvent,
+) -> Option<BlockState> {
+    let facing = level
+        .state_property(event.state, "facing")
+        .and_then(Facing::from_name)
+        .unwrap_or_default();
+    let neighbour_is_air = !logistics::survives_behind(level.state_block(event.neighbour));
+    if logistics::drops_on_update(facing, facing_of(event.direction), neighbour_is_air) {
+        level.block_state_id("minecraft:air")
+    } else {
+        None
+    }
 }
 
 /// The readout's fluid target: the handler's position and first tank,
@@ -2488,11 +2586,10 @@ pub fn item_extractor_tick(host: &mut dyn ServerHost, event: &mut BlockEntityTic
             && let Some(resource) = source_handler.resource(&mut *host, slot)
         {
             let stack = resource.as_stack();
-            let id = stack.item().id(&*host);
-            let data = stack_data_text(stack);
+            let facts = stack_facts(&*host, level, stack);
             let in_tag = |item: &str, tag: &str| in_item_tag(&*host, item, tag);
-            if own_filter.test_item_tagged(&id, &data, &in_tag)
-                && dest_filter.test_item_tagged(&id, &data, &in_tag)
+            if own_filter.test_item_facts(&facts, &in_tag)
+                && dest_filter.test_item_facts(&facts, &in_tag)
             {
                 source_slot = Some(slot);
                 source_resource = Some(resource);
@@ -2702,6 +2799,7 @@ pub fn logistics_use_without_item(
             .unwrap_or(false);
         if sneaking {
             set_node_filter(host, level, pos, &AppliedFilter::None);
+            sync_has_filter(host, level, pos, &AppliedFilter::None);
             if let Some(stack) = build_filter_stack(&*host, &applied)
                 && let Some(player) = host.player(event.click.player)
             {
@@ -2743,6 +2841,34 @@ fn is_leaf_node(id: &str) -> bool {
     id == ITEM_EXTRACTOR || id == ITEM_INSERTER || id == FLUID_EXTRACTOR || id == FLUID_INSERTER
 }
 
+/// A saved attribute test's kind int and configured value (kind 0 is InTag
+/// and also the absent-key default, so pre-0.2.29 saves read unchanged).
+fn filter_test_fields(test: &AttributeTest) -> (i32, &str) {
+    match &test.kind {
+        AttributeKind::InTag(value) => (0, value),
+        AttributeKind::Standard(trait_) => (1, trait_.as_str()),
+        AttributeKind::Enchant(value) => (2, value),
+        AttributeKind::Name(value) => (3, value),
+        AttributeKind::AddedBy(value) => (4, value),
+    }
+}
+
+/// The test for a saved kind int and value; a standard-trait word this port
+/// does not ship reads back as the InTag form (the pre-0.2.29 shape).
+fn test_from_fields(kind: i32, value: String, inverted: bool) -> AttributeTest {
+    let kind = match kind {
+        1 => match filters::StandardTrait::parse(&value) {
+            Some(trait_) => AttributeKind::Standard(trait_),
+            None => AttributeKind::InTag(value),
+        },
+        2 => AttributeKind::Enchant(value),
+        3 => AttributeKind::Name(value),
+        4 => AttributeKind::AddedBy(value),
+        _ => AttributeKind::InTag(value),
+    };
+    AttributeTest { kind, inverted }
+}
+
 /// The filter applied to a node, from its saved compound.
 fn applied_filter_of(data: &Compound) -> AppliedFilter {
     match read_int(data, KEY_FILTER_KIND) {
@@ -2763,9 +2889,12 @@ fn applied_filter_of(data: &Compound) -> AppliedFilter {
         2 => {
             let count = read_int(data, KEY_FILTER_ATTR_COUNT).max(0) as usize;
             let tests = (0..count)
-                .map(|index| AttributeTest {
-                    tag: read_str(data, &format!("filterAttr{index}Tag")),
-                    inverted: read_int(data, &format!("filterAttr{index}Inv")) != 0,
+                .map(|index| {
+                    test_from_fields(
+                        read_int(data, &format!("filterAttr{index}Kind")),
+                        read_str(data, &format!("filterAttr{index}Tag")),
+                        read_int(data, &format!("filterAttr{index}Inv")) != 0,
+                    )
                 })
                 .collect();
             AppliedFilter::Attribute {
@@ -2795,7 +2924,9 @@ fn write_applied_filter(data: &mut Compound, filter: &AppliedFilter) {
                 i32::try_from(tests.len()).unwrap_or(i32::MAX),
             );
             for (index, test) in tests.iter().enumerate() {
-                write_str(data, &format!("filterAttr{index}Tag"), &test.tag);
+                let (kind, value) = filter_test_fields(test);
+                write_int(data, &format!("filterAttr{index}Kind"), kind);
+                write_str(data, &format!("filterAttr{index}Tag"), value);
                 write_int(
                     data,
                     &format!("filterAttr{index}Inv"),
@@ -2897,10 +3028,137 @@ fn set_node_filter(
     let _ = entity.merge_data(host, patch);
 }
 
+/// Write the node's `has_filter` block state to match the filter it carries
+/// (`LogisticsItemConnectorBlockEntity.updateBlockStateToMatchFilter`): the
+/// property is the filter's emptiness inverted, written only on a change
+/// (each write is a block update; `set_block_property` keeps the block
+/// entity, as the `lit` write).
+fn sync_has_filter(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    pos: [i32; 3],
+    filter: &AppliedFilter,
+) {
+    let carries = logistics::carries_filter(filter);
+    let current = level.block_property(&*host, pos, "has_filter").as_deref() == Some("true");
+    if let Some(want) = logistics::has_filter_update(current, carries) {
+        let _ = host.set_block_property(pos, "has_filter", if want { "true" } else { "false" });
+    }
+}
+
 /// A stack's data fingerprint for respect-data matching: its
 /// `custom_data` compound as text (empty for a plain stack).
 fn stack_data_text(stack: &ItemStack) -> String {
     format!("{:?}", rod_custom_data_of(stack))
+}
+
+/// The facts one stack offers the attribute tests: every stack-only read the
+/// pin has, filled from the game (the pure rules combine them in `filters`).
+fn stack_facts(host: &dyn ServerHost, level: LevelRef, stack: &ItemStack) -> filters::StackFacts {
+    let as_host: &dyn Host = host;
+    let key = stack.item();
+    filters::StackFacts {
+        item: key.id(as_host),
+        data: stack_data_text(stack),
+        damage: stack.damage(),
+        damaged: stack.is_damaged(),
+        max_damage: host.max_damage(key).unwrap_or(0),
+        enchantments: stack_enchantments(stack),
+        name: stack_item_name(as_host, stack),
+        renamed: stack_has_custom_name(stack),
+        burn_time: host.item_burn_time(key).unwrap_or(0),
+        smeltable: has_recipe_for(as_host, level, stack, "minecraft:smelting"),
+        smokable: has_recipe_for(as_host, level, stack, "minecraft:smoking"),
+        blastable: has_recipe_for(as_host, level, stack, "minecraft:blasting"),
+        max_stack_size: host.max_stack_size(key).unwrap_or(0),
+        equippable: ItemResource::of(stack).equippable_slot(as_host).is_some(),
+        compostable: host.item_compost_chance(key).is_some(),
+        placeable: host.item_block(key).is_some(),
+        consumable: item_has_component(as_host, stack, "minecraft:food"),
+    }
+}
+
+/// Whether the level's recipe matcher takes `stack` for `kind`
+/// (`LevelRef::recipe_for`, upstream's `getRecipeFor(type, input, level)`):
+/// an unknown type, a refusal or no match reads false, as upstream's
+/// `isPresent()` does.
+fn has_recipe_for(host: &dyn Host, level: LevelRef, stack: &ItemStack, kind: &str) -> bool {
+    let Ok(kind) = Identifier::parse(kind) else {
+        return false;
+    };
+    matches!(
+        level.recipe_for(host, &kind, &mod_api::RecipeInput::Single(stack.clone())),
+        Ok(Some(_))
+    )
+}
+
+/// The effective `minecraft:item_name` of a stack, as plain characters:
+/// the stack's own override when present, else the item prototype's default.
+/// Upstream's `ItemNameAttribute.extractCustomName` reads exactly this
+/// component (not `minecraft:custom_name`), so the port keeps its semantics.
+fn stack_item_name(host: &dyn Host, stack: &ItemStack) -> String {
+    let own = stack.components().and_then(|components| {
+        components
+            .as_nbt()
+            .get(&"minecraft:item_name".into())
+            .cloned()
+    });
+    let tag = own.or_else(|| host.item_default_component(stack.item(), "minecraft:item_name"));
+    match tag.and_then(|tag| host.text_from_nbt(&tag).ok().flatten()) {
+        Some(text) => text.plain(),
+        None => String::new(),
+    }
+}
+
+/// Whether the stack carries its own `minecraft:custom_name` (upstream
+/// `RENAMED`'s `stack.has(DataComponents.CUSTOM_NAME)`).
+fn stack_has_custom_name(stack: &ItemStack) -> bool {
+    let components = stack.components();
+    let key = "minecraft:custom_name";
+    components.is_some_and(|components| components.as_nbt().get(&key.into()).is_some())
+}
+
+/// The enchantments a stack carries, from its stored
+/// `minecraft:enchantments` component (`{"levels": {id: level}}` at this
+/// version; the flat map is accepted too): (id, level) with positive levels.
+fn stack_enchantments(stack: &ItemStack) -> Vec<(String, u32)> {
+    let Some(patch) = stack.components() else {
+        return Vec::new();
+    };
+    let Some(Tag::Compound(outer)) = patch.as_nbt().get(&"minecraft:enchantments".into()) else {
+        return Vec::new();
+    };
+    let levels = match outer.get(&"levels".into()) {
+        Some(Tag::Compound(levels)) => levels,
+        _ => outer,
+    };
+    levels
+        .iter()
+        .filter_map(|(id, level)| {
+            let level = match level {
+                Tag::Int(value) => u32::try_from(*value).ok()?,
+                Tag::Byte(value) => u32::try_from(*value).ok()?,
+                Tag::Short(value) => u32::try_from(*value).ok()?,
+                _ => return None,
+            };
+            (level > 0).then(|| (id.to_string_lossy(), level))
+        })
+        .collect()
+}
+
+/// Whether the stack effectively carries component `id`: its own patch
+/// entry, else the item's prototype default (a patch removal hides it).
+fn item_has_component(host: &dyn Host, stack: &ItemStack, id: &str) -> bool {
+    if let Some(patch) = stack.components().map(|components| components.as_nbt()) {
+        let has = |wanted: &str| patch.iter().any(|(key, _)| key.to_string_lossy() == wanted);
+        if has(&format!("!{id}")) {
+            return false;
+        }
+        if has(id) {
+            return true;
+        }
+    }
+    host.item_default_component(stack.item(), id).is_some()
 }
 
 /// The list configuration carried by a list filter stack.
@@ -2954,13 +3212,20 @@ fn attribute_filter_of_stack(host: &dyn Host, stack: &ItemStack) -> Option<Appli
         Some(Tag::List(items)) => items
             .iter()
             .filter_map(|item| match item {
-                Tag::Compound(test) => Some(AttributeTest {
-                    tag: rod_data_string(test, "tag").unwrap_or_default(),
-                    inverted: matches!(test.get(&"inverted".into()), Some(Tag::Int(v)) if *v != 0),
-                }),
+                Tag::Compound(test) => {
+                    let kind = match test.get(&"kind".into()) {
+                        Some(Tag::Int(value)) => *value,
+                        _ => 0,
+                    };
+                    let value =
+                        rod_data_string(test, "value").or_else(|| rod_data_string(test, "tag"))?;
+                    let inverted =
+                        matches!(test.get(&"inverted".into()), Some(Tag::Int(v)) if *v != 0);
+                    Some(test_from_fields(kind, value, inverted))
+                }
                 _ => None,
             })
-            .filter(|test| !test.tag.is_empty())
+            .filter(|test| !filter_test_fields(test).1.is_empty())
             .collect(),
         _ => Vec::new(),
     };
@@ -2988,8 +3253,15 @@ fn filter_inner_compound(filter: &AppliedFilter) -> Compound {
                 tests
                     .iter()
                     .map(|test| {
+                        let (kind, value) = filter_test_fields(test);
                         let mut compound = Compound::new();
-                        compound.insert("tag".into(), Tag::String(test.tag.as_str().into()));
+                        compound.insert("kind".into(), Tag::Int(kind));
+                        compound.insert("value".into(), Tag::String(value.into()));
+                        if let AttributeKind::InTag(tag) = &test.kind {
+                            // The pre-0.2.29 key, kept so an older reader still
+                            // sees its InTag tests.
+                            compound.insert("tag".into(), Tag::String(tag.as_str().into()));
+                        }
                         compound.insert("inverted".into(), Tag::Int(i32::from(test.inverted)));
                         Tag::Compound(compound)
                     })
@@ -3286,6 +3558,7 @@ fn filter_apply(
         return Some(InteractionResult::Success);
     }
     set_node_filter(host, level, pos, &applied);
+    sync_has_filter(host, level, pos, &applied);
     feedback(host, format!("filter applied: {}", applied.summary()));
     Some(InteractionResult::Success)
 }
@@ -3298,6 +3571,484 @@ fn held_main_stack(host: &dyn Host, player: PlayerRef) -> Option<(u32, ItemStack
         .iter()
         .find(|(slot, _)| usize::try_from(*slot).ok() == Some(selected))
         .map(|(slot, stack)| (*slot, stack.clone()))
+}
+
+// ---------------------------------------------------------------------------
+// The attribute filter's menu (0.2.32)
+// ---------------------------------------------------------------------------
+
+/// One open filter menu: whose it is, its window id, which hand opened it and
+/// the attribute row the Add buttons act on.
+struct FilterMenu {
+    uuid: u128,
+    window: i32,
+    hand: Hand,
+    selected: usize,
+}
+
+/// The open filter menus. The pin's server menus move nothing on a click, so
+/// the menu's whole state (ghost slots, rows) is the container's, rebuilt by
+/// [`filter_menu_slots`] and written with `menu_set_items`; this registry only
+/// remembers which window is a filter menu.
+static FILTER_MENUS: Mutex<Vec<FilterMenu>> = Mutex::new(Vec::new());
+
+/// The item of a menu control, or `None` when the game does not know it.
+fn menu_stack(host: &dyn Host, id: &str, count: u32) -> Option<ItemStack> {
+    let key = item_key(host, id)?;
+    ItemStack::new(key, count)
+}
+
+/// The display stack of the selected-attributes slot: the filter item, its
+/// count the number of configured tests (one when none, so the slot shows).
+fn filter_display_stack(host: &dyn Host, tests: usize) -> Option<ItemStack> {
+    let mut stack = menu_stack(host, filters::ATTRIBUTE_FILTER, 1)?;
+    stack
+        .set_count(u32::try_from(tests).unwrap_or(1).max(1))
+        .ok()?;
+    Some(stack)
+}
+
+/// The item tags of `stack`, named and sorted (`ItemStack.getTags()`).
+fn stack_tags(host: &dyn Host, stack: &ItemStack) -> Vec<String> {
+    let tags = host.tags();
+    let mut names: Vec<String> = tags
+        .item_tags(stack.item())
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|key| tags.name(*key))
+        .map(|id| id.to_string())
+        .collect();
+    names.sort();
+    names.dedup();
+    names
+}
+
+/// Every slot of the filter menu: the reference ghost slot, the selected
+/// display, the derived-attribute rows (the reference item, its count the row
+/// number so a row is identifiable) and the three buttons.
+fn filter_menu_slots(
+    host: &dyn Host,
+    reference: Option<&ItemStack>,
+    tests: usize,
+    derived: &[AttributeTest],
+) -> Vec<Option<ItemStack>> {
+    let mut slots: Vec<Option<ItemStack>> = vec![None; filters::MENU_SLOTS];
+    slots[filters::MENU_REFERENCE_SLOT] = reference.cloned();
+    slots[filters::MENU_SELECTED_SLOT] = filter_display_stack(host, tests);
+    for (row, _) in derived
+        .iter()
+        .take(filters::MENU_ATTRIBUTE_ROWS)
+        .enumerate()
+    {
+        let Some(mut stack) = reference.cloned() else {
+            break;
+        };
+        // The row number as the count names the row.
+        if stack.set_count(u32::try_from(row + 1).unwrap_or(1)).is_ok() {
+            slots[filters::MENU_ATTRIBUTE_FIRST + row] = Some(stack);
+        }
+    }
+    slots[filters::MENU_ADD_SLOT] = menu_stack(host, "minecraft:emerald", 1);
+    slots[filters::MENU_ADD_INVERTED_SLOT] = menu_stack(host, "minecraft:redstone", 1);
+    slots[filters::MENU_CLEAR_SLOT] = menu_stack(host, "minecraft:barrier", 1);
+    slots
+}
+
+/// A stack's menu facts: the item id and count ([`filters::MenuStack`]).
+fn menu_stack_of(host: &dyn Host, stack: &ItemStack) -> filters::MenuStack {
+    filters::MenuStack {
+        item: stack.item().id(host),
+        count: stack.count(),
+    }
+}
+
+/// The filter menu's open: the attribute filter's main-hand right click
+/// (upstream `FilterItem.use` opens `AttributeFilterMenu`; sneak passes). The
+/// pin's item-keyed menu form is the server chest menu `open_menu`, shown by a
+/// stock client as a chest.
+pub fn attribute_filter_use_item(
+    host: &mut dyn ServerHost,
+    event: &mut UseItemEvent<'_>,
+) -> Option<InteractionResult> {
+    if event.hand != Hand::Main {
+        return None;
+    }
+    if event.stack.item().id(&*host) != filters::ATTRIBUTE_FILTER {
+        return None;
+    }
+    let filter = attribute_filter_of_stack(&*host, event.stack)?;
+    let tests = match &filter {
+        AppliedFilter::Attribute { tests, .. } => tests.len(),
+        _ => 0,
+    };
+    let slots = filter_menu_slots(&*host, None, tests, &[]);
+    match host.open_menu(
+        event.player,
+        filters::MENU_ROWS,
+        Text::literal("Attribute Filter"),
+        slots,
+        MenuReplace::CloseFirst,
+    ) {
+        Ok(Some(window)) => {
+            if let Ok(mut menus) = FILTER_MENUS.lock() {
+                menus.retain(|menu| !(menu.uuid == event.player && menu.window == window));
+                menus.push(FilterMenu {
+                    uuid: event.player,
+                    window,
+                    hand: event.hand,
+                    selected: 0,
+                });
+            }
+            Some(InteractionResult::Success)
+        }
+        _ => None,
+    }
+}
+
+/// A click in the filter menu (`menu_clicked`): the pin's server menus move
+/// nothing, so every rule is here. Ghost slots copy the cursor (upstream
+/// `GhostItemMenu.clicked`), a shift-click from the inventory copies into the
+/// reference slot (its `quickMoveStack`), the rows select, Add appends the
+/// selected attribute to the held filter, Clear empties it, and the player's
+/// own slots exchange with the cursor as vanilla plans a pickup.
+pub fn filter_menu_clicked(host: &mut dyn ServerHost, event: &mut MenuClickedEvent) {
+    let (hand, selected) = {
+        let Ok(menus) = FILTER_MENUS.lock() else {
+            return;
+        };
+        let Some(menu) = menus
+            .iter()
+            .find(|menu| menu.uuid == event.uuid && menu.window == event.window)
+        else {
+            return;
+        };
+        (menu.hand, menu.selected)
+    };
+    let Ok(slot) = usize::try_from(event.slot) else {
+        return;
+    };
+    let Some(player) = host.player(event.uuid) else {
+        return;
+    };
+    let Some(menu) = host.menu(event.uuid, event.window) else {
+        return;
+    };
+    if slot >= filters::MENU_SLOTS {
+        // The player's inventory below the menu: a shift-click copies one
+        // into the reference ghost slot, a pickup exchanges with the cursor.
+        if event.mode == 1 {
+            let Some(stack) = menu.slot(&*host, slot).flatten() else {
+                return;
+            };
+            if menu
+                .slot(&*host, filters::MENU_REFERENCE_SLOT)
+                .flatten()
+                .is_none()
+            {
+                let mut one = stack;
+                let _ = one.set_count(1);
+                refresh_filter_menu(host, event.uuid, event.window, Some(one));
+            }
+            return;
+        }
+        // Only a plain pickup is planned: a swap, throw or drag click moves
+        // nothing here (the menu's own mode buttons are the slots above).
+        if event.mode == 0 {
+            filter_menu_pickup(host, menu, slot);
+        }
+        return;
+    }
+    let mut new_selected = selected;
+    match slot {
+        filters::MENU_REFERENCE_SLOT => {
+            let carried = menu.carried(&*host).flatten();
+            let carried_facts = carried.as_ref().map(|stack| menu_stack_of(&*host, stack));
+            let ghost = filters::ghost_click(carried_facts.as_ref());
+            let placed = ghost.and_then(|ghost| menu_stack(&*host, &ghost.item, ghost.count));
+            refresh_filter_menu(host, event.uuid, event.window, placed);
+        }
+        filters::MENU_ADD_SLOT | filters::MENU_ADD_INVERTED_SLOT => {
+            let Some(reference) = menu.slot(&*host, filters::MENU_REFERENCE_SLOT).flatten() else {
+                return;
+            };
+            let dimension = host.dimension();
+            let Some(level) = host.level(dimension) else {
+                return;
+            };
+            let facts = stack_facts(&*host, level, &reference);
+            let tags = stack_tags(&*host, &reference);
+            let derived = filters::derive_tests(&facts, &tags);
+            let Some(row) = derived.get(selected).or_else(|| derived.first()) else {
+                return;
+            };
+            let mut test = row.clone();
+            test.inverted = slot == filters::MENU_ADD_INVERTED_SLOT;
+            let Some((_, held)) = held_main_stack(&*host, player) else {
+                return;
+            };
+            let Some(mut filter) = attribute_filter_of_stack(&*host, &held) else {
+                return;
+            };
+            let AppliedFilter::Attribute { tests, .. } = &mut filter else {
+                return;
+            };
+            let added = filters::add_test(tests, &test);
+            let count = tests.len();
+            if added {
+                let mut next = held.clone();
+                write_filter_to_stack(&mut next, &filter);
+                write_held(host, player, hand, &next);
+                let _ = player.tell(
+                    host,
+                    Text::literal(format!(
+                        "attribute added: {}; held filter: {}",
+                        filter_test_fields(&test).1,
+                        filter.summary()
+                    )),
+                );
+            }
+            refresh_filter_menu(host, event.uuid, event.window, Some(reference));
+            new_selected = selected.min(count.saturating_sub(1));
+        }
+        filters::MENU_CLEAR_SLOT => {
+            let Some((_, held)) = held_main_stack(&*host, player) else {
+                return;
+            };
+            let Some(mut filter) = attribute_filter_of_stack(&*host, &held) else {
+                return;
+            };
+            let AppliedFilter::Attribute { tests, .. } = &mut filter else {
+                return;
+            };
+            tests.clear();
+            let mut next = held.clone();
+            write_filter_to_stack(&mut next, &filter);
+            write_held(host, player, hand, &next);
+            let reference = menu.slot(&*host, filters::MENU_REFERENCE_SLOT).flatten();
+            refresh_filter_menu(host, event.uuid, event.window, reference);
+            new_selected = 0;
+        }
+        row if (filters::MENU_ATTRIBUTE_FIRST
+            ..filters::MENU_ATTRIBUTE_FIRST + filters::MENU_ATTRIBUTE_ROWS)
+            .contains(&row) =>
+        {
+            new_selected = row - filters::MENU_ATTRIBUTE_FIRST;
+        }
+        _ => {}
+    }
+    if let Ok(mut menus) = FILTER_MENUS.lock()
+        && let Some(menu) = menus
+            .iter_mut()
+            .find(|menu| menu.uuid == event.uuid && menu.window == event.window)
+    {
+        menu.selected = new_selected;
+    }
+}
+
+/// Rewrite the menu's slots after a change: the reference ghost slot shows
+/// `reference` exactly (a caller that keeps it passes the read-back stack),
+/// the rows derive from it and the display counts the held filter's tests.
+fn refresh_filter_menu(
+    host: &mut dyn ServerHost,
+    uuid: u128,
+    window: i32,
+    reference: Option<ItemStack>,
+) {
+    let (derived, tests) = match reference.as_ref() {
+        Some(reference) => {
+            let dimension = host.dimension();
+            let Some(level) = host.level(dimension) else {
+                return;
+            };
+            let facts = stack_facts(&*host, level, reference);
+            let tags = stack_tags(&*host, reference);
+            let held_filter = host
+                .player(uuid)
+                .and_then(|player| held_main_stack(&*host, player))
+                .and_then(|(_, held)| attribute_filter_of_stack(&*host, &held));
+            let tests = match held_filter {
+                Some(AppliedFilter::Attribute { tests, .. }) => tests.len(),
+                _ => 0,
+            };
+            (filters::derive_tests(&facts, &tags), tests)
+        }
+        None => (Vec::new(), 0),
+    };
+    let slots = filter_menu_slots(&*host, reference.as_ref(), tests, &derived);
+    let _ = host.menu_set_items(uuid, window, slots);
+}
+
+/// One pickup click in the menu's player inventory (`Slot` pickup): the pure
+/// [`filters::pickup_plan`] decides, this moves the stacks.
+fn filter_menu_pickup(host: &mut dyn ServerHost, menu: MenuRef, slot: usize) {
+    let cursor = menu.carried(&*host).flatten();
+    let slot_stack = menu.slot(&*host, slot).flatten();
+    let max = slot_stack
+        .as_ref()
+        .and_then(|stack| host.max_stack_size(stack.item()))
+        .unwrap_or(64);
+    let cursor_facts = cursor.as_ref().map(|stack| menu_stack_of(&*host, stack));
+    let slot_facts = slot_stack
+        .as_ref()
+        .map(|stack| menu_stack_of(&*host, stack));
+    let plan = filters::pickup_plan(cursor_facts.as_ref(), slot_facts.as_ref(), max);
+    let cursor_place = ItemPlace::PlayerCursor { menu };
+    let slot_place = ItemPlace::MenuSlot { menu, slot };
+    let committed: Result<(), ()> = host.transaction(|host, tx| match plan {
+        filters::PickupPlan::Nothing => Ok(()),
+        filters::PickupPlan::MoveAll { from, .. } => {
+            let (stack, source, dest) = match from {
+                filters::PickupSide::Cursor => (cursor.as_ref(), &cursor_place, &slot_place),
+                filters::PickupSide::Slot => (slot_stack.as_ref(), &slot_place, &cursor_place),
+            };
+            let stack = stack.ok_or(())?;
+            move_place(host, tx, source, dest, stack, stack.count())
+        }
+        filters::PickupPlan::Merge { amount } => {
+            let stack = slot_stack.as_ref().ok_or(())?;
+            move_place(host, tx, &slot_place, &cursor_place, stack, amount)
+        }
+        filters::PickupPlan::Swap => {
+            let cursor = cursor.as_ref().ok_or(())?;
+            let slot_stack = slot_stack.as_ref().ok_or(())?;
+            let a = ItemResource::of(cursor);
+            let b = ItemResource::of(slot_stack);
+            let (c, s) = (cursor.count(), slot_stack.count());
+            if cursor_place.extract(host, tx, &a, c) != c {
+                return Err(());
+            }
+            if slot_place.extract(host, tx, &b, s) != s {
+                return Err(());
+            }
+            if cursor_place.insert(host, tx, &b, s) != s {
+                return Err(());
+            }
+            if slot_place.insert(host, tx, &a, c) != c {
+                return Err(());
+            }
+            Ok(())
+        }
+    });
+    let _ = committed;
+}
+
+/// Move exactly `amount` of `stack` from one place to another in `tx`; a
+/// short move aborts the transaction.
+fn move_place(
+    host: &mut dyn ServerHost,
+    tx: &mod_api::Transaction,
+    from: &ItemPlace,
+    to: &ItemPlace,
+    stack: &ItemStack,
+    amount: u32,
+) -> Result<(), ()> {
+    if amount == 0 {
+        return Ok(());
+    }
+    let resource = ItemResource::of(stack);
+    if from.extract(host, tx, &resource, amount) != amount {
+        return Err(());
+    }
+    if to.insert(host, tx, &resource, amount) != amount {
+        return Err(());
+    }
+    Ok(())
+}
+
+/// The filter menu closed: forget its window (a later menu reusing the id is
+/// not this one).
+pub fn filter_menu_closed(_host: &mut dyn ServerHost, event: &mut MenuClosedEvent) {
+    if let Ok(mut menus) = FILTER_MENUS.lock() {
+        menus.retain(|menu| !(menu.uuid == event.uuid && menu.window == event.window));
+    }
+}
+
+/// The test edit a `/theurgy filter` subcommand names: the kind and its
+/// readout label, whether it inverts and whether it removes. `Err` carries
+/// the usage/refusal line; `Ok(None)` is a subcommand of another family.
+fn attribute_edit(
+    event: &RunModCommandEvent<'_>,
+    sub: &str,
+) -> Result<Option<(AttributeKind, String, bool, bool)>, String> {
+    let string_argument = |name: &str| match event.command.argument(name).cloned() {
+        Some(CommandArgumentValue::String(raw)) => Some(raw),
+        _ => None,
+    };
+    match sub {
+        "traitadd" | "traitaddinv" | "traitremove" => {
+            let usage = "usage: /theurgy filter traitadd|traitaddinv|traitremove <trait:word>";
+            let Some(word) = string_argument("trait") else {
+                return Err(usage.to_owned());
+            };
+            let Some(trait_) = filters::StandardTrait::parse(&word) else {
+                let shipped = filters::StandardTrait::ALL
+                    .iter()
+                    .map(|trait_| trait_.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                return Err(format!(
+                    "attribute refused: unknown standard trait '{word}' (shipped: {shipped})"
+                ));
+            };
+            Ok(Some((
+                AttributeKind::Standard(trait_),
+                word,
+                sub == "traitaddinv",
+                sub == "traitremove",
+            )))
+        }
+        "enchantadd" | "enchantaddinv" | "enchantremove" => {
+            let usage =
+                "usage: /theurgy filter enchantadd|enchantaddinv|enchantremove <enchantment:text>";
+            let Some(raw) = string_argument("enchantment") else {
+                return Err(usage.to_owned());
+            };
+            let id = if raw.contains(':') {
+                raw
+            } else {
+                format!("minecraft:{raw}")
+            };
+            Ok(Some((
+                AttributeKind::Enchant(id.clone()),
+                id,
+                sub == "enchantaddinv",
+                sub == "enchantremove",
+            )))
+        }
+        "nameadd" | "nameaddinv" | "nameremove" => {
+            let usage = "usage: /theurgy filter nameadd|nameaddinv|nameremove <name:text>";
+            let Some(raw) = string_argument("name") else {
+                return Err(usage.to_owned());
+            };
+            let name = raw.trim().to_owned();
+            if name.is_empty() {
+                return Err(usage.to_owned());
+            }
+            Ok(Some((
+                AttributeKind::Name(name.clone()),
+                name,
+                sub == "nameaddinv",
+                sub == "nameremove",
+            )))
+        }
+        "addedby" | "addedbyinv" | "addedbyremove" => {
+            let usage = "usage: /theurgy filter addedby|addedbyinv|addedbyremove <mod:text>";
+            let Some(raw) = string_argument("mod") else {
+                return Err(usage.to_owned());
+            };
+            let mod_id = raw.trim().to_owned();
+            if mod_id.is_empty() {
+                return Err(usage.to_owned());
+            }
+            Ok(Some((
+                AttributeKind::AddedBy(mod_id.clone()),
+                format!("added_by[{mod_id}]"),
+                sub == "addedbyinv",
+                sub == "addedbyremove",
+            )))
+        }
+        _ => Ok(None),
+    }
 }
 
 /// `/theurgy filter ...`: configure the held list filter by command — the
@@ -3351,6 +4102,34 @@ fn filter_command_line(
                 format!("minecraft:{tag}")
             })
         };
+        match attribute_edit(event, sub) {
+            Err(line) => return line,
+            Ok(Some((kind, label, inverted, removing))) => {
+                if removing {
+                    let Some(index) = tests.iter().position(|test| test.kind == kind) else {
+                        return format!("attribute refused: no {label} test in the held filter");
+                    };
+                    tests.remove(index);
+                } else {
+                    tests.push(AttributeTest { kind, inverted });
+                }
+                let _ = store(host, &tests, mode);
+                let summary = AppliedFilter::Attribute {
+                    tests: tests.clone(),
+                    mode,
+                }
+                .summary();
+                return if removing {
+                    format!("attribute test removed: {label}; held filter: {summary}")
+                } else {
+                    format!(
+                        "attribute test added: {}{label}; held filter: {summary}",
+                        if inverted { "!" } else { "" }
+                    )
+                };
+            }
+            Ok(None) => {}
+        }
         return match sub {
             "show" | "" => format!(
                 "held filter: {}",
@@ -3365,7 +4144,10 @@ fn filter_command_line(
                     return "usage: /theurgy filter tagadd|tagaddinv <tag:text>".to_owned();
                 };
                 let inverted = sub == "tagaddinv";
-                tests.push(AttributeTest { tag: tag.clone(), inverted });
+                tests.push(AttributeTest {
+                    kind: AttributeKind::InTag(tag.clone()),
+                    inverted,
+                });
                 let _ = store(host, &tests, mode);
                 format!(
                     "attribute tag added: {}{tag}; held filter: {}",
@@ -3381,7 +4163,10 @@ fn filter_command_line(
                 let Some(tag) = tag_argument(event) else {
                     return "usage: /theurgy filter tagremove <tag:text>".to_owned();
                 };
-                let Some(index) = tests.iter().position(|test| test.tag == tag) else {
+                let Some(index) = tests
+                    .iter()
+                    .position(|test| matches!(&test.kind, AttributeKind::InTag(t) if t == &tag))
+                else {
                     return format!("attribute refused: no tag test #{tag} in the held filter");
                 };
                 tests.remove(index);
@@ -3412,7 +4197,7 @@ fn filter_command_line(
                     .summary()
                 )
             }
-            _ => "usage: /theurgy filter tagadd|tagaddinv|tagremove <tag:text> or attror|attrand|attrdeny|show"
+            _ => "usage: /theurgy filter tagadd|tagaddinv|tagremove <tag:text>, traitadd|traitaddinv|traitremove <trait:word>, enchantadd|enchantaddinv|enchantremove <enchantment:text>, nameadd|nameaddinv|nameremove <name:text>, addedby|addedbyinv|addedbyremove <mod:text> or attror|attrand|attrdeny|show"
                 .to_owned(),
         };
     }
@@ -5431,16 +6216,116 @@ fn feedback(host: &mut dyn ServerHost, line: impl Into<String>) {
 // Heat, fuel and the hand
 // ---------------------------------------------------------------------------
 
-/// `HeatConsumerBehaviour.hasHeatProvider`: a lit heat provider directly below, which in this
-/// slice is the pyromantic brazier with `lit=true`.
-fn heat_below(host: &dyn Host, level: LevelRef, pos: [i32; 3]) -> bool {
-    let below = [pos[0], pos[1] - 1, pos[2]];
-    level
-        .block(host, below)
-        .map(|block| block.id(host))
-        .as_deref()
-        == Some(BRAZIER)
-        && level.block_property(host, below, "lit").as_deref() == Some("true")
+/// Upstream `HeatProvider` (`HeatProvider.java`): a block that can heat a
+/// neighbouring heat consumer, asked by the consumer through the face it
+/// reaches the provider on.
+pub trait HeatProvider {
+    /// `HeatProvider.isHot`.
+    fn is_hot(&self, host: &mut dyn ServerHost) -> bool;
+}
+
+/// Upstream `HeatReceiver` (`HeatReceiver.java`): a heat consumer a provider
+/// pushes heat into (`setHotUntil`), gated by its readiness
+/// (`CraftingHeatReceiver.readyToReceive`).
+pub trait HeatReceiver {
+    /// `HeatReceiver.getIsHotUntil`.
+    fn hot_until(&self, host: &mut dyn ServerHost) -> i64;
+    /// `HeatReceiver.setHotUntil`: whether the write landed.
+    fn set_hot_until(&self, host: &mut dyn ServerHost, until: i64) -> bool;
+    /// `CraftingHeatReceiver.readyToReceive`.
+    fn ready_to_receive(&self, host: &mut dyn ServerHost) -> bool;
+}
+
+/// The mod's heat-provider capability (`CapabilityRegistry.HEAT_PROVIDER`).
+pub const HEAT_PROVIDER: CapabilityKey<dyn HeatProvider> =
+    CapabilityKey::new(heat::HEAT_PROVIDER_NAME);
+/// The mod's heat-receiver capability (`CapabilityRegistry.HEAT_RECEIVER`).
+pub const HEAT_RECEIVER: CapabilityKey<dyn HeatReceiver> =
+    CapabilityKey::new(heat::HEAT_RECEIVER_NAME);
+
+/// The brazier's `HeatProvider`: hot while its `lit` state is true
+/// (`PyromanticBrazierBlockEntity`: `() -> getBlockState().getValue(LIT)`).
+struct BrazierHeat {
+    at: BlockSide,
+}
+
+impl HeatProvider for BrazierHeat {
+    fn is_hot(&self, host: &mut dyn ServerHost) -> bool {
+        self.at
+            .level
+            .block_property(&*host, self.at.pos, "lit")
+            .as_deref()
+            == Some("true")
+    }
+}
+
+/// A heat consumer's `HeatReceiver`, answered over its saved compound (the
+/// `hotUntil` key) and the live slots its readiness rule reads.
+struct ConsumerHeat {
+    at: BlockSide,
+}
+
+impl HeatReceiver for ConsumerHeat {
+    fn hot_until(&self, host: &mut dyn ServerHost) -> i64 {
+        host.block_entity(self.at.level, self.at.pos)
+            .and_then(|entity| entity.data(&*host))
+            .map_or(0, |data| read_long(&data, KEY_HOT_UNTIL))
+    }
+
+    fn set_hot_until(&self, host: &mut dyn ServerHost, until: i64) -> bool {
+        let Some(entity) = host.block_entity(self.at.level, self.at.pos) else {
+            return false;
+        };
+        let mut patch = Compound::new();
+        write_long(&mut patch, KEY_HOT_UNTIL, until);
+        entity.merge_data(host, patch).is_ok()
+    }
+
+    fn ready_to_receive(&self, host: &mut dyn ServerHost) -> bool {
+        let Some(kind) = host
+            .block_entity(self.at.level, self.at.pos)
+            .and_then(|entity| entity.kind(&*host))
+            .map(|kind| kind.id(&*host))
+        else {
+            return false;
+        };
+        consumer_ready(host, self.at.level, self.at.pos, &kind)
+    }
+}
+
+/// Whether any block next to `pos` answers the heat-provider capability hot
+/// (`HeatConsumerBehaviour.hasHeatProvider`, asked of every side so a foreign
+/// provider can attach anywhere; upstream asks only the block below).
+fn heat_around(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> bool {
+    for facing in Facing::ALL {
+        let (at, side) = heat::provider_at(pos, facing);
+        let Some(provider) =
+            level.capability(&mut *host, &HEAT_PROVIDER, at, Some(direction_of(side)))
+        else {
+            continue;
+        };
+        if provider.is_hot(&mut *host) {
+            return true;
+        }
+    }
+    false
+}
+
+/// One 20-tick heat sample (`HeatConsumerBehaviour.isHeated`): a hot
+/// provider beside the consumer, or the consumer's own receiver hot-until
+/// (the caloric emitter's push).
+fn sampled_heat(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    pos: [i32; 3],
+    hot_until: i64,
+    now: u64,
+) -> bool {
+    heat::heated(
+        heat_around(host, level, pos),
+        hot_until,
+        i64::try_from(now).unwrap_or(i64::MAX),
+    )
 }
 
 /// The block's own `lit` state, written only when it changed (`native_set_block_property`, the
@@ -6310,6 +7195,30 @@ mod tests {
         );
         write_solvent(&mut nbt, None);
         assert_eq!(read_solvent(&nbt), None, "the empty entry reads empty");
+    }
+
+    #[test]
+    fn a_saved_standard_trait_reads_back() {
+        let test = AttributeTest {
+            kind: AttributeKind::Standard(filters::StandardTrait::Smeltable),
+            inverted: true,
+        };
+        let (kind, value) = filter_test_fields(&test);
+        assert_eq!(kind, 1, "a standard trait saves as kind 1");
+        assert_eq!(value, "smeltable");
+        assert_eq!(test_from_fields(kind, value.to_owned(), true), test);
+    }
+
+    #[test]
+    fn a_saved_addedby_reads_back() {
+        let test = AttributeTest {
+            kind: AttributeKind::AddedBy("theurgy".to_owned()),
+            inverted: false,
+        };
+        let (kind, value) = filter_test_fields(&test);
+        assert_eq!(kind, 4, "addedby saves as kind 4");
+        assert_eq!(value, "theurgy");
+        assert_eq!(test_from_fields(kind, value.to_owned(), false), test);
     }
 
     #[test]
