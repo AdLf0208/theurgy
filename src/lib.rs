@@ -22,6 +22,7 @@ pub mod distillation;
 pub mod divination;
 pub mod fermentation;
 pub mod filters;
+pub mod heat;
 pub mod incubation;
 pub mod liquefaction;
 pub mod logistics;
@@ -33,12 +34,12 @@ pub mod wand;
 
 use mod_api::{
     self, BlockEntityEvent, BlockEntityPart, BlockEntityTickEvent, BlockEntityTicksEvent,
-    BlockPart, BlockState, ClientHost, Compound, ExpDropEvent, Flow, Hooks, Host, HostSide,
-    InteractionResult, ItemCraftedEvent, ItemPart, LevelHost, LevelSide,
-    LivingEntityUseItemFinishEvent, RegisterCommandsEvent, Registrar, RegistrationContext,
-    ReleaseUsingEvent, RunModCommandEvent, ServerHost, StateForPlacementEvent, UseAnimation,
-    UseAnimationEvent, UseDurationEvent, UseItemEvent, UseItemOnEvent, UseOnEvent,
-    UseWithoutItemEvent,
+    BlockPart, BlockState, BreakBlockEvent, CanSurviveEvent, ClientHost, Compound, ExpDropEvent,
+    Flow, Hooks, Host, HostSide, InteractionResult, ItemCraftedEvent, ItemPart, LevelHost,
+    LevelSide, LevelTicksHost, LivingEntityUseItemFinishEvent, MenuClickedEvent, MenuClosedEvent,
+    RegisterCommandsEvent, Registrar, RegistrationContext, ReleaseUsingEvent, RunModCommandEvent,
+    ServerHost, StateForPlacementEvent, UpdateShapeEvent, UseAnimation, UseAnimationEvent,
+    UseDurationEvent, UseItemEvent, UseItemOnEvent, UseOnEvent, UseWithoutItemEvent,
 };
 
 #[derive(Default)]
@@ -83,6 +84,38 @@ impl Hooks for Mod {
     /// (upstream stamps it in the recipe's `assemble`).
     fn item_crafted(&self, host: &mut dyn ServerHost, event: &mut ItemCraftedEvent<'_>) {
         support::rod_item_crafted(host, event);
+    }
+
+    /// A player breaks a block: a broken logistics node returns its wires and
+    /// its filter and the surviving nodes forget it (upstream `onRemove`).
+    fn break_block(&self, host: &mut dyn ServerHost, event: &mut BreakBlockEvent<'_>) -> Flow {
+        support::logistics_break_block(host, event);
+        Flow::Continue
+    }
+
+    /// A click in a filter menu (`open_menu`): the pin's server menus move
+    /// nothing, so the menus' rules run here.
+    fn menu_clicked(&self, host: &mut dyn ServerHost, event: &mut MenuClickedEvent) {
+        support::filter_menu_clicked(host, event);
+    }
+
+    /// The filter menu closed: forget its window.
+    fn menu_closed(&self, host: &mut dyn ServerHost, event: &mut MenuClosedEvent) {
+        support::filter_menu_closed(host, event);
+    }
+
+    /// A block click: remembered for the filter menu's same-tick guard, so the
+    /// item release a ctl click delivers with it does not open the menu.
+    fn use_item_on_block(
+        &self,
+        host: HostSide<'_>,
+        event: &mut mod_api::UseItemOnBlockEvent<'_>,
+    ) -> Flow {
+        let HostSide::Server(host) = host else {
+            return Flow::Continue;
+        };
+        support::note_block_use(host, event);
+        Flow::Continue
     }
 }
 
@@ -723,6 +756,18 @@ impl BlockPart for ConnectorNodePart {
     ) -> Option<InteractionResult> {
         support::logistics_use_without_item(host, event)
     }
+
+    fn can_survive(&self, level: &dyn LevelHost, event: &mut CanSurviveEvent) -> Option<bool> {
+        support::logistics_can_survive(level, event)
+    }
+
+    fn update_shape(
+        &self,
+        level: &mut dyn LevelTicksHost,
+        event: &mut UpdateShapeEvent,
+    ) -> Option<BlockState> {
+        support::logistics_update_shape(level, event)
+    }
 }
 
 #[mod_api::horizon_part]
@@ -761,6 +806,18 @@ impl BlockPart for FluidExtractorPart {
         event: &mut UseWithoutItemEvent<'_>,
     ) -> Option<InteractionResult> {
         support::logistics_use_without_item(host, event)
+    }
+
+    fn can_survive(&self, level: &dyn LevelHost, event: &mut CanSurviveEvent) -> Option<bool> {
+        support::logistics_can_survive(level, event)
+    }
+
+    fn update_shape(
+        &self,
+        level: &mut dyn LevelTicksHost,
+        event: &mut UpdateShapeEvent,
+    ) -> Option<BlockState> {
+        support::logistics_update_shape(level, event)
     }
 }
 
@@ -808,6 +865,18 @@ impl BlockPart for FluidInserterPart {
     ) -> Option<InteractionResult> {
         support::logistics_use_without_item(host, event)
     }
+
+    fn can_survive(&self, level: &dyn LevelHost, event: &mut CanSurviveEvent) -> Option<bool> {
+        support::logistics_can_survive(level, event)
+    }
+
+    fn update_shape(
+        &self,
+        level: &mut dyn LevelTicksHost,
+        event: &mut UpdateShapeEvent,
+    ) -> Option<BlockState> {
+        support::logistics_update_shape(level, event)
+    }
 }
 
 #[mod_api::horizon_part]
@@ -846,6 +915,18 @@ impl BlockPart for ItemExtractorPart {
         event: &mut UseWithoutItemEvent<'_>,
     ) -> Option<InteractionResult> {
         support::logistics_use_without_item(host, event)
+    }
+
+    fn can_survive(&self, level: &dyn LevelHost, event: &mut CanSurviveEvent) -> Option<bool> {
+        support::logistics_can_survive(level, event)
+    }
+
+    fn update_shape(
+        &self,
+        level: &mut dyn LevelTicksHost,
+        event: &mut UpdateShapeEvent,
+    ) -> Option<BlockState> {
+        support::logistics_update_shape(level, event)
     }
 }
 
@@ -892,6 +973,18 @@ impl BlockPart for ItemInserterPart {
         event: &mut UseWithoutItemEvent<'_>,
     ) -> Option<InteractionResult> {
         support::logistics_use_without_item(host, event)
+    }
+
+    fn can_survive(&self, level: &dyn LevelHost, event: &mut CanSurviveEvent) -> Option<bool> {
+        support::logistics_can_survive(level, event)
+    }
+
+    fn update_shape(
+        &self,
+        level: &mut dyn LevelTicksHost,
+        event: &mut UpdateShapeEvent,
+    ) -> Option<BlockState> {
+        support::logistics_update_shape(level, event)
     }
 }
 
@@ -998,5 +1091,43 @@ impl ItemPart for DivinationRodPart {
             return;
         };
         support::rod_release_using(host, event);
+    }
+}
+
+/// The attribute filter (0.2.32): its main-hand right click opens the filter
+/// menu upstream's `AttributeFilterItem.createMenu` opens; the menu's clicks
+/// are the mod's (`menu_clicked`), handled in [`support`].
+pub(crate) struct AttributeFilterPart;
+
+#[mod_api::horizon_part]
+impl ItemPart for AttributeFilterPart {
+    fn use_item(
+        &self,
+        host: HostSide<'_>,
+        event: &mut UseItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        let HostSide::Server(host) = host else {
+            return None;
+        };
+        support::filter_use_item(host, event)
+    }
+}
+
+/// The list filter (0.2.35): its main-hand right click opens the 18-slot ghost
+/// menu upstream's `ListFilterItem.createMenu` opens; the menu's clicks are
+/// the mod's (`menu_clicked`), handled in [`support`].
+pub(crate) struct ListFilterPart;
+
+#[mod_api::horizon_part]
+impl ItemPart for ListFilterPart {
+    fn use_item(
+        &self,
+        host: HostSide<'_>,
+        event: &mut UseItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        let HostSide::Server(host) = host else {
+            return None;
+        };
+        support::filter_use_item(host, event)
     }
 }

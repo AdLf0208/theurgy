@@ -1,0 +1,646 @@
+[
+ {
+  "file": "alchemical_niter_animals_abundant_from_common.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_animals_common"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 10,
+  "output": "theurgy:alchemical_niter_animals_abundant",
+  "output_count": 4,
+  "time": 200
+ },
+ {
+  "file": "alchemical_niter_animals_common_from_abundant.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_animals_abundant"
+    ],
+    "count": 4
+   },
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:purified_gold"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 10,
+  "output": "theurgy:alchemical_niter_animals_common",
+  "output_count": 1,
+  "time": 400
+ },
+ {
+  "file": "alchemical_niter_animals_common_from_common.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_animals_rare"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 15,
+  "output": "theurgy:alchemical_niter_animals_common",
+  "output_count": 4,
+  "time": 200
+ },
+ {
+  "file": "alchemical_niter_animals_rare_from_common.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_animals_common"
+    ],
+    "count": 4
+   },
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:purified_gold"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 15,
+  "output": "theurgy:alchemical_niter_animals_rare",
+  "output_count": 1,
+  "time": 400
+ },
+ {
+  "file": "alchemical_niter_earthen_matters_abundant_from_common.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_earthen_matters_common"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 10,
+  "output": "theurgy:alchemical_niter_earthen_matters_abundant",
+  "output_count": 4,
+  "time": 200
+ },
+ {
+  "file": "alchemical_niter_earthen_matters_common_from_abundant.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_earthen_matters_abundant"
+    ],
+    "count": 4
+   },
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:purified_gold"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 10,
+  "output": "theurgy:alchemical_niter_earthen_matters_common",
+  "output_count": 1,
+  "time": 400
+ },
+ {
+  "file": "alchemical_niter_gems_abundant_from_common.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_gems_common"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 10,
+  "output": "theurgy:alchemical_niter_gems_abundant",
+  "output_count": 4,
+  "time": 200
+ },
+ {
+  "file": "alchemical_niter_gems_common_from_abundant.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_gems_abundant"
+    ],
+    "count": 4
+   },
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:purified_gold"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 10,
+  "output": "theurgy:alchemical_niter_gems_common",
+  "output_count": 1,
+  "time": 400
+ },
+ {
+  "file": "alchemical_niter_gems_common_from_rare.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_gems_rare"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 15,
+  "output": "theurgy:alchemical_niter_gems_common",
+  "output_count": 4,
+  "time": 200
+ },
+ {
+  "file": "alchemical_niter_gems_precious_from_rare.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_gems_rare"
+    ],
+    "count": 4
+   },
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:purified_gold"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 50,
+  "output": "theurgy:alchemical_niter_gems_precious",
+  "output_count": 1,
+  "time": 400
+ },
+ {
+  "file": "alchemical_niter_gems_rare_from_common.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_gems_common"
+    ],
+    "count": 4
+   },
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:purified_gold"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 15,
+  "output": "theurgy:alchemical_niter_gems_rare",
+  "output_count": 1,
+  "time": 400
+ },
+ {
+  "file": "alchemical_niter_gems_rare_from_precious.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_gems_precious"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 50,
+  "output": "theurgy:alchemical_niter_gems_rare",
+  "output_count": 4,
+  "time": 200
+ },
+ {
+  "file": "alchemical_niter_metals_abundant_from_common.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_metals_common"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 10,
+  "output": "theurgy:alchemical_niter_metals_abundant",
+  "output_count": 4,
+  "time": 200
+ },
+ {
+  "file": "alchemical_niter_metals_common_from_abundant.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_metals_abundant"
+    ],
+    "count": 4
+   },
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:purified_gold"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 10,
+  "output": "theurgy:alchemical_niter_metals_common",
+  "output_count": 1,
+  "time": 400
+ },
+ {
+  "file": "alchemical_niter_metals_common_from_rare.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_metals_rare"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 15,
+  "output": "theurgy:alchemical_niter_metals_common",
+  "output_count": 4,
+  "time": 200
+ },
+ {
+  "file": "alchemical_niter_metals_precious_from_rare.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_metals_rare"
+    ],
+    "count": 4
+   },
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:purified_gold"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 50,
+  "output": "theurgy:alchemical_niter_metals_precious",
+  "output_count": 1,
+  "time": 400
+ },
+ {
+  "file": "alchemical_niter_metals_rare_from_common.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_metals_common"
+    ],
+    "count": 4
+   },
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:purified_gold"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 15,
+  "output": "theurgy:alchemical_niter_metals_rare",
+  "output_count": 1,
+  "time": 400
+ },
+ {
+  "file": "alchemical_niter_metals_rare_from_precious.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_metals_precious"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 50,
+  "output": "theurgy:alchemical_niter_metals_rare",
+  "output_count": 4,
+  "time": 200
+ },
+ {
+  "file": "alchemical_niter_mobs_abundant_from_common.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_mobs_commond"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 10,
+  "output": "theurgy:alchemical_niter_mobs_abundant",
+  "output_count": 4,
+  "time": 200
+ },
+ {
+  "file": "alchemical_niter_mobs_commond_from_abundant.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_mobs_abundant"
+    ],
+    "count": 4
+   },
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:purified_gold"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 10,
+  "output": "theurgy:alchemical_niter_mobs_commond",
+  "output_count": 1,
+  "time": 400
+ },
+ {
+  "file": "alchemical_niter_mobs_commond_from_rare.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_mobs_rare"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 15,
+  "output": "theurgy:alchemical_niter_mobs_commond",
+  "output_count": 8,
+  "time": 200
+ },
+ {
+  "file": "alchemical_niter_mobs_precious_from_rare.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_mobs_rare"
+    ],
+    "count": 16
+   },
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:purified_gold"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 50,
+  "output": "theurgy:alchemical_niter_mobs_precious",
+  "output_count": 1,
+  "time": 400
+ },
+ {
+  "file": "alchemical_niter_mobs_rare_from_common.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_mobs_commond"
+    ],
+    "count": 8
+   },
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:purified_gold"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 15,
+  "output": "theurgy:alchemical_niter_mobs_rare",
+  "output_count": 1,
+  "time": 400
+ },
+ {
+  "file": "alchemical_niter_mobs_rare_from_precious.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_mobs_precious"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 50,
+  "output": "theurgy:alchemical_niter_mobs_rare",
+  "output_count": 16,
+  "time": 200
+ },
+ {
+  "file": "alchemical_niter_other_minerals_abundant_from_common.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_other_minerals_common"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 10,
+  "output": "theurgy:alchemical_niter_other_minerals_abundant",
+  "output_count": 4,
+  "time": 200
+ },
+ {
+  "file": "alchemical_niter_other_minerals_common_from_abundant.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_other_minerals_abundant"
+    ],
+    "count": 4
+   },
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:purified_gold"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 10,
+  "output": "theurgy:alchemical_niter_other_minerals_common",
+  "output_count": 1,
+  "time": 400
+ },
+ {
+  "file": "alchemical_niter_other_minerals_common_from_rare.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_other_minerals_rare"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 15,
+  "output": "theurgy:alchemical_niter_other_minerals_common",
+  "output_count": 4,
+  "time": 200
+ },
+ {
+  "file": "alchemical_niter_other_minerals_precious_from_rare.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_other_minerals_rare"
+    ],
+    "count": 4
+   },
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:purified_gold"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 50,
+  "output": "theurgy:alchemical_niter_other_minerals_precious",
+  "output_count": 1,
+  "time": 400
+ },
+ {
+  "file": "alchemical_niter_other_minerals_rare_from_common.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_other_minerals_common"
+    ],
+    "count": 4
+   },
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:purified_gold"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 15,
+  "output": "theurgy:alchemical_niter_other_minerals_rare",
+  "output_count": 1,
+  "time": 400
+ },
+ {
+  "file": "alchemical_niter_other_minerals_rare_from_precious.json",
+  "ingredients": [
+   {
+    "kind": "item",
+    "items": [
+     "theurgy:alchemical_niter_other_minerals_precious"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "theurgy:sal_ammoniac",
+  "fluid_mb": 50,
+  "output": "theurgy:alchemical_niter_other_minerals_rare",
+  "output_count": 4,
+  "time": 200
+ },
+ {
+  "file": "purified_gold.json",
+  "ingredients": [
+   {
+    "kind": "tag",
+    "tag": "c:ingots/gold",
+    "items": [
+     "minecraft:gold_ingot"
+    ],
+    "count": 1
+   },
+   {
+    "kind": "tag",
+    "tag": "theurgy:alchemical_salts",
+    "items": [
+     "theurgy:alchemical_salt_creature",
+     "theurgy:alchemical_salt_mineral",
+     "theurgy:alchemical_salt_plant",
+     "theurgy:alchemical_salt_strata"
+    ],
+    "count": 1
+   }
+  ],
+  "fluid": "minecraft:water",
+  "fluid_mb": 1000,
+  "output": "theurgy:purified_gold",
+  "output_count": 20,
+  "time": 400
+ }
+]
